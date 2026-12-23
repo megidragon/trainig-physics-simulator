@@ -8,7 +8,7 @@ use std::{
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
 
-use crate::{Model, ffi, init, message};
+use crate::{Model, ffi, init, message, model_path};
 
 /// Un modelo que se agrega a otro.
 #[derive(Clone, Copy, Debug)]
@@ -46,7 +46,12 @@ impl Model {
             }
             scene.attach(other, piece.name, piece.position).with_context(of)?;
         }
-        scene.compile().context("al unir los modelos")
+        scene.compile().map_err(|error| {
+            // MuJoCo no dice de qué archivo es el problema. Si uno falla también solo, es ese.
+            let paths = std::iter::once(main).chain(added.iter().map(|piece| piece.path));
+            let alone = paths.filter_map(|path| Self::from_file(path).err()).next();
+            alone.unwrap_or_else(|| error.context("al unir los modelos"))
+        })
     }
 }
 
@@ -62,8 +67,7 @@ impl Drop for Description {
 
 impl Description {
     fn load(path: &Path) -> Result<Self> {
-        ensure!(path.is_file(), "no existe el modelo {}", path.display());
-        let c_path = CString::new(path.to_str().context("la ruta del modelo no es UTF-8")?)?;
+        let c_path = model_path(path)?;
         let mut error = [0 as c_char; 1024];
         // SAFETY: la ruta termina en cero y el búfer de error tiene el tamaño indicado.
         let spec =

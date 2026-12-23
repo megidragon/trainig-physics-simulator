@@ -190,6 +190,8 @@ fn names_do_not_collide() {
     );
     assert!(simulation.info().channel("articulacion/otra/eje/angulo").is_ok());
 
+    let broken = "<mujoco><worldbody><body><geom/></body></worldbody></mujoco>";
+    fs::write(root.path().join("mal.xml"), broken).unwrap();
     for (extra, expected) in [
         ("modelo = \"caja.xml\"\nnombre = \"a/b\"", "el nombre solo admite"),
         ("modelo = \"caja.xml\"\nnombre = \"\"", "el nombre solo admite"),
@@ -197,6 +199,8 @@ fn names_do_not_collide() {
         ("modelo = \"caja.xml\"\nposicion = [0, nan, 0]", "posicion debe tener valores finitos"),
         ("modelo = \"no-esta.xml\"", "no existe el modelo"),
         ("modelo = \"eva/peces\"", "falta el módulo eva/peces"),
+        // MuJoCo solo dice qué está mal, no en cuál de los archivos.
+        ("modelo = \"mal.xml\"", "mal.xml: Error: size 0 must be positive"),
     ] {
         let body = format!("modelo = \"ana/animales\"\n[[agrega]]\n{extra}");
         let error = problem(&root, &catalog, &body);
@@ -321,6 +325,38 @@ fn a_piece_moves_as_if_it_were_alone() {
             let error = (added[axis] - alone[axis] - offset).abs();
             assert!(error < 1e-4, "{joined}: {added:?} y solo {alone:?}");
         }
+    }
+}
+
+/// Todos los modelos incluidos se mueven bit a bit igual solos que agregados a una escena vacía
+/// con sus mismas opciones.
+#[test]
+fn the_included_models_do_not_change_when_added() {
+    let (root, catalog) = setup();
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modelos");
+    for file in fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path()) {
+        if file.extension().is_none_or(|extension| extension != "xml") {
+            continue;
+        }
+        let text = fs::read_to_string(&file).unwrap();
+        let options = text.lines().find(|line| line.trim().starts_with("<option")).unwrap();
+        assert!(options.ends_with("/>"), "{}", file.display());
+        let empty = format!("<mujoco>{options}<worldbody/></mujoco>");
+        fs::write(root.path().join("vacio.xml"), empty).unwrap();
+        // Entre comillas simples TOML no interpreta las barras de Windows.
+        let run = |model: &str| {
+            let body = format!("control = {{ tipo = \"azar\", amplitud = 0.3 }}\n{model}");
+            let mut simulation = load(&root, &catalog, &body).unwrap().build(&catalog).unwrap();
+            simulation.advance(300).unwrap();
+            view(&mut simulation, 0).positions
+        };
+        let file = file.display();
+        let alone = run(&format!("modelo = '{file}'"));
+        let added = run(&format!(
+            "modelo = \"vacio.xml\"\n[[agrega]]\nmodelo = '{file}'\nnombre = \"p\"\n\
+             entorno = \"suma\""
+        ));
+        assert_eq!(alone, added, "{file}");
     }
 }
 
