@@ -16,7 +16,7 @@ use egui::{
 use egui_plot::{HoverPosition, Line, Plot, PlotPoints};
 use sim_core::{NamedMeasure, RigidInfo, Simulation};
 use sim_lab::{
-    Catalog, Command, Experiment, Pace, Sample, SavedState, Session, StateStore, Status,
+    Catalog, Command, Experiment, Pace, Progress, Sample, SavedState, Session, StateStore, Status,
     list_experiments, machine::CpuBudget, open_recording, open_state,
 };
 
@@ -762,6 +762,9 @@ fn measurements(ui: &mut Ui, status: &Status, info: &RigidInfo) {
             ui.end_row();
         }
     });
+    if let Some(progress) = &status.attempts {
+        attempts(ui, progress, info.dt, status.tick);
+    }
     if let Some(control) = &status.control {
         ui.label(control);
     }
@@ -786,6 +789,35 @@ fn measurements(ui: &mut Ui, status: &Status, info: &RigidInfo) {
     chart(ui, "Rapidez", "m/s", history, 0.5, |s| s.speed);
     let scale = history.iter().map(|s| s.energy.abs()).fold(0.0, f64::max);
     chart(ui, "Energía del mundo", "J", history, (scale * 0.05).max(0.1), |s| s.energy);
+}
+
+fn attempts(ui: &mut Ui, progress: &Progress, dt: f64, tick: u64) {
+    let Progress { tally, current } = progress;
+    let share = |achieved: u64, of: u64| match of {
+        0 => "ninguno todavía".to_owned(),
+        _ => format!("{achieved} de {of} ({} %)", decimal(100.0 * achieved as f64 / of as f64, 0)),
+    };
+    ui.add_space(6.0);
+    ui.strong("Intentos").on_hover_text("La tarea vuelve a empezar sola cada vez que termina");
+    Grid::new("intentos").num_columns(2).spacing([12.0, 5.0]).min_col_width(130.0).show(ui, |ui| {
+        let mut row = |name: &str, value: String, hint: &str| {
+            ui.label(RichText::new(name).color(theme::MUTED)).on_hover_text(hint);
+            ui.label(value).on_hover_text(hint);
+            ui.end_row();
+        };
+        let seconds = decimal((tick.saturating_sub(current.start)) as f64 * dt, 1);
+        let now = format!("n.º {}, {seconds} s", thousands(current.number + 1));
+        row("En curso", now, "En el mundo elegido");
+        row(
+            "Logrados",
+            share(tally.achieved, tally.finished),
+            "De los terminados, en todos los mundos",
+        );
+        if tally.finished > tally.recent as u64 {
+            let recent = share(tally.recent_achieved as u64, tally.recent as u64);
+            row("Últimamente", recent, "Sirve para ver si mejora con la práctica");
+        }
+    });
 }
 
 /// `span` es el rango vertical mínimo, para no agrandar variaciones insignificantes.

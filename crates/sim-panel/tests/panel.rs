@@ -378,8 +378,14 @@ fn a_task_shows_when_it_is_done() {
     run_for(&mut window, 2.2);
     capture(&mut window, "11-llevando");
     wait(&mut window, "que se logre", |w| is(w, "sí"));
+    assert!(is(&window, "ninguno todavía"));
     run_for(&mut window, 0.5);
     capture(&mut window, "12-logrado");
+    // Empieza otro intento solo, y queda anotado.
+    wait(&mut window, "el segundo intento", |w| is(w, "1 de 1 (100 %)"));
+    assert!(is(&window, "no"));
+    run_for(&mut window, 1.0);
+    capture(&mut window, "13-otro-intento");
     drop(window);
     sample.kill().unwrap();
     sample.wait().unwrap();

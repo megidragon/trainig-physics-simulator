@@ -6,7 +6,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use sim_core::{NamedMeasure, RigidInfo, WorldView};
+use sim_core::{Attempts, NamedMeasure, RigidInfo, Simulation, Tally, WorldView};
 use sim_lab::{Catalog, Experiment, StateStore, machine, open_recording, open_state};
 
 const HELP: &str = "\
@@ -14,6 +14,7 @@ Uso: simulador-cli <experimento.toml | estado.simestado> [opciones]
 
   --segundos N    tiempo simulado (por defecto, 10)
   --ticks N       cantidad de ticks, en lugar de --segundos
+  --intentos N    hasta terminar N intentos, si la tarea se repite
   --mundos N      reemplaza la cantidad de mundos del experimento
   --semilla N     reemplaza la semilla del experimento
   --guardar NOMBRE  guarda el estado final en la carpeta estados/
@@ -25,7 +26,7 @@ fn main() -> Result<()> {
     let budget = machine::apply_local_settings(".".as_ref())?;
     let mut args = std::env::args().skip(1);
     let (mut source, mut seconds, mut ticks) = (None, None, None);
-    let (mut worlds, mut seed, mut save) = (None, None, None);
+    let (mut attempts, mut worlds, mut seed, mut save) = (None, None, None, None);
     let (mut repeat, mut channels) = (false, false);
     while let Some(arg) = args.next() {
         let mut value = || args.next().with_context(|| format!("falta el valor de {arg}"));
@@ -36,6 +37,7 @@ fn main() -> Result<()> {
             }
             "--segundos" => seconds = Some(value()?.parse::<f64>().context("--segundos")?),
             "--ticks" => ticks = Some(value()?.parse::<u64>().context("--ticks")?),
+            "--intentos" => attempts = Some(value()?.parse::<u64>().context("--intentos")?),
             "--mundos" => worlds = Some(value()?.parse::<usize>().context("--mundos")?),
             "--semilla" => seed = Some(value()?.parse::<u64>().context("--semilla")?),
             "--guardar" => save = Some(value()?),
@@ -76,7 +78,7 @@ fn main() -> Result<()> {
     let (dt, count) = (simulation.info().dt, simulation.info().worlds);
     let total = match (ticks, seconds) {
         (Some(ticks), _) => ticks,
-        (None, None) if repeat => u64::MAX,
+        (None, None) if repeat || attempts.is_some() => u64::MAX,
         (None, seconds) => (seconds.unwrap_or(10.0) / dt).round().max(0.0) as u64,
     };
     println!(
@@ -87,10 +89,24 @@ fn main() -> Result<()> {
         budget.allowed,
         budget.total
     );
+    let tally = |simulation: &Simulation| simulation.attempts().map(Attempts::tally);
+    if attempts.is_some() && tally(&simulation).is_none() {
+        bail!("{} no repite intentos: le falta la sección [intentos]", experiment.nombre);
+    }
     let first = simulation.tick();
     let start = Instant::now();
+    let mut told = tally(&simulation).map_or(0, |tally| tally.finished);
     let mut outcome = Ok(());
     while simulation.tick() - first < total && !simulation.finished() {
+        let done = tally(&simulation).unwrap_or_default();
+        if attempts.is_some_and(|attempts| done.finished >= attempts) {
+            break;
+        }
+        // Aprender lleva horas: cada tanto se cuenta cómo va.
+        if done.finished / 10 > told / 10 {
+            told = done.finished;
+            println!("{}", describe(done));
+        }
         let ticks = (total - (simulation.tick() - first)).min(1000) as u32;
         // Un cerebro puede cortarse a mitad de camino. Lo hecho hasta ahí se conserva.
         if let Err(error) = simulation.run(ticks, Duration::MAX) {
@@ -150,6 +166,9 @@ fn main() -> Result<()> {
             );
         }
     }
+    if let Some(tally) = tally(&simulation) {
+        println!("{}", describe(tally));
+    }
     match simulation.unstable_worlds() {
         0 => {}
         n => println!("ATENCIÓN: {n} mundos dieron valores inválidos"),
@@ -162,6 +181,15 @@ fn main() -> Result<()> {
         }
     }
     outcome
+}
+
+fn describe(tally: Tally) -> String {
+    let Tally { finished, achieved, recent, recent_achieved } = tally;
+    let mut text = format!("intentos: {finished} terminados, {achieved} logrados");
+    if finished > recent as u64 {
+        text += &format!(". De los últimos {recent}, {recent_achieved}");
+    }
+    text
 }
 
 fn print_channels(info: &RigidInfo) {

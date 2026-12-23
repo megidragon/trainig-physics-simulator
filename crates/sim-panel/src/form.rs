@@ -75,6 +75,25 @@ pub fn show(
         });
         ui.end_row();
 
+        for (name, reach) in &mut experiment.variacion.objetos {
+            let label = ui
+                .label(format!("Mover {name}"))
+                .on_hover_text("Cuántos centímetros se corre, como mucho, cada vez que empieza");
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                let axes = ["Adelante y atrás, en cm", "A los lados, en cm", "En altura, en cm"];
+                for (axis, reach) in axes.into_iter().zip(reach) {
+                    let mut cm = *reach * 100.0;
+                    let field = number(&mut cm, 0.0..=1000.0).speed(0.05).max_decimals(2);
+                    let field = ui.add(field).labelled_by(label.id).on_hover_text(axis);
+                    if field.changed() {
+                        *reach = cm / 100.0;
+                    }
+                }
+            });
+            ui.end_row();
+        }
+
         control(ui, catalog, &mut experiment.control, &original.control);
     });
 
@@ -97,6 +116,34 @@ pub fn show(
             layers(ui, spec, &mut experiment.medidas, &original.medidas);
         }
     }
+
+    // La medida que dice si se logró depende de cada escena.
+    if let Some(attempts) = &original.intentos {
+        ui.add_space(8.0);
+        let mut on = experiment.intentos.is_some();
+        let toggle = ui.checkbox(&mut on, "Repetir la tarea");
+        if hint(toggle, "Al lograrla o agotarse el tiempo, vuelve a empezar sola").changed() {
+            experiment.intentos = on.then(|| attempts.clone());
+        }
+    }
+    let Some(attempts) = &mut experiment.intentos else { return };
+    ui.indent("intentos", |ui| {
+        Grid::new("intentos").num_columns(2).spacing([12.0, 7.0]).show(ui, |ui| {
+            let mut row = |name: &str, help: &str, value: &mut f64, least: f64| {
+                let label = ui.label(name).on_hover_text(help);
+                ui.add(number(value, least..=1e6).speed(0.1).max_decimals(2).suffix(" s"))
+                    .labelled_by(label.id);
+                ui.end_row();
+            };
+            row("Tiempo máximo", "Lo que dura un intento sin éxito", &mut attempts.segundos, 0.1);
+            row(
+                "Después de lograrla",
+                "Lo que sigue, para que un cerebro llegue a sentirlo",
+                &mut attempts.tras_lograrlo,
+                0.0,
+            );
+        });
+    });
 }
 
 fn control(ui: &mut Ui, catalog: &Catalog, control: &mut ControlConfig, original: &ControlConfig) {
