@@ -39,6 +39,91 @@ Usar en Rust una política **ya entrenada** es otra cosa: se exporta a ONNX y se
 - Un paso de la interfaz avanza **todos** los mundos. Nunca se cruza la frontera Python-Rust mundo por mundo.
 - Reinicio automático por mundo cuando termina su episodio, distinguiendo **fin por fracaso** de **corte por tiempo**. Confundirlos sesga el aprendizaje.
 
+Lo primero, lo segundo en CPU y lo tercero ya están en `crates/sim-py`. Los reinicios y las recompensas son de la tarea [`entornos`](../tareas.md#nivel-2).
+
+### Usar el módulo
+
+Hace falta **Python 3.12 o posterior**. Desde la carpeta del proyecto, con [MuJoCo instalado](../uso.md#instalación):
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install maturin numpy
+```
+
+```bash
+. .venv/bin/activate && maturin develop --release -m crates/sim-py/Cargo.toml
+```
+
+El segundo se repite cuando cambia el código en Rust. Puede avisar que falta `patchelf`: no importa. El módulo recuerda dónde está `vendor/`, así que si se mueve el proyecto hay que volver a instalarlo.
+
+```python
+import numpy as np
+import sim_py
+
+canales = ["cuerpo/tronco/posicion", "articulacion/cadera_di/angulo"]
+s = sim_py.Simulator("experimentos/05-cuadrupedo.toml", canales, worlds=1024, ticks=5)
+altura = s.columns["cuerpo/tronco/posicion"].start + 2
+ordenes = np.zeros((s.worlds, len(s.motors)), np.float32)
+
+for _ in range(200):
+    sentidos = s.step(ordenes)  # una fila por mundo
+print(sentidos[:, altura].mean(), s.unstable_worlds)
+s.save("desde Python")  # se abre con el panel o la consola
+```
+
+- **Los canales** son los que muestra `simulador-cli <experimento> --canales`, también las medidas. Sin indicarlos se leen todos, que cuesta más.
+- **El control del experimento no se usa,** ni siquiera si es un cerebro. Hasta la primera orden, los motores quedan como los deja el modelo.
+- **Cada paso devuelve un arreglo nuevo,** y los anteriores no cambian. `torch.from_numpy(sentidos)` tampoco copia.
+- **Las órdenes** se copian al recibirlas. Lo más rápido es pasarlas en `float32`; un valor que no sea finito es un error, y no avanza nada.
+- **`simulador.local.toml`** se respeta si está en la carpeta desde la que se ejecuta. Conviene crear el simulador antes de usar PyTorch, para que el límite también valga para sus hilos.
+
+Las pruebas del módulo se saltan, con un aviso, si el `python3` del sistema no tiene NumPy. Para usar el del entorno:
+
+```bash
+PYTHON=$PWD/.venv/bin/python cargo test --release -p sim-py
+```
+
+### Versión de Python
+
+**De 3.12 a 3.15**, según lo publicado en PyPI el 2026-12-23: PyTorch 2.16 ofrece paquetes para 3.11 a 3.15, y NumPy 2.5 exige 3.12. El módulo usa la interfaz estable de Python (abi3), así que uno solo sirve para todas esas versiones.
+
+Las pruebas del módulo pasan con Python 3.12, 3.13, 3.14 y 3.15. Una red de PyTorch 2.15 movió 64 humanoides leyendo la memoria del simulador, sin copia, con Python 3.14. No se probó PyTorch con las otras versiones ni con GPU.
+
+### Resultado de la prueba P4
+
+**Se cumple leyendo lo que usa una política, y no se cumple en un caso extremo:** leer la escena entera en cada tick. Se mide con:
+
+```bash
+.venv/bin/python crates/sim-py/examples/p4.py
+```
+
+1024 mundos en una máquina virtual con 4 hilos de un Xeon a 2,3 GHz. Medianas en milisegundos por paso, con **un tick por paso**, que es el caso más exigente. «Resto» es todo lo que no es MuJoCo, o sea el puente y también el núcleo: es un tope de lo que cuesta el puente.
+
+| Experimento | Valores por mundo | Física | Sentir | Resto | Del paso | De la física sola |
+|---|---:|---:|---:|---:|---:|---:|
+| Humanoide | 55 | 4,07 | 3,85 | 0,12 | **1,5 %** | 3,0 % |
+| Cuadrúpedo | 37 | 1,77 | 1,54 | 0,06 | **1,7 %** | 3,2 % |
+| Péndulo doble | 4 | 0,54 | 0,15 | 0,02 | **2,7 %** | 3,6 % |
+| Llevar un cubo | 35 | 2,17 | 1,99 | 0,07 | **1,7 %** | 3,3 % |
+| Humanoide, todo | 438 | 4,28 | 4,57 | 0,62 | 6,6 % | 14,6 % |
+| Cuadrúpedo, todo | 253 | 1,81 | 1,85 | 0,26 | 6,7 % | 14,4 % |
+| Péndulo doble, todo | 44 | 0,55 | 0,19 | 0,03 | 3,8 % | 5,4 % |
+| Llevar un cubo, todo | 432 | 2,19 | 2,44 | 0,58 | 11,1 % | 26,4 % |
+
+Las primeras cuatro filas leen el ángulo y la velocidad de cada articulación. Con 5 ticks por orden, lo habitual al entrenar, el resto baja a entre 0,6 y 1,2 % del paso en esos casos, y a 4,4 % como máximo leyéndolo todo.
+
+**El resultado es idéntico al de ejecutar sin Python.** Las pruebas mueven todos los experimentos con órdenes distintas en cada mundo, y comparan bit a bit el estado final y cada valor sentido con los del mismo experimento armado como lo hace la consola.
+
+**Lo que más pesa no es el puente, sino sentir.** Leer, aunque sea poco, cuesta casi tanto como un tick de física en cuerpos con contactos, porque MuJoCo recalcula las fuerzas sobre una copia para no alterar la simulación. Conviene decidir cada varios ticks.
+
+### Qué le falta al núcleo
+
+`Simulation` no permite leer canales sueltos: solo se los entrega a un control, antes de decidir, o a un medidor. El puente agrega un medidor que se queda con los valores, y eso trae dos problemas:
+
+- **Una copia y un arreglo temporal de más por paso.** Es lo que hace que leerlo todo pase del 5 %.
+- **Depende de que `Simulation::measure` recorra los mundos en orden.** Las pruebas lo vigilan, pero no es parte del contrato.
+
+**Propuesta para quien coordina:** agregar `Simulation::read(&mut self, channels, out)`, que solo llame al `read` que ya tiene el motor. En una copia de prueba, leer todo bajó de 6,6 a 4,1 % en el humanoide y de 6,7 a 3,4 % en el cuadrúpedo, y el medidor deja de hacer falta. No se probó con medidas, que habría que seguir agregando aparte.
+
 ## Prácticas que el motor debe facilitar
 
 | Práctica | Qué exige del motor |
