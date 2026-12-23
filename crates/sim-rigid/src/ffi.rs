@@ -20,6 +20,9 @@ pub struct Sizes {
     pub ngeom: c_int,
     pub njnt: c_int,
     pub nsensor: c_int,
+    pub nmesh: c_int,
+    pub nhfield: c_int,
+    pub ntendon: c_int,
     pub nstate: c_int,
     pub timestep: f64,
 }
@@ -39,9 +42,37 @@ pub struct Geom {
     pub kind: c_int,
     pub body: c_int,
     pub group: c_int,
+    pub data: c_int,
     pub size: [f64; 3],
     pub pos: [f64; 3],
     pub quat: [f64; 4],
+    pub rgba: [f32; 4],
+}
+
+#[repr(C)]
+pub struct Mesh {
+    pub vertices: c_int,
+    pub normals: c_int,
+    pub faces: c_int,
+    pub vertex: *const f32,
+    pub normal: *const f32,
+    pub face: *const c_int,
+    pub face_normal: *const c_int,
+}
+
+#[repr(C)]
+pub struct Terrain {
+    pub rows: c_int,
+    pub columns: c_int,
+    pub size: [f64; 3],
+    pub data: *const f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Tendon {
+    pub group: c_int,
+    pub radius: f64,
     pub rgba: [f32; 4],
 }
 
@@ -79,6 +110,10 @@ pub enum Named {
 pub struct View {
     pub geom_pos: *const f64,
     pub geom_mat: *const f64,
+    pub tendon_first: *const c_int,
+    pub tendon_points: *const c_int,
+    pub point_object: *const c_int,
+    pub point: *const f64,
     pub com: [f64; 3],
     pub velocity: [f64; 3],
     pub potential: f64,
@@ -98,6 +133,8 @@ pub enum Component {
 
 pub const STAGE_NONE: c_int = 0;
 pub const STAGE_VELOCITY: c_int = 2;
+/// En `point_object`: una polea, que corta el recorrido del tendón.
+pub const PULLEY: c_int = -2;
 pub const JOINT_FREE: c_int = 0;
 pub const JOINT_BALL: c_int = 1;
 pub const JOINT_SLIDE: c_int = 2;
@@ -114,6 +151,9 @@ unsafe extern "C" {
     pub fn sb_sizes(m: *const Model, out: *mut Sizes);
     pub fn sb_body(m: *const Model, i: c_int, out: *mut Body);
     pub fn sb_geom(m: *const Model, i: c_int, out: *mut Geom);
+    pub fn sb_mesh(m: *const Model, i: c_int, out: *mut Mesh);
+    pub fn sb_terrain(m: *const Model, i: c_int, out: *mut Terrain);
+    pub fn sb_tendon(m: *const Model, i: c_int, out: *mut Tendon);
     pub fn sb_joint(m: *const Model, i: c_int, out: *mut Joint);
     pub fn sb_actuator_range(m: *const Model, i: c_int, range: *mut f64) -> c_int;
     pub fn sb_sensor_len(m: *const Model, i: c_int) -> c_int;

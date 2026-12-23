@@ -239,10 +239,14 @@ direccion = "DIR"
             }
         }
     }
-    let folder = module(&[]);
-    std::os::unix::fs::symlink("/etc", folder.path().join("modelos/mallas")).unwrap();
-    let error = format!("{:#}", Module::load(folder.path()).unwrap_err());
-    assert!(error.contains("modelos/mallas es un enlace"), "{error}");
+    // En Windows, crear un enlace necesita permisos de administrador.
+    #[cfg(unix)]
+    {
+        let folder = module(&[]);
+        std::os::unix::fs::symlink("/etc", folder.path().join("modelos/mallas")).unwrap();
+        let error = format!("{:#}", Module::load(folder.path()).unwrap_err());
+        assert!(error.contains("modelos/mallas es un enlace"), "{error}");
+    }
 }
 
 #[test]

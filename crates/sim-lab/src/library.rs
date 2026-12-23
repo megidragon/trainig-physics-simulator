@@ -7,7 +7,9 @@ use std::{
 
 use anyhow::{Context, Result, bail, ensure};
 
-use crate::modules::{MANIFEST, MAX_BYTES, MAX_FILES, Module, PieceKind, Version, reference, walk};
+use crate::modules::{
+    MANIFEST, MAX_BYTES, MAX_FILES, Module, PieceKind, Version, real, reference, shown, walk,
+};
 
 /// Dónde se prepara lo que se está importando, dentro de la carpeta de módulos.
 const STAGING: &str = ".importando-";
@@ -40,8 +42,7 @@ impl Library {
             found
         };
         for folder in folders(&library.root).iter().flat_map(|author| folders(author)) {
-            let shown = folder.strip_prefix(&library.root).unwrap_or(&folder);
-            let id = shown.to_string_lossy().into_owned();
+            let id = shown(&folder, &library.root);
             match Module::load(&folder) {
                 Ok(module) if module.id == id => library.modules.push(module),
                 Ok(module) => problems.push(format!(
@@ -95,7 +96,7 @@ impl Library {
 
     /// El módulo al que pertenece un archivo.
     pub(crate) fn owner(&self, path: &Path) -> Option<&Module> {
-        let path = path.canonicalize().ok()?;
+        let path = real(path).ok()?;
         self.modules.iter().find(|module| path.starts_with(&module.folder))
     }
 
@@ -274,7 +275,7 @@ fn top(content: &Path) -> Result<PathBuf> {
 }
 
 fn copy(from: &Path, to: &Path) -> Result<()> {
-    let from = &from.canonicalize()?;
+    let from = &real(from)?;
     walk(from, &mut |file, _| {
         let target = to.join(file.strip_prefix(from).expect("está dentro"));
         std::fs::create_dir_all(target.parent().expect("está dentro"))?;

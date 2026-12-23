@@ -39,7 +39,7 @@ taskset -c 0-7 cargo test --release --workspace -j 8
 | Crate | Responsabilidad | Archivos principales |
 |---|---|---|
 | `sim-core` | Contratos y reglas: mundos, tiempo, capas, controles, canales, medidores, estados. No conoce MuJoCo ni el panel | `simulation.rs`, `layer.rs`, `control.rs`, `channel.rs`, `meter.rs`, `rigid.rs`, `snapshot.rs` |
-| `sim-rigid` | Capa base con MuJoCo, detrás del contrato `RigidBackend` | `lib.rs`, `csrc/bridge.c` |
+| `sim-rigid` | Capa base con MuJoCo, detrás del contrato `RigidBackend` | `lib.rs`, `mesh.rs`, `csrc/bridge.c` |
 | `sim-air` | Capa de viento | `lib.rs` |
 | `sim-brain` | Conexión con un cerebro externo, archivo de nervios y grabaciones | `brain.rs`, `link.rs`, `nerves.rs`, `recording.rs` |
 | `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra módulos, estados y el límite de CPU | `experiment.rs`, `modules.rs`, `library.rs`, `session.rs`, `states.rs`, `machine.rs` |
@@ -133,7 +133,7 @@ Lo que habrá que resolver:
 | `sim-lab/tests/intentos.rs` | Cada mundo repite la tarea por su cuenta, y el resultado no depende de los hilos, de las pausas ni de los demás mundos |
 | `sim-lab/tests/estados.rs` | Mismo resultado con cualquier cantidad de hilos, velocidad o visor; continuar un estado equivale a no parar |
 | `sim-lab/tests/catalogo.rs` | Mensajes de error de capas, medidores y controles, la misma capa dos veces, capas agregadas desde fuera y con memoria, configuración de los estados antiguos |
-| `sim-lab/tests/equipo.rs` | Límite de CPU |
+| `sim-lab/tests/equipo.rs` | Límite de CPU. Solo en Linux |
 | `sim-panel`, dentro del código | Cámara, mallas, sombras y formato de números |
 | `sim-panel/tests/panel.rs` | El panel de punta a punta, con clics simulados y sin abrir ventanas. Necesita Vulkan |
 
@@ -141,6 +141,12 @@ Las pruebas del panel pueden guardar una imagen de cada paso, útil para revisar
 
 ```bash
 mkdir -p /tmp/capturas && CAPTURAS=/tmp/capturas cargo test --release -p sim-panel
+```
+
+En Windows, las pruebas del panel eligen por su cuenta el dibujante por software, que no llega a tiempo. Hay que pedirles Vulkan:
+
+```bash
+WGPU_BACKEND=vulkan cargo test --release --workspace
 ```
 
 Dos pruebas miden tiempo real (`session_keeps_the_requested_pace` y las del panel). Con el equipo muy cargado pueden fallar sin que haya un error.

@@ -151,6 +151,6 @@ fn projected_area(geom: &Geom) -> Vec3 {
             let side = 4.0 * a * b + PI * a * a;
             Vec3::new(side, side, PI * a * a)
         }
-        Shape::Plane | Shape::Other => Vec3::ZERO,
+        Shape::Plane | Shape::Mesh(_) | Shape::Terrain(_) | Shape::Other => Vec3::ZERO,
     }
 }

@@ -1,0 +1,110 @@
+<!-- Un brazo derecho con huesos y seis músculos, que sostiene una pesa.
+
+     Los huesos son mallas: solo se ven y pesan, no chocan. Los músculos son tendones que pasan
+     por puntos de los huesos y se apoyan en las articulaciones, así que su fuerza cambia con la
+     postura. Las medidas son aproximadas: no es un modelo anatómico. -->
+<mujoco model="musculos">
+  <compiler meshdir="huesos"/>
+  <option timestep="0.002" integrator="implicitfast"/>
+
+  <default>
+    <joint type="hinge" axis="0 -1 0" limited="true"/>
+    <geom contype="0" conaffinity="0" rgba="0.90 0.86 0.76 1"/>
+    <site size="0.004" group="4"/>
+    <tendon width="0.009" rgba="0.70 0.20 0.17 1"/>
+    <muscle ctrllimited="true" ctrlrange="0 1"/>
+    <!-- Donde se apoyan los músculos. Son auxiliares: no se dibujan. -->
+    <default class="apoyo">
+      <geom group="4" mass="0"/>
+    </default>
+  </default>
+
+  <asset>
+    <mesh name="humero" file="humero.obj"/>
+    <mesh name="cubito" file="cubito.obj"/>
+    <mesh name="radio" file="radio.obj"/>
+    <mesh name="escapula" file="escapula.obj"/>
+  </asset>
+
+  <worldbody>
+    <light pos="1 -1 3"/>
+    <geom name="suelo" type="plane" size="0 0 0.1" contype="1" conaffinity="1" rgba="0.55 0.60 0.58 1"/>
+
+    <!-- El soporte y la escápula están fijos. -->
+    <geom type="cylinder" fromto="-0.045 0.06 0 -0.045 0.06 0.70" size="0.012" rgba="0.40 0.44 0.43 1"/>
+    <geom type="mesh" mesh="escapula" pos="0 0 0.72"/>
+    <site name="biceps_1" pos="0.024 0.012 0.746"/>
+    <site name="triceps_1" pos="-0.032 0.018 0.708"/>
+    <site name="deltoides_a_1" pos="0.036 0.03 0.754"/>
+    <site name="deltoides_m_1" pos="0.002 0.022 0.760"/>
+    <site name="deltoides_p_1" pos="-0.040 0.03 0.750"/>
+
+    <body name="brazo" pos="0 0 0.72">
+      <joint name="hombro" range="-40 100" damping="0.8" armature="0.01"/>
+      <geom type="mesh" mesh="humero" mass="1.8"/>
+      <geom name="cabeza_humero" class="apoyo" type="cylinder" fromto="0 -0.04 0 0 0.04 0" size="0.027"/>
+      <geom name="codo" class="apoyo" type="cylinder" fromto="0 -0.04 -0.30 0 0.04 -0.30" size="0.024"/>
+      <site name="delante" pos="0.04 0 0"/>
+      <site name="detras" pos="-0.04 0 0"/>
+      <site name="codo_detras" pos="-0.04 0 -0.30"/>
+      <site name="biceps_2" pos="0.030 -0.004 -0.10"/>
+      <site name="biceps_3" pos="0.032 -0.008 -0.20"/>
+      <site name="braquial_1" pos="0.016 0.006 -0.17"/>
+      <site name="triceps_2" pos="-0.026 0.006 -0.10"/>
+      <site name="triceps_3" pos="-0.028 0.008 -0.21"/>
+      <site name="deltoides_a_2" pos="0.013 -0.006 -0.13"/>
+      <site name="deltoides_m_2" pos="0.002 -0.030 -0.02"/>
+      <site name="deltoides_m_3" pos="0.004 -0.013 -0.13"/>
+      <site name="deltoides_p_2" pos="-0.010 -0.006 -0.13"/>
+
+      <body name="antebrazo" pos="0 0 -0.30">
+        <joint name="codo" range="0 140" damping="0.4" armature="0.005"/>
+        <geom type="mesh" mesh="cubito" mass="0.6"/>
+        <geom type="mesh" mesh="radio" mass="0.6"/>
+        <site name="biceps_4" pos="0.012 -0.016 -0.045"/>
+        <site name="braquial_2" pos="0.006 0.008 -0.032"/>
+        <site name="triceps_4" pos="-0.028 0.008 -0.004"/>
+
+        <body name="mano" pos="0 0 -0.275">
+          <geom type="ellipsoid" size="0.026 0.040 0.042" mass="0.4"/>
+          <geom type="cylinder" fromto="0.012 -0.085 -0.012 0.012 0.085 -0.012" size="0.012" mass="0.3" rgba="0.30 0.34 0.36 1"/>
+          <geom type="cylinder" fromto="0.012 0.060 -0.012 0.012 0.095 -0.012" size="0.038" mass="0.6" rgba="0.10 0.42 0.45 1"/>
+          <geom type="cylinder" fromto="0.012 -0.095 -0.012 0.012 -0.060 -0.012" size="0.038" mass="0.6" rgba="0.10 0.42 0.45 1"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <tendon>
+    <spatial name="biceps">
+      <site site="biceps_1"/><site site="biceps_2"/><site site="biceps_3"/><site site="biceps_4"/>
+    </spatial>
+    <spatial name="braquial">
+      <site site="braquial_1"/><site site="braquial_2"/>
+    </spatial>
+    <spatial name="triceps">
+      <site site="triceps_1"/><site site="triceps_2"/><site site="triceps_3"/>
+      <geom geom="codo" sidesite="codo_detras"/>
+      <site site="triceps_4"/>
+    </spatial>
+    <spatial name="deltoides_anterior">
+      <site site="deltoides_a_1"/><geom geom="cabeza_humero" sidesite="delante"/><site site="deltoides_a_2"/>
+    </spatial>
+    <spatial name="deltoides_medio" width="0.007">
+      <site site="deltoides_m_1"/><site site="deltoides_m_2"/><site site="deltoides_m_3"/>
+    </spatial>
+    <spatial name="deltoides_posterior">
+      <site site="deltoides_p_1"/><geom geom="cabeza_humero" sidesite="detras"/><site site="deltoides_p_2"/>
+    </spatial>
+  </tendon>
+
+  <!-- La fuerza máxima de cada uno, en N. -->
+  <actuator>
+    <muscle name="biceps" tendon="biceps" force="600"/>
+    <muscle name="braquial" tendon="braquial" force="700"/>
+    <muscle name="triceps" tendon="triceps" force="700"/>
+    <muscle name="deltoides_anterior" tendon="deltoides_anterior" force="900"/>
+    <muscle name="deltoides_medio" tendon="deltoides_medio" force="300"/>
+    <muscle name="deltoides_posterior" tendon="deltoides_posterior" force="600"/>
+  </actuator>
+</mujoco>

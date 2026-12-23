@@ -77,12 +77,12 @@ pub fn bounds(info: &RigidInfo, view: &WorldView) -> (Vec3, f32) {
         let [a, b, c] = geom.size;
         let reach = match geom.shape {
             _ if !geom.visible => continue,
-            Shape::Plane | Shape::Other => continue,
+            Shape::Plane | Shape::Terrain(_) | Shape::Other => continue,
             Shape::Sphere => a,
             Shape::Capsule => a + b,
             Shape::Cylinder => a.hypot(b),
             Shape::Ellipsoid => a.max(b).max(c),
-            Shape::Box => Vec3::new(a, b, c).length(),
+            Shape::Box | Shape::Mesh(_) => Vec3::new(a, b, c).length(),
         };
         low = low.min(Vec3::from(position) - reach);
         high = high.max(Vec3::from(position) + reach);

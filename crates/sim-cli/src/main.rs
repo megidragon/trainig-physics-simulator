@@ -6,7 +6,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use sim_core::{Attempts, NamedMeasure, RigidInfo, Simulation, Tally, WorldView};
 use sim_lab::{
     Catalog, Experiment, Library, Module, StateStore, check_module, machine, open_recording,
@@ -22,6 +22,7 @@ Uso: simulador-cli <experimento.toml | estado.simestado | autor/modulo:experimen
   --intentos N    hasta terminar N intentos, si la tarea se repite
   --mundos N      reemplaza la cantidad de mundos del experimento
   --semilla N     reemplaza la semilla del experimento
+  --direccion EQUIPO:PUERTO  donde escucha el cerebro, en lugar de la del experimento
   --guardar NOMBRE  guarda el estado final en la carpeta estados/
   --canales       muestra lo que se puede sentir y mover, sin simular
   --repetir       repite la sesión de un cerebro desde el principio, sin él.
@@ -51,6 +52,7 @@ fn main() -> Result<()> {
     }
     let (mut source, mut seconds, mut ticks) = (None, None, None);
     let (mut attempts, mut worlds, mut seed, mut save) = (None, None, None, None);
+    let mut address = None;
     let (mut repeat, mut channels) = (false, false);
     while let Some(arg) = args.next() {
         let mut value = || args.next().with_context(|| format!("falta el valor de {arg}"));
@@ -64,6 +66,7 @@ fn main() -> Result<()> {
             "--intentos" => attempts = Some(value()?.parse::<u64>().context("--intentos")?),
             "--mundos" => worlds = Some(value()?.parse::<usize>().context("--mundos")?),
             "--semilla" => seed = Some(value()?.parse::<u64>().context("--semilla")?),
+            "--direccion" => address = Some(value()?),
             "--guardar" => save = Some(value()?),
             "--repetir" => repeat = true,
             "--canales" => channels = true,
@@ -80,8 +83,8 @@ fn main() -> Result<()> {
     };
 
     let (experiment, mut simulation) = if source.extension().is_some_and(|e| e == "simestado") {
-        if worlds.is_some() || seed.is_some() {
-            bail!("un estado guardado ya fija los mundos y la semilla");
+        if worlds.is_some() || seed.is_some() || address.is_some() {
+            bail!("un estado guardado ya fija los mundos, la semilla y la dirección");
         }
         if repeat { open_recording(&source, &catalog)? } else { open_state(&source, &catalog)? }
     } else if repeat {
@@ -90,6 +93,10 @@ fn main() -> Result<()> {
         let mut experiment = Experiment::load(&source, &catalog)?;
         experiment.mundos = worlds.unwrap_or(experiment.mundos);
         experiment.semilla = seed.unwrap_or(experiment.semilla);
+        if let Some(address) = address {
+            ensure!(experiment.has_brain(), "{} no usa un cerebro", experiment.nombre);
+            experiment.control.valores.set("direccion", address.as_str());
+        }
         if channels {
             // Sirve para escribir los nervios, así que no puede necesitarlos.
             experiment.control = Default::default();

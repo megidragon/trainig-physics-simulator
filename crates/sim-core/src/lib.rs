@@ -25,8 +25,8 @@ pub use exchange::{BodyBatch, WrenchBatch};
 pub use layer::{Layer, LayerContext};
 pub use meter::{Measure, Meter, Meters, NamedMeasure, builtin_meters};
 pub use rigid::{
-    Actuator, Body, Geom, Joint, JointKind, RigidBackend, RigidInfo, Sensor, Shape, Variation,
-    WorldView,
+    Actuator, Body, Geom, Joint, JointKind, Mesh, RigidBackend, RigidInfo, Segment, Sensor, Shape,
+    Tendon, Variation, WorldView,
 };
 pub use simulation::Simulation;
 pub use snapshot::{Snapshot, SnapshotHeader};
