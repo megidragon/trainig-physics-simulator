@@ -35,7 +35,11 @@ fn experiments() -> PathBuf {
 }
 
 fn open_folder(experiments: &Path, states: &Path, size: [f32; 2], catalog: Catalog) -> Window {
-    let folders = Folders { experiments: experiments.to_owned(), states: states.to_owned() };
+    let folders = Folders {
+        experiments: experiments.to_owned(),
+        states: states.to_owned(),
+        modules: states.join("modulos"),
+    };
     let budget = CpuBudget { allowed: 2, total: 16 };
     Harness::builder()
         .with_size(size)
@@ -417,4 +421,51 @@ fn fits_in_the_smallest_window() {
             "{label}: {place}"
         );
     }
+}
+
+/// De no tenerlo a verlo en marcha, sin tocar archivos.
+#[test]
+fn a_module_is_imported_and_started() {
+    let states = tempfile::tempdir().unwrap();
+    let mut window = open(states.path());
+    window.run_steps(2);
+    let is = |w: &Window, text: &str| w.query_all_by_label_contains(text).next().is_some();
+    let name = "Se endereza solo";
+    assert!(!is(&window, name));
+    let write = |window: &mut Window, text: &str| {
+        let field = window.get_by_role(Role::TextInput);
+        field.focus();
+        field.type_text(text);
+        window.run_steps(2);
+    };
+    click(&mut window, "Módulos…");
+    wait_label(&mut window, "Ninguno todavía");
+    write(&mut window, "/no/existe");
+    click(&mut window, "Revisar");
+    wait_label(&mut window, "no existe /no/existe");
+    click(&mut window, "Cerrar");
+
+    click(&mut window, "Módulos…");
+    let example = experiments().join("../ejemplos/modulo").canonicalize().unwrap();
+    write(&mut window, example.to_str().unwrap());
+    click(&mut window, "Revisar");
+    wait_label(&mut window, "No contiene código");
+    capture(&mut window, "14-revisar-modulo");
+    assert!(is(&window, "ejemplo/tentetieso 1.0.0, licencia Apache-2.0"));
+    assert!(!states.path().join("modulos/ejemplo").exists());
+    click(&mut window, "Instalar");
+    wait_label(&mut window, "Empieza volcado de lado");
+    assert!(states.path().join("modulos/ejemplo/tentetieso/modulo.toml").is_file());
+
+    start(&mut window);
+    run_for(&mut window, 2.0);
+    capture(&mut window, "15-modulo-en-marcha");
+    assert!(is(&window, "⏸ Pausar"));
+
+    click(&mut window, "Módulos…");
+    click(&mut window, "Quitar…");
+    click(&mut window, "Quitar");
+    wait_label(&mut window, "Ninguno todavía");
+    capture(&mut window, "16-modulo-quitado");
+    assert!(!states.path().join("modulos/ejemplo").exists());
 }
