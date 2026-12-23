@@ -230,7 +230,21 @@ fn active<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<BTreeMap<String, LayerConfig>, D::Error> {
     let layers = BTreeMap::<String, Option<LayerConfig>>::deserialize(deserializer)?;
-    Ok(layers.into_iter().filter_map(|(name, layer)| Some((name, layer?))).collect())
+    let mut active: BTreeMap<_, _> =
+        layers.into_iter().filter_map(|(name, layer)| Some((name, layer?))).collect();
+    // El panel compara el encabezado guardado antes de abrir la simulación.
+    // Una opción nueva con su valor por defecto conserva la compatibilidad.
+    if !active.is_empty() {
+        let catalog = Catalog::builtin();
+        for (name, layer) in &mut active {
+            if let Ok(kind) = catalog.layer(layer.kind(name)) {
+                kind.spec()
+                    .complete(&mut layer.valores)
+                    .map_err(|e| serde::de::Error::custom(format!("en capas.{name}: {e:#}")))?;
+            }
+        }
+    }
+    Ok(active)
 }
 
 fn one() -> usize {
