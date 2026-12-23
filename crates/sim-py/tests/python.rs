@@ -64,6 +64,15 @@ fn works_from_python() {
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }
 
+/// El entrenador y la red que viene con el proyecto. Sin PyTorch prueba solo la red.
+#[test]
+fn trains_a_network() {
+    let folder = tempfile::tempdir().unwrap();
+    let Some(mut python) = python(folder.path()) else { return };
+    let output = python.arg("entrenamiento/pruebas.py").output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
 #[test]
 fn opens_the_experiments_of_a_module() {
     let folder = tempfile::tempdir().unwrap();

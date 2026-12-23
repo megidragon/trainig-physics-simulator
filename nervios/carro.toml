@@ -1,0 +1,14 @@
+# Lo que siente y mueve una red de entrenamiento/ al sostener el péndulo. El orden es el de la
+# tarea `pendulo` en entrenamiento/tareas.py.
+formato = 1
+
+[siente]
+siente = [
+  "articulacion/recorrido/angulo",
+  "articulacion/recorrido/velocidad",
+  "articulacion/giro/angulo",
+  "articulacion/giro/velocidad",
+]
+
+[mueve]
+"motor/empuje" = "ordenes.0"

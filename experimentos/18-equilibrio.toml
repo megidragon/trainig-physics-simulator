@@ -1,0 +1,10 @@
+nombre = "Péndulo en equilibrio"
+descripcion = "Una red entrenada sostiene el péndulo moviendo el carro. Antes de iniciar hay que ponerla en marcha: .venv/bin/python entrenamiento/mostrar.py"
+modelo = "../modelos/carro.xml"
+variacion = { posicion = 0.02, velocidad = 0.01 }
+
+[control]
+tipo = "cerebro"
+nervios = "../nervios/carro.toml"
+cada_ms = 20
+grabar = true
