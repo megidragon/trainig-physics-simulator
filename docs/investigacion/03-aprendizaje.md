@@ -72,6 +72,8 @@ s.save("desde Python")  # se abre con el panel o la consola
 
 - **Los canales** son los que muestra `simulador-cli <experimento> --canales`, también las medidas. Sin indicarlos se leen todos, que cuesta más.
 - **El control del experimento no se usa,** ni siquiera si es un cerebro. Hasta la primera orden, los motores quedan como los deja el modelo.
+- **Tampoco se usan sus [intentos](../experimentos.md#intentos):** ningún mundo vuelve a empezar solo. Hacerlo sin avisar mezclaría dos intentos en el aprendizaje, y avisar es parte de `entornos`.
+- **Los experimentos de [módulos](../modulos.md)** se abren con su nombre, como `"ejemplo/tentetieso:enderezarse"`.
 - **Cada paso devuelve un arreglo nuevo,** y los anteriores no cambian. `torch.from_numpy(sentidos)` tampoco copia.
 - **Las órdenes** se copian al recibirlas. Lo más rápido es pasarlas en `float32`; un valor que no sea finito es un error, y no avanza nada.
 - **`simulador.local.toml`** se respeta si está en la carpeta desde la que se ejecuta. Conviene crear el simulador antes de usar PyTorch, para que el límite también valga para sus hilos.
@@ -109,7 +111,7 @@ Las pruebas del módulo pasan con Python 3.12, 3.13, 3.14 y 3.15. Una red de PyT
 | Péndulo doble, todo | 44 | 0,55 | 0,19 | 0,03 | 3,8 % | 5,4 % |
 | Llevar un cubo, todo | 432 | 2,19 | 2,44 | 0,58 | 11,1 % | 26,4 % |
 
-Las primeras cuatro filas leen el ángulo y la velocidad de cada articulación. Con 5 ticks por orden, lo habitual al entrenar, el resto baja a entre 0,6 y 1,2 % del paso en esos casos, y a 4,4 % como máximo leyéndolo todo.
+Las primeras cuatro filas leen el ángulo y la velocidad de cada articulación. Repetido con la máquina virtual un 50 % más lenta, dieron entre 2,2 y 2,5 % del paso, y como mucho 4,8 % de la física sola. Con 5 ticks por orden, lo habitual al entrenar, el resto baja a entre 0,6 y 1,2 % del paso en esos casos, y a 4,4 % como máximo leyéndolo todo.
 
 **El resultado es idéntico al de ejecutar sin Python.** Las pruebas mueven todos los experimentos con órdenes distintas en cada mundo, y comparan bit a bit el estado final y cada valor sentido con los del mismo experimento armado como lo hace la consola.
 
