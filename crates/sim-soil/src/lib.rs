@@ -50,6 +50,7 @@ pub fn sand() -> Kind<dyn Layer> {
         help: "Suelo granular y seco que resiste lo que se hunde o se arrastra en él".into(),
         params: vec![
             Param::new("altura", "Altura", ParamKind::ANY)
+                .default(0.0)
                 .unit("m")
                 .help("Dónde está la superficie. Debajo es todo arena, hasta el suelo rígido"),
             Param::new("densidad", "Densidad", ParamKind::POSITIVE)
@@ -89,13 +90,27 @@ pub struct Sand {
 /// Un cuerpo que puede hundirse.
 struct Buried {
     body: usize,
-    plates: Range<usize>,
+    shapes: Vec<Extent>,
     /// Distancia del centro de masa a su punto más lejano.
     reach: f32,
     mass: f32,
     /// Respecto del centro de masa, en los ejes del cuerpo.
     inertia: Mat3,
     inverse: Mat3,
+}
+
+/// Una forma y hasta dónde llega, para saltear entera la que está fuera del suelo.
+struct Extent {
+    center: Vec3,
+    reach: f32,
+    plates: Range<usize>,
+}
+
+impl Extent {
+    fn new(center: Vec3, plates: Range<usize>, all: &[Plate]) -> Self {
+        let far = |p: &Plate| p.center.distance(center) + p.radius;
+        Self { center, reach: all[plates.clone()].iter().map(far).fold(0.0, f32::max), plates }
+    }
 }
 
 /// Velocidad lineal y angular, o fuerza y torque.
@@ -131,12 +146,21 @@ impl Sand {
     pub fn new(grains: Grains, height: f32, info: &RigidInfo) -> Self {
         let mut plates = Vec::new();
         let mut bodies = Vec::new();
-        for (index, body) in info.bodies.iter().enumerate().filter(|(_, b)| b.movable) {
+        for (index, body) in info.bodies.iter().enumerate() {
+            if !body.movable || body.mass <= 0.0 {
+                continue;
+            }
             let geoms = || info.geoms.iter().filter(move |g| g.body == index && g.visible);
-            let start = plates.len();
-            plates.extend(geoms().flat_map(plates::default_plates));
-            if plates.len() == start || body.mass <= 0.0 {
-                plates.truncate(start);
+            let mut shapes = Vec::new();
+            for geom in geoms() {
+                let start = plates.len();
+                plates.extend(plates::default_plates(geom));
+                if plates.len() > start {
+                    let center = Vec3::from(geom.offset);
+                    shapes.push(Extent::new(center, start..plates.len(), &plates));
+                }
+            }
+            if shapes.is_empty() {
                 continue;
             }
             // La inercia no llega hasta las capas: se deduce de las formas.
@@ -152,11 +176,8 @@ impl Sand {
             let inertia = inertia * (body.mass as f32 / volume);
             bodies.push(Buried {
                 body: index,
-                reach: plates[start..]
-                    .iter()
-                    .map(|p| p.center.length() + p.radius)
-                    .fold(0.0, f32::max),
-                plates: start..plates.len(),
+                reach: shapes.iter().map(|s| s.center.length() + s.reach).fold(0.0, f32::max),
+                shapes,
                 mass: body.mass as f32,
                 inertia,
                 inverse: inertia.inverse(),
@@ -198,7 +219,7 @@ impl Layer for Sand {
                     } else {
                         twist.plus(*expected, -1.0)
                     };
-                    let force = b.resist(grains, &plates[b.plates.clone()], &pose, twist, load, dt);
+                    let force = b.resist(grains, plates, &pose, twist, load, dt);
                     *expected = twist.plus(b.accelerate(&pose, force), dt);
                     for k in 0..3 {
                         row[b.body][k] += force.linear[k];
@@ -257,11 +278,15 @@ impl Buried {
         load: Twist,
         dt: f32,
     ) -> Twist {
-        let toward = twist.plus(load, LEAN);
-        let flow = resistance(grains, plates, pose, toward);
         // Lo que haría falta para que el cuerpo termine el tick quieto.
         let free = twist.plus(load, 1.0);
         let stop = self.momentum(pose, free).times(-1.0 / dt);
+        let mut toward = twist.plus(load, LEAN);
+        if stop.dot(toward) > 0.0 {
+            // La carga da vuelta el movimiento antes de que termine el tick.
+            toward = free;
+        }
+        let flow = resistance(grains, plates, &self.shapes, pose, toward);
         if -stop.dot(toward) <= -flow.dot(toward) {
             // La arena no devuelve lo que la hundió: afloja en cuanto el cuerpo se separa.
             let size = (stop.dot(self.accelerate(pose, stop)) * self.mass).sqrt();
@@ -288,12 +313,19 @@ impl Buried {
 /// La fuerza de la ley sobre un cuerpo entero que se mueve con `twist`.
 ///
 /// Se calcula en los ejes del cuerpo, donde las placas no se mueven.
-fn resistance(grains: &Grains, plates: &[Plate], pose: &Pose, twist: Twist) -> Twist {
+fn resistance(
+    grains: &Grains,
+    plates: &[Plate],
+    shapes: &[Extent],
+    pose: &Pose,
+    twist: Twist,
+) -> Twist {
     let local = pose.rotation.transpose();
     let up = local.z_axis;
     let (linear, angular) = (local * twist.linear, local * twist.angular);
     let mut total = Twist::ZERO;
-    for plate in plates {
+    let wet = shapes.iter().filter(|s| pose.depth - s.center.dot(up) > -s.reach);
+    for plate in wet.flat_map(|s| &plates[s.plates.clone()]) {
         let column = plate.column(pose.depth - plate.center.dot(up), plate.normal.dot(up));
         let velocity = linear + angular.cross(plate.center);
         if column <= 0.0 || plate.normal.dot(velocity) < 0.0 {
@@ -368,7 +400,10 @@ mod tests {
                 let axis = vector(3 * i).normalize();
                 let pose = Pose { rotation: Mat3::from_axis_angle(axis, i as f32), depth: 0.3 };
                 let twist = Twist { linear: vector(3 * i + 1), angular: 5.0 * vector(3 * i + 2) };
-                let [a, b] = [&used, &fine].map(|p| resistance(&grains, p, &pose, twist).linear);
+                let [a, b] = [&used, &fine].map(|p| {
+                    let whole = [Extent::new(Vec3::ZERO, 0..p.len(), p)];
+                    resistance(&grains, p, &whole, &pose, twist).linear
+                });
                 error += (a - b).length_squared() / b.length_squared() / 100.0;
             }
             assert!(error.sqrt() < 0.03, "{shape:?}: {:.1} %", 100.0 * error.sqrt());
@@ -440,6 +475,34 @@ mod tests {
         assert_eq!(sand.save(), before, "un estado inválido cambió algo");
         sand.reset();
         assert_eq!(sand.save(), fresh);
+    }
+
+    /// Una bola que apenas toca la arena, con cualquier velocidad y cualquier carga: la fuerza
+    /// nunca pasa de lo que ese contacto puede dar. En el aire no hay ninguna.
+    #[test]
+    fn never_exceeds_the_law() {
+        let (mut sand, info) = sphere(1);
+        let mut bodies = BodyBatch::new(1, 2);
+        let mut step = |height: f32, velocities: [Vec3; 2]| {
+            bodies.com[1] = [0.0, 0.0, height];
+            let mut wrench = WrenchBatch::new(1, 2);
+            sand.reset();
+            for velocity in velocities {
+                bodies.linear[1] = velocity.into();
+                wrench = WrenchBatch::new(1, 2);
+                let ctx =
+                    LayerContext { tick: 0, dt: info.dt, seed: 0, info: &info, bodies: &bodies };
+                sand.step(&ctx, &mut wrench).unwrap();
+            }
+            Vec3::from_slice(&wrench.values[1][..3]).length()
+        };
+        // El punto más bajo queda 2 cm por debajo del centro de masa.
+        let most = step(0.0, [-Vec3::Z, -Vec3::Z]);
+        for i in 0..2000 {
+            let velocities = [0.1 * vector(2 * i), 0.1 * vector(2 * i + 1)];
+            assert_eq!(step(0.06, velocities), 0.0, "en el aire, con {velocities:?}");
+            assert!(step(0.0195, velocities) < 0.05 * most, "con {velocities:?}");
+        }
     }
 
     #[test]
