@@ -1,0 +1,11 @@
+nombre = "Carro con péndulo"
+descripcion = "El péndulo empieza casi vertical, con la masa arriba. Solo se empuja el carro, de un lado al otro."
+modelo = "../modelos/carro.xml"
+mundos = 16
+variacion = { posicion = 0.02, velocidad = 0.01 }
+
+[control]
+tipo = "senoidal"
+frecuencia = 0.6
+amplitud = [0.55]
+fase = [0.25]
