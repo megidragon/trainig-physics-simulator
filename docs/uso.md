@@ -179,6 +179,7 @@ cargo run --release --bin simulador-cli -- experimentos/06-humanoide.toml --segu
 | `--intentos N` | Hasta terminar N intentos, si la tarea [se repite](experimentos.md#intentos). Cada 10 muestra cómo va |
 | `--mundos N` | Reemplaza la cantidad de mundos del experimento |
 | `--semilla N` | Reemplaza la semilla |
+| `--direccion EQUIPO:PUERTO` | Dónde escucha el cerebro, en lugar de lo que diga el experimento. Permite tener varios a la vez |
 | `--guardar NOMBRE` | Guarda el estado final, que después se puede abrir en el panel |
 | `--canales` | Muestra todo lo que se puede sentir y mover en ese experimento, sin simular |
 | `--repetir` | Repite la sesión de un cerebro desde su estado guardado, sin él |
