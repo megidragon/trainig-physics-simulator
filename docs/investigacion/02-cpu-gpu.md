@@ -53,7 +53,7 @@ Su README avisa que la API pública cambia entre versiones menores. Por eso ning
 
 ### Resultado de la prueba P2
 
-**Se cumple.** Los dos kernels se escribieron una sola vez, dan lo mismo en la CPU, en CUDA y en Vulkan, y en la CPU rinden entre 1,1 y 5 veces lo que la misma cuenta escrita a mano. Se pedía la mitad.
+**Se cumple.** Los dos kernels se escribieron una sola vez y dan lo mismo en la CPU, en CUDA y en Vulkan. En la CPU rinden al menos lo que la misma cuenta escrita a mano. Se pedía la mitad.
 
 Se mide con:
 
@@ -105,14 +105,15 @@ Lo que se aprendió para escribir los siguientes:
 1. **La física se escribe una vez. El reparto del trabajo, una vez para la CPU y otra para la GPU.** La CPU quiere pocos lanzamientos y un trozo grande por hilo. La GPU, un hilo por celda. En el reparto, sumar primero en la memoria de cada grupo de hilos y después en la grilla rinde 13 veces más que sumar directamente en la grilla.
 2. **Hay que dejar al menos dos hilos libres, y lo más estable es un hilo por núcleo.** CubeCL fija un trabajador en cada hilo del procesador, y el que lanza las cuentas compite con ellos. Con los 12, la CPU baja a entre 0,3 y 2,1 veces la versión a mano.
 3. **En la GPU se suma en enteros de punto fijo.** Quien crea la cuenta declara lo máximo que cabe en un nodo, y si se supera, leer el resultado da un error.
-4. **En Windows, con las herramientas de MinGW que usa este proyecto, solo funciona Vulkan.** Los modos de CPU y de CUDA necesitan un LLVM que CubeCL publica solo para las de Visual Studio. Queda la versión a mano. Además, cada ejecutable que use el módulo necesita la opción del enlazador que explica [`build.rs`](../../crates/sim-compute/build.rs).
+4. **En Windows con las herramientas de MinGW (`x86_64-pc-windows-gnu`), solo funciona Vulkan.** Los modos de CPU y de CUDA necesitan un LLVM que CubeCL publica solo para las de Visual Studio. Queda la versión a mano. Además, cada ejecutable que use el módulo necesita la opción del enlazador que explica [`build.rs`](../../crates/sim-compute/build.rs).
 5. **Pesa.** Un ejecutable con el módulo dentro ocupa 116 MB en Linux y 39 MB en Windows, sin datos de depuración. La primera compilación lleva unos 5 minutos. Por eso `cargo build` no lo incluye mientras ninguna capa lo use.
 
 Límites de estos datos:
 
-- La CPU y CUDA se midieron en Ubuntu dentro de Windows (WSL 2), y Vulkan en Windows. En WSL despertar a un hilo cuesta más, y eso perjudica sobre todo a la versión a mano con grillas pequeñas.
+- La CPU y CUDA se midieron en Ubuntu dentro de Windows (WSL 2), y Vulkan en Windows. En WSL despertar a un hilo cuesta más, y eso perjudica sobre todo a la versión a mano con grillas pequeñas: de ahí las 5 veces.
+- Sin WSL, en una máquina virtual con Linux y dos núcleos de un Xeon 6975P-C, la CPU da entre 1,0 y 2,3 veces la versión a mano.
 - El equipo tenía otros programas abiertos. En la peor de las cinco corridas, la CPU dio 0,6 veces la versión a mano.
-- **Sin probar:** la GPU Intel del equipo de desarrollo, que pedía el plan, y las herramientas de Visual Studio. En Linux sin WSL pasan las pruebas, con Vulkan por software, pero no se midió.
+- **Sin probar:** la GPU Intel del equipo de desarrollo, que pedía el plan, y las herramientas de Visual Studio.
 - **Ordenar las partículas queda fuera de la medida.** Hoy se hace una vez, en la CPU, al crear la cuenta. Un MPM completo tendrá que reordenarlas en la GPU cada pocos pasos.
 
 ## Lecciones para el diseño
