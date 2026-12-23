@@ -30,6 +30,8 @@ image = { version = "0.25.10", default-features = false, features = ["png"] }
 egui_plot = "0.39"
 glam = "0.34"
 libc = "0.2"
+numpy = "0.30"
+pyo3 = { version = "0.30", features = ["abi3-py312", "extension-module"] }
 rayon = "1.12"
 roxmltree = "0.21"
 serde = { version = "1", features = ["derive"] }

@@ -70,6 +70,43 @@ Los nombres se escriben sin tildes. Una clave desconocida o mal escrita es un er
 | `paso` | segundos | el del modelo | Duración de un tick |
 | `hilos` | entero | 0, todos los permitidos | Hilos de CPU. No cambia el resultado |
 
+### `[[agrega]]`
+
+Suma otro modelo a la escena. Se repite una vez por cada uno:
+
+```toml
+modelo = "../modelos/humanoide.xml"
+
+[[agrega]]
+modelo = "luis/terrenos:dunas"
+
+[[agrega]]
+modelo = "../modelos/brazo.xml"
+nombre = "mesa"
+posicion = [2.0, 0.0, 0.0]
+```
+
+| Clave | Si falta | Significado |
+|---|---|---|
+| `modelo` | **obligatorio** | Un archivo o el cuerpo de un módulo, igual que el principal |
+| `nombre` | el del archivo o la pieza | Va delante de todos sus nombres, como en `mesa/cubo`. No se puede repetir |
+| `posicion` | `[0, 0, 0]` | Dónde queda su origen, en metros |
+| `entorno` | según la clase | Qué pasa con el suelo, las paredes y las luces que trae |
+
+| `entorno` | Qué hace | Es lo normal en |
+|---|---|---|
+| `"no"` | No lo trae: usa el suelo que ya hay | Archivos sueltos, y modelos de clase `criatura` u `objeto` |
+| `"reemplaza"` | Lo pone en lugar del que tiene el principal | Modelos de clase `escenario` |
+| `"suma"` | Quedan los dos | |
+
+El entorno es lo que está fijo al mundo **sin formar parte de un `<body>`**. Una mesa definida como cuerpo se trae siempre.
+
+- **El principal es `modelo`.** Conserva sus nombres, va primero y es el que se mide y sigue la cámara. Sus opciones valen para toda la escena: tick, gravedad, integrador. Las de los demás se ignoran, así que si uno necesita un tick más corto hay que indicarlo con `paso`.
+- **Motores:** los del principal y después los de cada agregado, en el orden del archivo. Las listas de un control senoidal los recorren todos.
+- **Nombres:** en `pose`, `[variacion.objetos]`, las medidas y los nervios se usan completos. En una clave de TOML van entre comillas: `"mesa/cubo" = [0.01, 0.01, 0]`.
+- **Contactos declarados:** si un modelo pierde su suelo, pierde también los `<pair>` que lo nombran. Una criatura que solo toque el suelo así lo atravesaría.
+- **Sensores y tendones que usan su propio suelo:** es un error, y se resuelve con `entorno = "suma"`.
+
 ### `variacion`
 
 Diferencias al empezar, entre mundos y entre [intentos](#intentos). Cada articulación recibe un valor al azar entre −*n* y *n*.

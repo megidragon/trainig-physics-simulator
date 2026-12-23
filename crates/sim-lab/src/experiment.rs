@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
 };
 
@@ -9,7 +9,7 @@ use sim_core::{
     JointKind, ParamKind, Params, Quantity, Repeat, RigidBackend, RigidInfo, Simulation, Spec,
     Value, Variation,
 };
-use sim_rigid::{Model, Mujoco};
+use sim_rigid::{Added, Model, Mujoco};
 
 use crate::{Catalog, Module, PieceKind, modules};
 
@@ -26,6 +26,9 @@ pub struct Experiment {
     /// Archivo MJCF, relativo al del experimento, o un cuerpo de un módulo:
     /// `autor/modulo:pieza`.
     pub modelo: PathBuf,
+    /// Otros modelos en la misma escena.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agrega: Vec<AddedConfig>,
     /// Pose inicial definida en el modelo. Sin ella se usa la pose por defecto.
     #[serde(default)]
     pub pose: Option<String>,
@@ -55,6 +58,56 @@ pub struct Experiment {
     /// Módulos que necesita, y la versión mínima de cada uno.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub requiere: BTreeMap<String, String>,
+}
+
+/// Un modelo que se une al principal.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AddedConfig {
+    /// Como el modelo principal: un archivo o un cuerpo de un módulo.
+    pub modelo: PathBuf,
+    /// Va delante de sus nombres, como en `caja/tapa`. Sin él, sale del modelo.
+    #[serde(default)]
+    pub nombre: Option<String>,
+    /// Dónde queda su origen, en metros.
+    #[serde(default)]
+    pub posicion: [f64; 3],
+    /// Sin él, depende de si el módulo dice que es un escenario.
+    #[serde(default)]
+    pub entorno: Option<Surroundings>,
+}
+
+/// Qué pasa con lo que un modelo agregado tiene fijo al mundo, sin ser un cuerpo: suelo,
+/// paredes, luces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Surroundings {
+    /// No se trae.
+    #[serde(rename = "no")]
+    Ignore,
+    /// Se suma a lo que ya haya.
+    #[serde(rename = "suma")]
+    Add,
+    /// Ocupa el lugar de lo que tenga el principal.
+    #[serde(rename = "reemplaza")]
+    Replace,
+}
+
+impl AddedConfig {
+    fn complete(&mut self) -> Result<()> {
+        ensure!(self.posicion.iter().all(|x| x.is_finite()), "posicion debe tener valores finitos");
+        if self.nombre.is_none() {
+            let name = match self.modelo.to_str().and_then(modules::reference) {
+                Some((id, piece)) => piece.or(id.split('/').next_back()).map(str::to_owned),
+                None => self.modelo.file_stem().map(|stem| stem.to_string_lossy().into_owned()),
+            };
+            self.nombre = name;
+        }
+        check_name(self.name())
+    }
+
+    fn name(&self) -> &str {
+        self.nombre.as_deref().unwrap_or_default()
+    }
 }
 
 /// Diferencias al empezar, entre mundos y entre intentos. En radianes o metros según la
@@ -158,14 +211,18 @@ impl LayerConfig {
     }
 
     fn complete(&mut self, name: &str, spec: &Spec) -> Result<()> {
-        ensure!(
-            !name.is_empty()
-                && name.chars().all(|c| matches!(c, 'a'..='z' | '0'..='9' | '-' | '_')),
-            "el nombre solo admite minúsculas sin tildes, números y guiones"
-        );
+        check_name(name)?;
         self.usa.take_if(|usa| usa == name);
         spec.complete(&mut self.valores)
     }
+}
+
+fn check_name(name: &str) -> Result<()> {
+    ensure!(
+        !name.is_empty() && name.chars().all(|c| matches!(c, 'a'..='z' | '0'..='9' | '-' | '_')),
+        "el nombre solo admite minúsculas sin tildes, números y guiones"
+    );
+    Ok(())
 }
 
 /// Las primeras versiones guardaban `null` en las capas inactivas.
@@ -205,12 +262,13 @@ impl Experiment {
             None => path.parent().unwrap_or(Path::new("")).to_owned(),
         };
         let place = Place { folder: &folder, owner, catalog };
-        self.modelo = match self.modelo.to_str().and_then(modules::reference) {
-            Some((id, piece)) => library.find(id)?.piece(PieceKind::Model, piece)?.file.clone(),
-            None => place.file(&self.modelo).context("en modelo")?,
-        };
-        if let Some(module) = owner.filter(|module| self.modelo.starts_with(&module.folder)) {
-            module.check_model(&self.modelo).context("en modelo")?;
+        self.modelo = place.model(&self.modelo).context("en modelo")?.0;
+        for added in &mut self.agrega {
+            let found = place.model(&added.modelo);
+            let (file, scenery) = found.with_context(|| format!("en agrega, {}", added.name()))?;
+            added.modelo = file;
+            let usual = if scenery { Surroundings::Replace } else { Surroundings::Ignore };
+            added.entorno.get_or_insert(usual);
         }
         let ControlConfig { tipo, valores } = &mut self.control;
         place.resolve(catalog.control(tipo)?.spec(), valores).context("en control")?;
@@ -239,6 +297,17 @@ impl Experiment {
     pub fn complete(&mut self, catalog: &Catalog) -> Result<()> {
         ensure!(!self.nombre.trim().is_empty(), "falta el nombre");
         ensure!(self.mundos > 0, "mundos debe ser al menos 1");
+        let mut names = BTreeSet::new();
+        for added in &mut self.agrega {
+            let of = |added: &AddedConfig| format!("en agrega, {}", added.modelo.display());
+            added.complete().with_context(|| of(added))?;
+            ensure!(
+                names.insert(added.name().to_owned()),
+                "{}: ya hay otro que se llama {}. Indique un nombre distinto",
+                of(added),
+                added.name()
+            );
+        }
         if let Some(dt) = self.paso {
             ensure!(dt.is_finite() && dt > 0.0, "paso debe ser mayor que cero");
         }
@@ -295,11 +364,30 @@ impl Experiment {
     pub fn build(&self, catalog: &Catalog) -> Result<Simulation> {
         let mut complete = self.clone();
         complete.complete(catalog)?;
-        let mut model = Model::from_file(&self.modelo)?;
+        let mut model = complete.compile()?;
         if let Some(dt) = self.paso {
             model.set_timestep(dt)?;
         }
         complete.assemble(model, catalog)
+    }
+
+    fn compile(&self) -> Result<Model> {
+        if self.agrega.is_empty() {
+            return Model::from_file(&self.modelo);
+        }
+        let surroundings = |added: &AddedConfig| added.entorno.unwrap_or(Surroundings::Ignore);
+        let pieces: Vec<_> = self
+            .agrega
+            .iter()
+            .map(|added| Added {
+                path: &added.modelo,
+                name: added.name(),
+                position: added.posicion,
+                surroundings: surroundings(added) != Surroundings::Ignore,
+            })
+            .collect();
+        let replaced = self.agrega.iter().any(|a| surroundings(a) == Surroundings::Replace);
+        Model::from_scene(&self.modelo, !replaced, &pieces)
     }
 
     /// Une el modelo con las capas y el control, que ya tienen que estar completos. Es el
@@ -347,6 +435,19 @@ struct Place<'a> {
 }
 
 impl Place<'_> {
+    /// El archivo de un modelo, y si es el escenario de un módulo.
+    fn model(&self, path: &Path) -> Result<(PathBuf, bool)> {
+        if let Some((id, piece)) = path.to_str().and_then(modules::reference) {
+            let piece = self.catalog.library().find(id)?.piece(PieceKind::Model, piece)?;
+            return Ok((piece.file.clone(), piece.scenery));
+        }
+        let file = self.file(path)?;
+        if let Some(module) = self.owner {
+            module.check_model(&file)?;
+        }
+        Ok((file, false))
+    }
+
     fn file(&self, path: &Path) -> Result<PathBuf> {
         let path = self.folder.join(path);
         self.owner.map_or(Ok(path.clone()), |module| module.inside(&path))

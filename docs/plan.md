@@ -59,6 +59,8 @@ Se puede hacer en cualquier equipo con NVIDIA, propio o alquilado por horas.
 
 **Se acepta si** el puente consume menos del 5 % del tiempo de un paso con 1024 mundos.
 
+**Hecha, y aceptada para el uso normal.** Leyendo las articulaciones cuesta menos del 5 %. Leer la escena entera en cada tick llega al 11 %, y con cinco ticks por orden vuelve a quedar por debajo. El [resultado](investigacion/03-aprendizaje.md#resultado-de-la-prueba-p4) incluye cómo abaratarlo.
+
 **Salida de la fase:** resultados en `docs/investigacion/` y decisiones actualizadas.
 
 ## Fase 1. Núcleo
@@ -85,7 +87,7 @@ Se puede hacer en cualquier equipo con NVIDIA, propio o alquilado por horas.
 
 - `sim-env`: observaciones, acciones, recompensas y reinicio automático por mundo.
 - `sim-py` y un entrenador PPO.
-- Prueba P4 y entrenamiento visible desde el panel: recompensa por episodio y políticas guardadas.
+- Entrenamiento visible desde el panel: recompensa por episodio y políticas guardadas.
 - Variación de masa y fricción entre mundos.
 - Criaturas, de menor a mayor dificultad: péndulo, saltador, cuadrúpedo, serpiente, humanoide.
 
@@ -188,7 +190,7 @@ Es la fase con **mayor incertidumbre técnica**. Conviene empezar por el modelo 
 
 ## Módulos y conexiones
 
-Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una fase más de la cadena: son cinco etapas independientes de la física que se intercalan cuando convenga. Cada una sirve por sí sola. **M1 está completa. A M2 le falta probarla con el cerebro real, y a M3, combinar modelos y un cuerpo humano.**
+Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una fase más de la cadena: son cinco etapas independientes de la física que se intercalan cuando convenga. Cada una sirve por sí sola. **M1 está completa. A M2 le falta que human-brain-little aprenda a llevar el objeto, y a M3, un cuerpo humano.**
 
 | Etapa | Qué se hace | Conviene hacerla |
 |---|---|---|
@@ -201,13 +203,13 @@ Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una
 **Criterios de salida**
 
 - [x] M1. Agregar una capa incluida requiere tocar un solo lugar además de su crate, y todos los experimentos y estados anteriores se abren igual. Comprobado bit a bit con los seis experimentos.
-- [x] M2. Un cerebro externo mueve un cuerpo durante 60 segundos, y repetir la grabación sin él da el mismo resultado bit a bit. Comprobado con un cerebro de ensayo.
+- [x] M2. Un cerebro externo mueve un cuerpo durante 60 segundos, y repetir la grabación sin él da el mismo resultado bit a bit. Comprobado con un cerebro de ensayo y con [human-brain-little](investigacion/09-cerebro-real.md).
 - [x] M2. Una respuesta lenta del cerebro no cambia el resultado.
 - [x] M2. Un cerebro lleva un objeto a su destino usando solo los nervios, y la escena mide que lo logró. Comprobado con un cerebro de ejemplo que no aprende.
 - [x] M2. Ese cerebro repite la tarea 100 veces seguidas sin intervención, el simulador cuenta los aciertos, y repetir la sesión da el mismo resultado bit a bit.
 - [ ] M2. Llevar el objeto, conectado a human-brain-little.
 - [x] M3. Un repositorio con un `modulo.toml` se importa desde el panel y su experimento se inicia sin tocar archivos.
-- [ ] M3. Una criatura de un módulo y el terreno de otro se simulan en la misma escena.
+- [x] M3. Una criatura de un módulo y el terreno de otro se simulan en la misma escena.
 - [ ] M3. Un cuerpo humano con músculos se simula y se ve.
 - [ ] M4. La capa de viento como módulo no tarda más de un 10 % que la incluida.
 - [ ] M4. Un módulo que se cuelga, agota la memoria o pide acceso a archivos no afecta al simulador.
@@ -231,9 +233,8 @@ Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una
 
 Para repartir el trabajo entre varias personas o agentes, la lista de [tareas](tareas.md) está ordenada por dependencias.
 
-1. Conectar [human-brain-little](cerebros.md#con-human-brain-little) de verdad, y ajustar los nervios a lo que se observe.
+1. Un cuerpo humano con músculos, que es lo que más le falta a [human-brain-little](investigacion/09-cerebro-real.md#qué-falta-para-poder-enseñarle).
 2. Enseñarle a llevar el cubo con los [intentos repetidos](cerebros.md#una-tarea-llevar-un-cubo), y ver si los aciertos aumentan.
 3. Liberar espacio en disco: PyTorch ocupa varios GB.
-4. Prueba P4: controlar una simulación desde Python.
-5. `sim-env` y el péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.
-6. Cuadrúpedo caminando con una red en lugar del ritmo fijo actual.
+4. `sim-env` y el péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.
+5. Cuadrúpedo caminando con una red en lugar del ritmo fijo actual.
