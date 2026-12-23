@@ -19,6 +19,7 @@ sim-air = { path = "crates/sim-air" }
 sim-soil = { path = "crates/sim-soil" }
 sim-water = { path = "crates/sim-water" }
 sim-brain = { path = "crates/sim-brain" }
+sim-compute = { path = "crates/sim-compute" }
 sim-tasks = { path = "crates/sim-tasks" }
 sim-lab = { path = "crates/sim-lab" }
 
@@ -26,6 +27,8 @@ anyhow = "1"
 bytemuck = "1"
 cc = "1"
 crc32fast = "1.5"
+# Su API cambia entre versiones, y con una llvm-sys más nueva que la suya no compila.
+cubecl = { version = "=0.11.4", default-features = false, features = ["std"] }
 eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "x11", "wayland", "default_fonts"] }
 egui = { version = "0.38.1", features = ["monochrome_emoji_fonts"] }
 egui_kittest = { version = "0.38.1", features = ["wgpu", "eframe", "snapshot"] }
@@ -33,6 +36,7 @@ image = { version = "0.25.10", default-features = false, features = ["png"] }
 egui_plot = "0.39"
 glam = "0.34"
 libc = "0.2"
+llvm-sys = "=231.0.0"
 numpy = "0.30"
 pyo3 = { version = "0.30", features = ["abi3-py312", "extension-module"] }
 rayon = "1.12"

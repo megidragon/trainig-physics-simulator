@@ -1,0 +1,24 @@
+[package]
+name = "sim-compute"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+bytemuck = { workspace = true, features = ["derive"] }
+cubecl = { workspace = true, features = ["vulkan"] }
+glam = { workspace = true, features = ["bytemuck"] }
+rayon.workspace = true
+
+# El LLVM que usan los modos de CPU y de CUDA viene compilado para las herramientas de
+# Visual Studio, así que con las de MinGW no se puede enlazar.
+[target.'cfg(not(all(windows, target_env = "gnu")))'.dependencies]
+cubecl = { workspace = true, features = ["cpu", "cuda"] }
+llvm-sys.workspace = true
+
+[dev-dependencies]
+sim-core.workspace = true
