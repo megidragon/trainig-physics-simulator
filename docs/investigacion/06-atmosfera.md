@@ -21,6 +21,22 @@
 
 La turbulencia se genera a partir de la semilla del mundo, para que cada episodio sea reproducible.
 
+#### Capa de viento variable
+
+El [experimento 10](../../experimentos/10-rafagas.toml) usa las tres pelotas del experimento 04. Cada mundo tiene una fluctuación longitudinal y un pulso comunes a sus cuerpos. La velocidad media sí depende de la altura del centro de cada forma. Para un exponente positivo se multiplica el vector de referencia por `(max(z, 0) / altura)^exponente`. Con exponente cero se usa el vector original incluso a ras del suelo.
+
+La [implementación](../../crates/sim-air/src/weather.rs) usa la componente longitudinal de Dryden. La velocidad de transporte `V` es el módulo del viento de referencia, con un mínimo de 1 m/s. La dirección es la del viento, o +x si está en calma. Es una aproximación para caminantes y objetos lentos. No incluye las componentes transversales ni las diferencias de turbulencia entre puntos del mismo mundo.
+
+Para una escala `L` y una desviación típica `σ`, el filtro de primer orden tiene constante de tiempo `L/V`. Su autocovarianza estacionaria es `σ² exp(−V |t| / L)`. Se muestrea con el paso de física `dt` usando `a = exp(−V dt / L)` y la actualización exacta `u ← a u + σ √(1 − a²) N(0,1)`. El ruido normal se obtiene por Box-Muller con claves de semilla, mundo, tick y componente de `sim_core::rng`.
+
+Cuando no hay un pulso activo, la probabilidad de iniciar uno en un paso es `1 − exp(−frecuencia dt)`. El pulso sigue un coseno elevado desde cero hasta su máximo y de vuelta a cero. Conviene que la duración abarque varios pasos. El estado guarda la fluctuación y los segundos de pulso restantes en 16 bytes por mundo. Reiniciar un mundo borra solo esos dos valores. Con los parámetros originales el estado sigue vacío.
+
+#### Comprobación del espectro
+
+La [prueba de viento](../../crates/sim-lab/tests/viento.rs) infiere la velocidad a partir de la fuerza sobre una esfera quieta. Con aire en calma, `σ = 1 m/s`, `L = 0,2 m` y pasos de 20 ms, descarta los primeros 100 pasos y promedia 1024 periodogramas de 512 muestras. La predicción para cada frecuencia se obtiene transformando la autocovarianza con peso `1 − k/512` para el retardo `k`, porque la ventana es finita.
+
+En ocho frecuencias entre 0,098 y 23,44 Hz, la desviación relativa máxima fue del 4,5 % con semilla 42. La prueba admite un 12 % por frecuencia y comprueba por separado la altura, la forma del pulso y la continuación de un estado. Se reproduce con `cargo test --release --workspace --test viento -- --nocapture`.
+
 ## Clima
 
 El clima no se simula como meteorología. Es un **estado global por mundo** que evoluciona lentamente y alimenta a las demás capas:

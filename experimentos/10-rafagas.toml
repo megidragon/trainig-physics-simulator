@@ -1,0 +1,15 @@
+nombre = "Turbulencia y ráfagas"
+descripcion = "Las tres pelotas reciben el mismo golpe de viento en cada mundo. Cerca del suelo disminuye el viento medio."
+modelo = "../modelos/pelotas.xml"
+mundos = 8
+semilla = 17
+
+[capas.viento]
+velocidad = [4.0, 0.0, 0.0]
+altura = 4.0
+exponente = 0.2
+turbulencia = 1.0
+escala = 2.0
+rafaga = 5.0
+frecuencia = 1.5
+duracion = 0.6
