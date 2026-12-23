@@ -17,7 +17,7 @@ Varios experimentos pueden compartir un modelo. No hay que compilar nada: al gua
 
 ## Ejemplo: ¿cuánto viento aguanta?
 
-Queremos saber con cuánto viento lateral se cae el cuadrúpedo. Se guarda esto como `experimentos/07-viento-lateral.toml`:
+Queremos saber con cuánto viento lateral se cae el cuadrúpedo. Se guarda esto como `experimentos/viento-lateral.toml`:
 
 ```toml
 nombre = "Cuadrúpedo con viento lateral"
@@ -42,7 +42,7 @@ velocidad = [0.0, 6.0, 0.0]
 Se puede mirar en el panel, o medir sin visor:
 
 ```bash
-cargo run --release --bin simulador-cli -- experimentos/07-viento-lateral.toml --segundos 20
+cargo run --release --bin simulador-cli -- experimentos/viento-lateral.toml --segundos 20
 ```
 
 De pie, su centro de masa está a unos 0,29 m. Con 16 mundos que empiezan en posturas distintas, la altura mínima dice si se cayó alguno:
@@ -90,6 +90,8 @@ Mueve los motores mientras no haya una red entrenada.
 | `"ninguno"` | | Los motores reciben cero. Es lo que ocurre si falta la sección |
 | `"azar"` | `amplitud`, `periodo` | Órdenes al azar, distintas en cada mundo |
 | `"senoidal"` | `frecuencia`, `amplitud`, `centro`, `fase` | Una onda por motor, igual en todos los mundos |
+| `"cerebro"` | `nervios`, `direccion`, `cada_ms`, `grabar` | Lo mueve otro programa: ver [Conectar un cerebro](cerebros.md) |
+| `"grabacion"` | `archivo` | Repite lo que ordenó un cerebro en una sesión guardada |
 
 **Al azar.** `amplitud` va de 0 a 1 y es la fracción que se usa del rango de cada motor; si falta, 0,5. `periodo` son los segundos que se mantiene cada orden; si falta, 0,1. Con cero cambia en cada tick.
 
@@ -180,5 +182,6 @@ El tick es parte del experimento: cambiarlo cambia los resultados. La velocidad 
 | `04-viento.toml` | Tres pelotas del mismo tamaño y distinta masa en el viento | |
 | `05-cuadrupedo.toml` | Trote con un ritmo fijo, sin red neuronal | 12 |
 | `06-humanoide.toml` | Movimientos al azar: el punto de partida del aprendizaje | 21 |
+| `07-cerebro.toml` | Un humanoide movido por otro programa. Necesita [un cerebro](cerebros.md) en marcha | 21 |
 
 ![Tres pelotas de distinta masa llevadas por el viento](imagenes/viento.webp)

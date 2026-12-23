@@ -7,8 +7,6 @@ La parte técnica de los [módulos](modulos.md): qué se escribe en cada archivo
 - [Descripción del módulo](#descripción-del-módulo)
 - [Código por tick: capas, controles y medidores](#código-por-tick-capas-controles-y-medidores)
 - [Código por archivo: herramientas](#código-por-archivo-herramientas)
-- [Protocolo con un cerebro externo](#protocolo-con-un-cerebro-externo)
-- [Archivo de nervios](#archivo-de-nervios)
 - [Cambios en el simulador](#cambios-en-el-simulador)
 - [Versiones](#versiones)
 
@@ -206,37 +204,6 @@ Los archivos se escriben en la carpeta que elija el usuario. El módulo no sabe 
 
 **Programas externos.** Para una herramienta en Python o en cualquier otro lenguaje no hace falta un módulo: puede leer las grabaciones exportadas y los [estados](desarrollo.md#formato-de-los-estados), cuyo formato está documentado.
 
-## Protocolo con un cerebro externo
-
-Es el que ya usa [human-brain-little](https://github.com/megidragon/human-brain-little/blob/main/docs/INTERFAZ.md): TCP, un objeto JSON por línea en UTF-8, una respuesta por cada pedido. **El cerebro es el servidor y el simulador es el cliente.**
-
-| El simulador envía | El cerebro responde |
-|---|---|
-| `{"tipo": "hola", "cliente": "simulador"}` | `{"tipo": "manifiesto", "interfaz": "cerebro", "version": 1, "tic_ms": 20, …}` |
-| `{"tipo": "paso", "dt_ms": 20, "obs": {…}}` | `{"tipo": "accion", …}` |
-| `{"tipo": "guardar", "nombre": "…"}` | `{"tipo": "ok", …}` |
-| `{"tipo": "adios"}` | `{"tipo": "ok"}` |
-| Cualquiera, si no lo entiende | `{"tipo": "error", "mensaje": "…"}` |
-
-- **`obs` y la acción** tienen los campos que defina cada cerebro. El simulador no los interpreta: los llena y los lee según el archivo de nervios.
-- **Matrices grandes**, como una imagen: `{"b64": "…", "forma": [alto, ancho], "tipo": "u8"}`, con tipo `u8`, `f4` o `f8`.
-- **`cada_ms`** tiene que ser múltiplo del tick. Si no lo es, el experimento no se abre y se sugiere un valor.
-- **Si se corta la conexión**, la simulación queda en pausa y se puede reconectar. Nunca sigue con órdenes viejas.
-- **Sin respuesta**, espera. El panel muestra cuánto tarda cada turno y permite cancelar.
-
-Cualquier programa que responda a estos mensajes sirve como cerebro: otra red, un control clásico o una persona con un mando.
-
-## Archivo de nervios
-
-| Forma | Significado |
-|---|---|
-| `"destino" = "origen"` | Copia el valor |
-| `{ de = "origen", escala = 40 }` | Lo multiplica |
-| `{ de = "origen", rango = [0, 2.6], a = [-1, 1] }` | Lleva un rango a otro, sin salirse |
-| `{ de = ["uno", "otro"], … }` | Promedia varios orígenes |
-
-En `[siente]` el destino es un campo de `obs` y el origen, un [canal](modulos.md#canales-el-idioma-común). En `[mueve]` es al revés. Como el destino es la clave, no se puede escribir dos veces por error.
-
 ## Cambios en el simulador
 
 | Dónde | Qué cambia | Etapa |
@@ -244,7 +211,8 @@ En `[siente]` el destino es un campo de `obs` y el origen, un [canal](modulos.md
 | `sim-core/src/spec.rs` | Descripción de una pieza y de sus parámetros, con validación | M1, **hecho** |
 | `sim-core/src/layer.rs`, `control.rs` | Capas que pueden fallar con un motivo, y controles como contrato | M1, **hecho** |
 | `sim-lab/src/catalog.rs` | Catálogo de capas y controles. Lo usan los experimentos y el panel | M1, **hecho** |
-| `sim-core/src/rigid.rs` | Nombres para articulaciones, sensores y músculos, y lectura de canales a pedido | M2 |
+| `sim-core/src/channel.rs`, `rigid.rs` | Nombres para articulaciones, sensores y músculos, y lectura de canales a pedido | M2, **hecho** |
+| `sim-brain` | Protocolo con el cerebro, nervios y grabaciones | M2, **hecho** |
 | `sim-lab/src/states.rs` | El estado incluye los módulos que usa | M3 y M4 |
 
 Una pieza es una descripción y una función que la construye. Así se describe el viento, resumido:
@@ -269,10 +237,10 @@ Kind::new(spec, |params, info| { /* crea la capa con valores ya comprobados */ }
 | Contrato | Qué exige |
 |---|---|
 | `Layer` | `step`: sumar fuerzas a todos los mundos en un tick |
-| `Controller` | `interval`: cada cuántos ticks decide. `decide`: escribir las órdenes de los motores |
+| `Controller` | `interval`: cada cuántos ticks decide. `decide`: escribir las órdenes de los motores. Opcionales: `reads`, `wait`, `status` y `checkpoint` |
 | Los dos | `reset`, `save` y `restore`, solo si recuerdan algo |
 
-En M2, un control podrá declarar los **canales** que lee, y los recibirá en `ControlContext`. Con eso, un cerebro externo es un control más.
+Un control declara con `reads` los **canales** que lee, y los recibe en `ControlContext::inputs`. Con `wait` puede hacer esperar a la simulación. Así, un cerebro externo es un control más.
 
 Quien prefiera compilar su propia versión puede agregar piezas nativas con `Catalog::add_layer` y `add_control`, y pasar ese catálogo a `Panel::new`.
 

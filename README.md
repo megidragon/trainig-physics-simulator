@@ -13,6 +13,7 @@ Cada fenómeno físico (suelo, agua, clima, química) es una capa independiente.
 - Simula muchos mundos a la vez en CPU, con cuerpos articulados, contactos, fricción y viento.
 - Permite tener varios experimentos abiertos, cada uno a su velocidad: cámara lenta, tiempo real, sin límite o tick a tick.
 - Guarda estados completos y continúa desde ellos con resultado idéntico, bit a bit.
+- Se conecta con un cerebro que vive en otro programa, y repite sus sesiones sin él.
 - Da el mismo resultado con cualquier velocidad y cantidad de hilos, con visor o sin él.
 
 ## Inicio rápido
@@ -61,6 +62,7 @@ La [guía de uso](docs/uso.md) explica el panel, los estados guardados, cómo li
 | Pelotas en el viento | El mismo viento sobre tres masas distintas |
 | Cuadrúpedo al trote | Marcha con un ritmo fijo, sin red neuronal |
 | Humanoide sin entrenar | Movimientos al azar: el punto de partida del aprendizaje |
+| Cerebro externo | Un humanoide movido por otro programa. Incluye uno de ejemplo en Python |
 
 Son archivos de texto. Para crear uno propio no hace falta programar ni compilar: ver [Crear experimentos](docs/experimentos.md).
 
@@ -72,14 +74,15 @@ Son archivos de texto. Para crear uno propio no hace falta programar ni compilar
 |---|---|
 | [Guía de uso](docs/uso.md) | Instalación, panel, estados guardados, ejecución sin visor, límite de CPU y problemas frecuentes |
 | [Crear experimentos](docs/experimentos.md) | Ejemplo completo y referencia de todas las opciones |
+| [Conectar un cerebro](docs/cerebros.md) | Que otro programa sienta y mueva el cuerpo: ejemplo, nervios, canales y protocolo |
 
 **Para modificarlo**
 
 | Documento | Contenido |
 |---|---|
 | [Guía de desarrollo](docs/desarrollo.md) | Organización del código, cómo agregar una capa, pruebas, formatos y convenciones |
-| [Módulos](docs/modulos.md) | Cómo se podrán añadir cuerpos, capas y herramientas de otras personas, y conectar un cerebro externo. En construcción |
-| [Contratos de los módulos](docs/modulos-contratos.md) | Formatos, funciones y protocolo, para quien los programe |
+| [Módulos](docs/modulos.md) | Cómo se podrán añadir cuerpos, capas y herramientas de otras personas. En construcción |
+| [Contratos de los módulos](docs/modulos-contratos.md) | Formatos y funciones, para quien los programe |
 | [Arquitectura](docs/arquitectura.md) | Capas, niveles de fidelidad, tiempo, CPU y GPU |
 | [Decisiones](docs/decisiones.md) | Qué se eligió, por qué, y qué haría cambiar cada decisión |
 

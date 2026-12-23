@@ -10,7 +10,7 @@ Cómo instalar el simulador, manejar el panel, guardar estados y ejecutar experi
 - [Limitar el uso de CPU](#limitar-el-uso-de-cpu)
 - [Problemas frecuentes](#problemas-frecuentes)
 
-Para crear experimentos propios, ver [Crear experimentos](experimentos.md).
+Para crear experimentos propios, ver [Crear experimentos](experimentos.md). Para que otro programa mueva el cuerpo, [Conectar un cerebro](cerebros.md).
 
 ## Instalación
 
@@ -81,7 +81,7 @@ Los cambios valen para la próxima simulación que se inicie. No modifican el ar
 | **Hilos** | Cuántos hilos de CPU usa. No cambia el resultado, solo la velocidad |
 | **Tick** | Con «propio» se reemplaza la duración que indica el modelo. Más corto es más preciso y más lento |
 | **Variación** | Cuánto difieren los mundos al empezar: primero la postura, después la velocidad |
-| **Control** | Qué mueve los motores: nada, órdenes al azar o el ritmo fijo del experimento. Debajo aparecen sus valores |
+| **Control** | Qué mueve los motores: nada, órdenes al azar, el ritmo fijo del experimento o [un cerebro](cerebros.md). Debajo aparecen sus valores |
 | **Capas** | Qué fenómenos se simulan. Cada capa disponible tiene una casilla y, al activarla, sus valores. Cuerpos rígidos está siempre |
 
 **Añadir otra igual** suma la misma capa con sus propios valores, por ejemplo un segundo viento en otra dirección. Al desactivar una capa agregada así, desaparece de la lista.
@@ -139,6 +139,7 @@ Un estado contiene todo lo necesario para seguir desde ese instante: todos los m
 | **Guardar** | Guarda el instante actual. Sin nombre, usa el tiempo simulado. Si el nombre ya existe, agrega un número en lugar de reemplazar |
 | **Volver aquí** | Lleva la simulación abierta a ese instante. Requiere que tenga la misma configuración con la que se guardó |
 | **Abrir aparte** | Abre el estado en pausa, como una simulación nueva. Funciona siempre |
+| **Repetir** | Solo en las sesiones de [un cerebro](cerebros.md#guardar-repetir-y-continuar): las reproduce desde el principio, sin él. Reemplaza a «Volver aquí» |
 | **Borrar…** | Elimina el archivo, después de confirmar. No se puede deshacer |
 
 La lista muestra los estados del experimento que se está viendo o, si no hay ninguno abierto, los del elegido a la izquierda.
@@ -160,6 +161,8 @@ cargo run --release --bin simulador-cli -- experimentos/06-humanoide.toml --segu
 | `--mundos N` | Reemplaza la cantidad de mundos del experimento |
 | `--semilla N` | Reemplaza la semilla |
 | `--guardar NOMBRE` | Guarda el estado final, que después se puede abrir en el panel |
+| `--canales` | Muestra todo lo que se puede sentir y mover en ese experimento, sin simular |
+| `--repetir` | Repite la sesión de un cerebro desde su estado guardado, sin él |
 
 En lugar de un experimento se puede indicar un estado, para continuarlo:
 
@@ -201,8 +204,9 @@ cargo run --release -j 8 --bin simulador
 | «error while loading shared libraries: libmujoco.so» | Se movió el ejecutable fuera de `target/`, o se borró `vendor/`. Conviene usar siempre `cargo run` |
 | «no hay aceleración gráfica disponible», o la ventana no abre | Falta el controlador de Vulkan. `simulador-cli` funciona igual |
 | «Experimento ignorado» | El archivo tiene un error. El aviso indica la línea y qué se esperaba |
-| «El equipo no alcanza la velocidad pedida» | Bajar la velocidad o la cantidad de mundos. El resultado es correcto, solo tarda más |
+| «No se alcanza la velocidad pedida» | Bajar la velocidad o la cantidad de mundos. Con un cerebro lento es lo normal. El resultado es correcto, solo tarda más |
 | «mundos dieron valores inválidos» | La simulación se volvió inestable. Usar un tick más corto o fuerzas menores. Los resultados de esos mundos no sirven |
 | «Volver aquí» aparece desactivado | El estado se guardó con otra configuración. Usar «Abrir aparte» |
 | «el estado se guardó con MuJoCo…» | Se actualizó MuJoCo desde entonces, y los estados anteriores no se pueden abrir |
+| «no se pudo conectar con el cerebro» | Hay que ponerlo en marcha antes. Ver [Conectar un cerebro](cerebros.md#problemas-frecuentes) |
 | Un estado no aparece en la lista | Solo se ven los del experimento elegido. Si ese experimento ya no existe, se puede continuar con `simulador-cli` |

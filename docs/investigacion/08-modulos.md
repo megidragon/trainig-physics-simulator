@@ -88,7 +88,7 @@ El caso de referencia es [human-brain-little](https://github.com/megidragon/huma
 
 De ahí salen tres requisitos del diseño: el simulador espera al cerebro, los nombres y rangos se traducen con datos en lugar de código, y varios músculos del modelo pueden depender de uno solo del cerebro.
 
-**Sin probar:** la conexión entre los dos programas.
+**Construido** en `sim-brain` y probado con un cerebro de ensayo que habla el mismo protocolo. **Sin probar:** la conexión entre los dos programas reales.
 
 ### Cuerpos con músculos
 
@@ -96,7 +96,7 @@ De ahí salen tres requisitos del diseño: el simulador espera al cerebro, los n
 |---|---|
 | Músculos con inserciones reales y tendones que rodean huesos | MuJoCo los incluye |
 | Modelo humano completo | [MyoFullBody](https://github.com/MyoHub/myo_sim): 123 articulaciones y 416 músculos, Apache 2.0. No se probó en este simulador |
-| Sensores de tacto, giro, aceleración, y largo y fuerza de tendones | MuJoCo los calcula. Su interfaz por lotes puede entregarlos (`mjb_output`). Falta exponerlos |
+| Sensores de tacto, giro, aceleración, y largo y fuerza de tendones | Se leen por nombre, como [canales](../cerebros.md#canales) |
 | Estado de los músculos en los guardados | Ya incluido: se guarda el estado de integración completo |
 | Verlos en el panel | Falta: el visor no dibuja mallas ni tendones |
 

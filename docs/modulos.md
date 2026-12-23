@@ -2,7 +2,7 @@
 
 Cómo se podrán añadir al simulador cuerpos, capas, controles y herramientas hechos por otras personas, y cómo conectarle un cerebro que vive en otro programa.
 
-> **Diseñado, y en construcción.** Ya funciona la base: elegir capas y controles en el panel a partir de su descripción, y usar la misma capa varias veces. Importar módulos y conectar cerebros todavía no. El orden de trabajo está en el [plan](plan.md#módulos-y-conexiones).
+> **Diseñado, y en construcción.** Ya funciona elegir capas y controles en el panel a partir de su descripción, usar la misma capa varias veces y [conectar un cerebro](cerebros.md). Importar módulos todavía no. El orden de trabajo está en el [plan](plan.md#módulos-y-conexiones).
 
 - [Qué se puede añadir](#qué-se-puede-añadir)
 - [Un módulo por dentro](#un-módulo-por-dentro)
@@ -182,14 +182,15 @@ Cada cosa que se puede leer o mover tiene un nombre estable, una unidad y un tam
 |---|---|---|
 | `articulacion/rodilla/angulo` y `…/velocidad` | Estado de una articulación | rad y rad/s, o m y m/s |
 | `cuerpo/cabeza/posicion`, `…/rotacion`, `…/velocidad`, `…/giro` | Movimiento de un cuerpo | m, cuaternión, m/s, rad/s |
+| `cuerpo/cabeza/giro_propio`, `…/aceleracion_propia`, `…/contacto` | Lo que siente ese cuerpo, sin definir sensores | rad/s, m/s², N |
 | `sensor/palma` | Un sensor definido en el modelo: tacto, aceleración, fuerza | La del sensor |
 | `musculo/soleo/largo`, `…/velocidad`, `…/fuerza` | Lo que sienten el huso muscular y el tendón | m, m/s, N |
 | `motor/soleo` | Orden a un motor o músculo. El único que se escribe | La del motor |
-| `medida/columna/cuerpos-dentro` | Lo que calcula una capa o un medidor | La declarada |
+| `medida/columna/cuerpos-dentro` | Lo que calcula una capa o un medidor. Todavía no existe | La declarada |
 
 Los usan todos por igual: módulos, cerebros externos, gráficos, exportaciones y, más adelante, el entrenamiento en Python. Por eso conectar una herramienta nueva es elegir canales, no escribir un adaptador para cada caso.
 
-Solo se calculan y copian los canales que alguien pidió.
+Solo se calculan y copian los canales que alguien pidió. `simulador-cli <experimento> --canales` muestra los que hay.
 
 ## Conectar un cerebro externo
 
@@ -207,58 +208,11 @@ cada_ms = 20
 grabar = true
 ```
 
-### Los nervios
+**Ya funciona**, con los nervios como un archivo suelto en lugar de una pieza de un módulo. Cómo usarlo, el archivo de nervios, el ritmo, las grabaciones y el protocolo están en [Conectar un cerebro](cerebros.md).
 
-El cerebro habla de `codo_D` y de magnitudes normalizadas. El modelo, de `elbow_right` y de radianes. Un archivo de **nervios** une los dos, sin programar:
-
-```toml
-formato = 1
-
-# Lo que el cerebro siente: campo del mensaje = canal del simulador
-[siente]
-"cabeza.giro" = "sensor/giroscopo_cabeza"
-"cabeza.aceleracion" = "sensor/acelerometro_cabeza"
-"articulaciones.codo_D.angulo" = { de = "articulacion/elbow_right/angulo", rango = [0.0, 2.6], a = [-1, 1] }
-"articulaciones.codo_D.carga" = { de = ["musculo/BIClong/fuerza", "musculo/BICshort/fuerza"], rango = [0, 600], a = [0, 1] }
-
-# Lo que el cerebro mueve: canal del simulador = campo del mensaje
-[mueve]
-"motor/BIClong" = "musculos.biceps_D"
-"motor/BICshort" = "musculos.biceps_D"
-"motor/elbow_right" = { de = "articulaciones.codo_D.par", escala = 40 }
-```
-
-- **Un músculo del cerebro puede mover varios del modelo**, y varios sensores se pueden promediar en un solo nervio. Hace falta: la red tiene 40 músculos en el cuerpo, y un modelo anatómico completo, varios cientos.
-- **Sirve para los dos tipos de cuerpo.** Con motores en las articulaciones se usa `par`. Con músculos se usa la activación de cada uno.
-- **Las posiciones reales van en el modelo**, no aquí. MJCF ya permite definir músculos con sus puntos de inserción y tendones que rodean huesos, y colocar cada receptor en su lugar.
-- **Se comprueba al abrir.** Si un canal no existe, el mensaje dice cuál es y propone los parecidos.
+Lo que añadirán los módulos es poder compartir un cuerpo junto con sus nervios, como en el ejemplo. Un modelo anatómico tiene varios cientos de músculos y la red, 40 en el cuerpo: escribir esa correspondencia una sola vez es lo que vale la pena repartir.
 
 Como cuerpo de partida existe [MyoFullBody](https://github.com/MyoHub/myo_sim), un modelo anatómico para MuJoCo con 123 articulaciones y 416 músculos, con licencia Apache 2.0.
-
-### El ritmo
-
-El simulador y el cerebro avanzan **por turnos de la misma duración**, `cada_ms`:
-
-1. El simulador envía lo que siente el cuerpo en el instante *t*.
-2. El cerebro vive 20 ms y, **a la vez**, el cuerpo se mueve 20 ms con la orden anterior.
-3. Llega la orden nueva y se aplica en el turno siguiente.
-
-Ese turno de retraso hace de tiempo de conducción del nervio, y permite que los dos programas calculen al mismo tiempo.
-
-**Si el cerebro tarda más que el tiempo real, el cuerpo espera.** Una red grande puede necesitar varios segundos por cada segundo simulado, y el resultado es el mismo que con un equipo más rápido. La regla de siempre: la velocidad no cambia la física.
-
-### Grabar y repetir
-
-Con `grabar = true` se guardan las órdenes que llegaron. Después se puede repetir la sesión **sin el cerebro**, a cualquier velocidad, para mirarla o medirla. En CPU, la repetición es idéntica.
-
-### Qué falta decidir con el cerebro
-
-| Asunto | Situación |
-|---|---|
-| Volver a un estado anterior | El cerebro sabe guardar por pedido, pero no cargar. Hasta que tenga ese mensaje, volver atrás dejaría el cuerpo y el cerebro en momentos distintos, así que se desactiva con una explicación |
-| La vista | Necesita dibujar lo que ve cada ojo sin abrir una ventana. Se agrega después: los demás sentidos no dependen de ella |
-| Tacto en toda la piel | El modelo tiene que definir las zonas sensibles. Con las manos, los pies y la espalda alcanza para empezar |
-| Varios mundos | Un cerebro por mundo. Se empieza con uno |
 
 ## Interfaz en el panel
 
@@ -288,7 +242,7 @@ Un módulo lo puede escribir cualquiera, así que **no se confía en su código*
 | Agotar la memoria | Tope de 256 MB por cada grupo de mundos |
 | Romper la simulación con valores inválidos | Se revisan sus fuerzas. Si no son números finitos, se detiene y lo informa |
 | Escribir fuera de su carpeta al instalar | Se rechazan las rutas absolutas, las que suben de carpeta y los enlaces |
-| Conectarse a un cerebro ajeno | La dirección la pone el experimento, nunca el módulo. Fuera del propio equipo se pide confirmación |
+| Conectarse a un cerebro ajeno | La dirección la pone el experimento, nunca el módulo. Falta pedir confirmación cuando está fuera del propio equipo |
 
 **Abrir un estado ajeno también es seguro.** Un estado incluye los módulos que usaba, y su código se ejecuta con el mismo aislamiento.
 

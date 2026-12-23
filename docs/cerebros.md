@@ -1,0 +1,227 @@
+# Conectar un cerebro
+
+Un **cerebro** es otro programa que siente un cuerpo simulado y lo mueve. Puede estar en cualquier lenguaje, usar su propia tarjeta gráfica y tardar lo que necesite. El simulador se conecta a él, le cuenta lo que siente el cuerpo y aplica lo que responde.
+
+- [Probarlo en un minuto](#probarlo-en-un-minuto)
+- [Con human-brain-little](#con-human-brain-little)
+- [El experimento](#el-experimento)
+- [Los nervios](#los-nervios)
+- [Canales](#canales)
+- [El ritmo](#el-ritmo)
+- [Guardar, repetir y continuar](#guardar-repetir-y-continuar)
+- [Escribir un cerebro propio](#escribir-un-cerebro-propio)
+- [Problemas frecuentes](#problemas-frecuentes)
+- [Límites](#límites)
+
+## Probarlo en un minuto
+
+El proyecto incluye un cerebro de ejemplo que no aprende: mece brazos y piernas con un ritmo fijo. Solo necesita Python 3.
+
+1. Ponerlo en marcha en una terminal:
+
+   ```bash
+   python3 ejemplos/cerebro_minimo.py
+   ```
+
+2. En otra, abrir el panel:
+
+   ```bash
+   cargo run --release --bin simulador
+   ```
+
+3. Elegir «Cerebro externo» y pulsar **Iniciar simulación**.
+
+Al guardar la sesión, el estado aparece con el botón **Repetir**: la reproduce desde el principio, ya sin el cerebro.
+
+![Una sesión grabada que se repite sin el cerebro](imagenes/cerebro.webp)
+
+También funciona sin visor. Lo más rápido para probar un minuto entero:
+
+```bash
+cargo run --release --bin simulador-cli -- experimentos/07-cerebro.toml --segundos 60 --guardar minuto
+```
+
+```bash
+cargo run --release --bin simulador-cli -- estados/cerebro-externo/minuto.simestado --repetir
+```
+
+## Con human-brain-little
+
+> **Sin probar con el cerebro real.** El protocolo y los nombres salen de la documentación y del código de [human-brain-little](https://github.com/megidragon/human-brain-little), y todo se comprobó con un cerebro de ensayo que habla igual. Falta conectar los dos programas de verdad.
+
+Desde la carpeta de ese proyecto, con la red al 5 %:
+
+```bash
+python -m cerebro.interfaz --escala 0.05 --puerto 8765 --guardar-en sesiones
+```
+
+Después se inicia «Cerebro externo», igual que con el ejemplo. Usa [`nervios/humanoide.toml`](../nervios/humanoide.toml), que conecta esto:
+
+| El cerebro siente | El cerebro mueve |
+|---|---|
+| Ángulo y velocidad de codos, hombros, caderas, rodillas, tobillos y tronco | El par de esas mismas articulaciones |
+| Giro y aceleración de la cabeza | |
+| Presión en las plantas de los pies y en las palmas | |
+
+El humanoide incluido es sencillo: no tiene cuello, muñecas ni dedos, y usa motores en lugar de músculos. Lo que el cerebro ordene a las partes que faltan se ignora.
+
+**Qué esperar.** Ese cerebro empieza sin saber moverse, y aprende de lo que siente. No recibe premios ni castigos del simulador: su protocolo no los tiene, así que lo bueno y lo malo tienen que llegarle por los sentidos, como el gusto o el dolor.
+
+## El experimento
+
+```toml
+nombre = "Cerebro externo"
+modelo = "../modelos/humanoide.xml"
+pose = "supine"
+
+[control]
+tipo = "cerebro"
+nervios = "../nervios/humanoide.toml"
+direccion = "127.0.0.1:8765"
+cada_ms = 20
+grabar = true
+```
+
+| Clave | Si falta | Significado |
+|---|---|---|
+| `nervios` | **obligatoria** | Archivo que une los nombres del cuerpo con los del cerebro, relativo a la carpeta del experimento |
+| `direccion` | `127.0.0.1:8765` | Equipo y puerto donde escucha el cerebro |
+| `cada_ms` | 20 | Duración de un turno. Tiene que ser múltiplo del tick |
+| `grabar` | `true` | Guarda las órdenes dentro del estado, para poder repetir la sesión |
+
+Funciona con un solo mundo. El simulador se conecta a la dirección que diga el archivo: conviene revisarla si el experimento es de otra persona.
+
+## Los nervios
+
+El cerebro habla de `codo_D` y de valores de −1 a 1. El modelo, de `elbow_right` y de radianes. El archivo de nervios une los dos, sin programar:
+
+```toml
+formato = 1
+
+# Lo que siente: campo del mensaje = canal del simulador
+[siente]
+"cabeza.aceleracion" = "cuerpo/head/aceleracion_propia"
+"articulaciones.codo_D.angulo" = { de = "articulacion/elbow_right/angulo", rango = [-1.745, 0.873], a = [-1, 1] }
+"tacto.0.parte" = { valor = "pie" }
+"tacto.0.presion" = { de = "cuerpo/foot_right/contacto", escala = 0.0017 }
+
+# Lo que mueve: motor del simulador = campo de la respuesta
+[mueve]
+"motor/elbow_right" = "articulaciones.codo_D.par"
+"motor/knee_right" = { de = "articulaciones.rodilla_D.par", escala = -1 }
+```
+
+| Forma | Significado |
+|---|---|
+| `"destino" = "origen"` | Copia el valor |
+| `{ de = "origen", escala = 40 }` | Lo multiplica. Con −1 invierte el sentido |
+| `{ de = "origen", rango = [0, 2.6], a = [-1, 1] }` | Lleva un rango a otro, sin salirse. Cualquiera de los dos puede ir al revés |
+| `{ de = ["uno", "otro"], … }` | Promedia varios orígenes |
+| `{ valor = "pie" }` | Un valor fijo |
+| `["uno", { de = "otro", escala = -1 }]` | Arma una lista, elemento por elemento. Solo en `[siente]` |
+
+- El destino siempre es la clave, así que no se puede escribir dos veces por error.
+- Los puntos separan niveles, y un número es la posición en una lista: `tacto.0.presion` es la presión del primer contacto.
+- Un canal con varios valores se envía como lista. Para usar uno solo se agrega `/x`, `/y`, `/z` o su número desde cero.
+- Un motor que no figura en `[mueve]` queda en cero.
+- Se comprueba al abrir el experimento. Si un canal no existe, el mensaje dice cuál y propone los parecidos.
+
+## Canales
+
+Cada cosa que se puede leer o mover tiene un nombre. Este comando muestra todos los de un experimento, con su unidad y cuántos valores tienen:
+
+```bash
+cargo run --release --bin simulador-cli -- experimentos/07-cerebro.toml --canales
+```
+
+| Canal | Qué es | Unidad |
+|---|---|---|
+| `articulacion/<n>/angulo`, `…/velocidad` | Estado de una articulación | rad y rad/s, o m y m/s |
+| `cuerpo/<n>/posicion`, `…/rotacion`, `…/velocidad`, `…/giro` | Movimiento, visto desde el mundo | m, cuaternión, m/s, rad/s |
+| `cuerpo/<n>/giro_propio` | Lo que mide un giróscopo: adelante, izquierda y arriba del propio cuerpo | rad/s |
+| `cuerpo/<n>/aceleracion_propia` | Lo que mide un acelerómetro, con la gravedad incluida. En caída libre es cero | m/s² |
+| `cuerpo/<n>/contacto` | Con cuánta fuerza lo aprieta todo lo que toca | N |
+| `sensor/<n>` | Un sensor definido en el modelo | La del sensor |
+| `musculo/<n>/largo`, `…/velocidad`, `…/fuerza` | Lo que sienten el músculo y su tendón. En un motor, el ángulo y el par | m, m/s, N |
+| `motor/<n>` | Orden a un motor o músculo. El único que se escribe | La del motor |
+
+`<n>` es el nombre que tiene en el modelo o, si no tiene, su número de orden. Solo se calculan los canales que usa el archivo de nervios, y leerlos no altera la simulación.
+
+## El ritmo
+
+Los dos programas avanzan **por turnos de la misma duración**, `cada_ms`:
+
+1. El simulador envía lo que siente el cuerpo.
+2. El cerebro vive 20 ms y, **a la vez**, el cuerpo se mueve 20 ms con la orden anterior.
+3. La respuesta se aplica en el turno siguiente.
+
+Ese turno de retraso equivale a la conducción del nervio, y permite que los dos calculen al mismo tiempo. En el primero todavía no hay respuesta, así que los motores quedan en cero.
+
+**Si el cerebro es lento, el cuerpo lo espera.** Nunca sigue con órdenes viejas, y el resultado es el mismo que con un equipo más rápido. El panel indica cuánto se lo espera en cada turno, y se puede pausar o cerrar aunque no conteste.
+
+**Si se corta la conexión**, la simulación queda en pausa con un aviso. **Continuar** vuelve a conectar y repite la pregunta que quedó sin respuesta.
+
+## Guardar, repetir y continuar
+
+| Acción | Qué ocurre |
+|---|---|
+| **Guardar** | Guarda el cuerpo y las órdenes recibidas. Además le pide al cerebro que se guarde, y el aviso dice con qué nombre o por qué no pudo |
+| **Repetir** | Reproduce la sesión desde el principio sin el cerebro, a cualquier velocidad. El resultado es idéntico, bit a bit |
+| **Abrir aparte** | Continúa con un cerebro conectado. Para que recuerde lo vivido hay que arrancarlo antes con lo que guardó |
+| **Reiniciar** | El cuerpo vuelve al principio y empieza otra grabación. El cerebro sigue: recuerda lo que vivió |
+| **Volver aquí** | No está disponible: un cerebro en marcha no puede volver atrás en el tiempo |
+
+En human-brain-little, `--estado sesiones/<nombre>` arranca desde lo guardado.
+
+La grabación ocupa 4 bytes por motor y por turno: con el humanoide, unos 15 MB por hora. Sirve también como control de otro experimento con el mismo tick y la misma cantidad de motores:
+
+```toml
+[control]
+tipo = "grabacion"
+archivo = "../estados/cerebro-externo/minuto.simestado"
+```
+
+## Escribir un cerebro propio
+
+[`ejemplos/cerebro_minimo.py`](../ejemplos/cerebro_minimo.py) es un punto de partida completo, en unas 100 líneas. Cualquier programa que responda a estos mensajes sirve: otra red, un control clásico o una persona con un mando.
+
+Es una conexión TCP con un objeto JSON por línea, en UTF-8, y una respuesta por cada pedido. **El cerebro es el servidor y el simulador es el cliente.**
+
+| El simulador envía | El cerebro responde |
+|---|---|
+| `{"tipo": "hola", "cliente": "simulador"}` | `{"tipo": "manifiesto", "interfaz": "cerebro", "version": 1}` |
+| `{"tipo": "paso", "dt_ms": 20, "obs": {…}}` | `{"tipo": "accion", …}` |
+| `{"tipo": "guardar", "nombre": "…"}` | `{"tipo": "ok"}` |
+| `{"tipo": "adios"}` | `{"tipo": "ok"}` |
+| Cualquiera, si no lo entiende | `{"tipo": "error", "mensaje": "…"}` |
+
+- **`obs` y la acción** tienen los campos que defina cada cerebro. El simulador no los interpreta: los llena y los lee según el archivo de nervios. Los que sobran en la respuesta se ignoran.
+- **`paso`** significa «vive `dt_ms` con estos sentidos y dime qué mueves».
+- **`guardar`** solo usa letras sin tildes, números, guiones y guiones bajos, hasta 64.
+- **Después de un corte** se saluda de nuevo y se repite el último `paso` sin respuesta. El cerebro no debería olvidar nada por una desconexión.
+- **Un error** detiene la simulación y muestra su mensaje.
+
+## Problemas frecuentes
+
+| Mensaje | Causa y solución |
+|---|---|
+| «no se pudo conectar con el cerebro» | No está en marcha, o escucha en otro puerto. Al arrancarlo, pulsar **Continuar** |
+| «el cerebro respondió: …» | No aceptó el mensaje. Suele ser un campo mal escrito en `[siente]` |
+| «el cerebro no envió «…»» | `[mueve]` pide un campo que no está en la respuesta. El mensaje propone los parecidos |
+| «no existe articulacion/…» | El modelo no tiene ese nombre. `--canales` muestra los que hay |
+| «cada_ms = … no es múltiplo del tick» | Usar uno de los valores que propone |
+| «un cerebro mueve un solo cuerpo» | Poner `mundos = 1` |
+| «Esperando al cerebro desde hace…» | Está calculando, o se colgó. Se puede pausar o cerrar sin problema |
+| «El cerebro no se guardó» | El estado del cuerpo sí. human-brain-little necesita `--guardar-en` |
+| «usa la versión … del protocolo» | El cerebro es más nuevo o más viejo que el simulador. Puede funcionar, sin garantías |
+
+## Límites
+
+| Qué falta | Situación |
+|---|---|
+| Volver atrás | El protocolo permite guardar un cerebro en marcha, pero no cargarlo |
+| La vista | Hay que dibujar lo que ve cada ojo sin abrir una ventana. Está en la etapa M5 del [plan](plan.md#módulos-y-conexiones) |
+| Tacto en toda la piel | Hoy se siente la fuerza total sobre cada parte del cuerpo, no el punto exacto |
+| Un cuerpo con músculos | Los canales ya funcionan con músculos. Falta un modelo humano completo, en la etapa M3 |
+| Varios mundos | Haría falta un cerebro por mundo |
+| Entrenar con miles de mundos | Es otro camino, directo y sin mensajes. Ver la fase 2 del [plan](plan.md) |

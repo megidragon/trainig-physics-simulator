@@ -4,7 +4,7 @@ Diseño general del motor. Una parte ya está construida y el resto es la direcc
 
 Para usar el simulador, ver la [guía de uso](uso.md). Para modificarlo, la [guía de desarrollo](desarrollo.md).
 
-**Construido:** `sim-core`, `sim-rigid`, `sim-air` (nivel V0), `sim-lab`, `sim-panel` y `sim-cli`, solo en CPU.
+**Construido:** `sim-core`, `sim-rigid`, `sim-air` (nivel V0), `sim-brain`, `sim-lab`, `sim-panel` y `sim-cli`, solo en CPU.
 
 ## Principios
 
@@ -25,6 +25,7 @@ graph TD
     agua[sim-water]
     aire[sim-air]
     quimica[sim-chem]
+    cerebro[sim-brain<br/>cerebros externos]
     lab[sim-lab<br/>experimentos, sesiones, estados]
     env[sim-env<br/>tareas, observaciones, recompensas]
     py[sim-py<br/>módulo de Python]
@@ -37,11 +38,13 @@ graph TD
     nucleo --> agua
     nucleo --> aire
     nucleo --> quimica
+    nucleo --> cerebro
     rigido --> lab
     suelo --> lab
     agua --> lab
     aire --> lab
     quimica --> lab
+    cerebro --> lab
     lab --> env
     env --> py
     lab --> panel
@@ -100,10 +103,8 @@ De los tres canales, hoy existe el de **fuerzas**, que es el que necesita el vie
 
 ```rust
 pub trait Layer: Send {
-    /// Identificador estable. Nombra su sección en los estados guardados.
-    fn name(&self) -> &'static str;
     /// Avanza un paso y suma sus fuerzas a `wrench`.
-    fn step(&mut self, ctx: &LayerContext, wrench: &mut WrenchBatch);
+    fn step(&mut self, ctx: &LayerContext, wrench: &mut WrenchBatch) -> Result<()>;
     fn reset(&mut self) {}
     fn save(&self) -> Vec<u8> { Vec::new() }
     fn restore(&mut self, state: &[u8]) -> Result<()>;
@@ -195,7 +196,7 @@ Hay tres formas de extender el simulador, según qué se quiera añadir:
 | **Código aislado** | Capas, controles, medidores y herramientas de otras personas | Dentro del simulador, en WebAssembly |
 | **Conexión** | Cerebros y programas propios | En otro proceso, por turnos |
 
-Las tres usan los mismos **canales**: nombres estables para cada articulación, sensor, músculo y motor. Las capas y los controles incluidos ya pasan por el **catálogo** de `sim-lab`, el mismo que usarán los módulos, para que no haya dos mecanismos que mantener. Cada pieza se describe a sí misma, y el lector de experimentos y el panel trabajan solo con esa descripción.
+Las tres usan los mismos **canales**: nombres estables para cada articulación, sensor, músculo y motor. Las capas y los controles incluidos ya pasan por el **catálogo** de `sim-lab`, el mismo que usarán los módulos, para que no haya dos mecanismos que mantener. Cada pieza se describe a sí misma, y el lector de experimentos y el panel trabajan solo con esa descripción. La conexión con [cerebros](cerebros.md) ya está construida, como un control más.
 
 ```mermaid
 graph LR

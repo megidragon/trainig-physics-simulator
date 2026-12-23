@@ -38,9 +38,10 @@ taskset -c 0-7 cargo test --release --workspace -j 8
 
 | Crate | Responsabilidad | Archivos principales |
 |---|---|---|
-| `sim-core` | Contratos y reglas: mundos, tiempo, capas, estados. No conoce MuJoCo ni el panel | `simulation.rs`, `layer.rs`, `rigid.rs`, `snapshot.rs` |
+| `sim-core` | Contratos y reglas: mundos, tiempo, capas, controles, canales, estados. No conoce MuJoCo ni el panel | `simulation.rs`, `layer.rs`, `control.rs`, `channel.rs`, `rigid.rs`, `snapshot.rs` |
 | `sim-rigid` | Capa base con MuJoCo, detrás del contrato `RigidBackend` | `lib.rs`, `csrc/bridge.c` |
 | `sim-air` | Capa de viento | `lib.rs` |
+| `sim-brain` | Conexión con un cerebro externo, archivo de nervios y grabaciones | `brain.rs`, `link.rs`, `nerves.rs`, `recording.rs` |
 | `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra estados y el límite de CPU | `experiment.rs`, `session.rs`, `states.rs`, `machine.rs` |
 | `sim-panel` | Ventana, controles y visor 3D. Ejecutable `simulador` | `app.rs`, `form.rs`, `viewport.rs`, `render.rs`, `theme.rs` |
 | `sim-cli` | Ejecución sin visor. Ejecutable `simulador-cli` | `main.rs` |
@@ -50,6 +51,8 @@ Cada crate depende solo de los anteriores en la tabla. `sim-lab` es el único qu
 | Carpeta | Contenido | ¿En Git? |
 |---|---|:---:|
 | `experimentos`, `modelos` | Lo que se simula | Sí |
+| `nervios` | Traducción entre un cuerpo y un cerebro | Sí |
+| `ejemplos` | Un cerebro mínimo en Python | Sí |
 | `docs` | Documentación | Sí |
 | `scripts` | Instalación de MuJoCo | Sí |
 | `vendor` | MuJoCo descargado | No |
@@ -58,9 +61,9 @@ Cada crate depende solo de los anteriores en la tabla. `sim-lab` es el único qu
 
 ## Qué pasa en cada tick
 
-`Simulation::advance` repite este ciclo:
+`Simulation::run` repite este ciclo:
 
-1. **Control.** Si toca, calcula las órdenes de los motores.
+1. **Control.** Si toca, lee los canales que pidió y calcula las órdenes de los motores. Un control que depende de otro programa puede hacer esperar: `run` devuelve los ticks que alcanzó a dar, y la sesión sigue atendiendo órdenes.
 2. **Capas.** Pone las fuerzas en cero y llama a cada capa, que suma la suya mirando el estado del tick anterior.
 3. **Base.** Entrega las fuerzas al motor, que integra cuerpos y contactos.
 4. Suma uno al contador de ticks.
@@ -74,10 +77,10 @@ Por encima, cada `Session` corre en un hilo propio y decide **cuándo** avanzar,
 Las pruebas automáticas las vigilan:
 
 1. **El `dt` es fijo.** Si el equipo no alcanza la velocidad pedida, la simulación se atrasa y lo informa. Nunca agranda el paso.
-2. **El resultado depende solo del experimento.** No de la cantidad de hilos, la velocidad, las pausas, ni de que alguien esté mirando.
+2. **El resultado depende solo del experimento.** No de la cantidad de hilos, la velocidad, las pausas, ni de que alguien esté mirando. La excepción es un cerebro externo, y por eso se graba lo que ordena.
 3. **El azar sale de `sim_core::rng`,** a partir de la semilla, el mundo y el tick. Nunca de un generador con estado ni del reloj.
 4. **Las capas suman fuerzas, no las reemplazan,** y no se conocen entre sí.
-5. **Mirar no modifica.** Lo que necesita el visor se calcula sobre una copia.
+5. **Mirar no modifica.** Lo que necesitan el visor y los canales se calcula sobre una copia.
 6. **Un estado se carga entero o no se carga.** Si algo no coincide, la simulación queda como estaba. Por eso `restore` no puede cambiar nada cuando falla.
 
 ## Agregar una capa
@@ -91,10 +94,10 @@ Esto vale para una capa que se integra en el simulador. Para que otras personas 
 3. **Describirla** con una función que devuelva un `Kind`, como `sim_air::wind`: identificador, nombre, ayuda y parámetros, cada uno con su unidad, sus límites y su valor por defecto. De ahí salen la lectura del experimento, los mensajes de error y los controles del panel.
 4. **Agregarla a `Catalog::builtin`,** en `sim-lab/src/catalog.rs`, y su crate a las dependencias de `sim-lab`. No hay que tocar nada más: ni el lector de experimentos ni el panel.
 5. **Validarla** en `sim-lab/tests/fisica.rs` contra una solución analítica o datos publicados.
-6. **Crear un experimento** que la use. Las pruebas de reproducibilidad y de estados recorren todos los de la carpeta, así que la cubren sin escribir nada más.
+6. **Crear un experimento** que la use. Las pruebas de reproducibilidad y de estados recorren todos los de la carpeta, salvo los que mueve un cerebro, así que la cubren sin escribir nada más.
 7. **Documentarla** en [Crear experimentos](experimentos.md) y marcar el avance en el [plan](plan.md).
 
-Un **control** nuevo sigue el mismo camino con `Controller`. Los incluidos están en `sim-core/src/control.rs`.
+Un **control** nuevo sigue el mismo camino con `Controller`. Los incluidos están en `sim-core/src/control.rs`, y `sim-brain` es el ejemplo de uno que siente el cuerpo.
 
 Consejos aprendidos con el viento:
 
@@ -121,6 +124,9 @@ Lo que habrá que resolver:
 |---|---|
 | `sim-core`, dentro del código | Descripción y validación de los parámetros, distribución del azar, ida y vuelta de los estados, detección de cualquier byte dañado, ejemplo de capa |
 | `sim-rigid/tests/fuerzas.rs` | Cada mundo recibe su fuerza, las velocidades coinciden con el movimiento, errores claros |
+| `sim-rigid/tests/canales.rs` | Lo que se siente coincide con el movimiento, la gravedad y el peso, y leerlo no cambia ni un bit |
+| `sim-brain`, dentro del código | Traducción de los nervios y mensajes de error |
+| `sim-lab/tests/cerebro.rs` | Con un cerebro de ensayo: un minuto repetido bit a bit, lentitud, cortes, estados a mitad de un turno, sesiones que no se traban, y el ejemplo en Python si está instalado |
 | `sim-lab/tests/fisica.rs` | Caída libre, plano inclinado, energía del péndulo, velocidad límite en el aire, estabilidad del arrastre, equilibrio del cuadrúpedo |
 | `sim-lab/tests/estados.rs` | Mismo resultado con cualquier cantidad de hilos, velocidad o visor; continuar un estado equivale a no parar |
 | `sim-lab/tests/catalogo.rs` | Mensajes de error de capas y controles, la misma capa dos veces, capas agregadas desde fuera y con memoria, configuración de los estados antiguos |
@@ -154,6 +160,7 @@ Archivos `.simestado`, con los números en little-endian:
 | `modelo` | Modelo compilado, en el formato binario de MuJoCo |
 | `base` | Estado de todos los mundos en f64, una fila por mundo |
 | `capa.<nombre>` | Lo que devuelva `save` de cada capa. Vacía si no tiene estado |
+| `control` | Lo mismo, del control. Falta si no recuerda nada. La de un cerebro es una línea JSON con el turno en curso, y las órdenes grabadas en f32 |
 
 Los datos del laboratorio son el nombre, la configuración completa del experimento, la versión de MuJoCo y la fecha.
 
