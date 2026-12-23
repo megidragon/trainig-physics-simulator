@@ -82,10 +82,26 @@ Consultadas el 2026-12-23.
 | [FlameForge, arXiv 2412.16735](https://arxiv.org/pdf/2412.16735) | Simplificación de la combustión | Resumen |
 | [Arena que cae en 3D](https://cis.temple.edu/tagit/publications/TAGIT-TR-18.pdf) | Autómata celular paralelo | Resumen |
 
+## Módulos y conexiones
+
+| Fuente | Usada para | Grado |
+|---|---|---|
+| [Wasmtime, ejecución determinista](https://docs.wasmtime.dev/examples-deterministic-wasm-execution.html) | Qué desactivar para obtener resultados repetibles | Leída |
+| [Wasmtime, versiones](https://docs.wasmtime.dev/stability-release.html) | Soporte largo cada 12 versiones, durante 24 meses | Leída |
+| [Wasmtime en crates.io](https://crates.io/crates/wasmtime) | Versión 48.0.12, Rust mínimo y licencia | Leída |
+| [WebAssembly, modelo de componentes](https://github.com/WebAssembly/component-model) | Alternativa al contrato propio | Resumen |
+| Zed: [extensiones](https://zed.dev/blog/zed-decoded-extensions) y [por qué WebAssembly](https://zed.dev/blog/language-extensions-part-1) | Uso de WebAssembly para código de terceros | Leída en parte |
+| [MuJoCo, extensiones](https://mujoco.readthedocs.io/en/stable/programming/extension.html) | Capacidades, atributos y estado de sus plugins | Leída en parte |
+| [Gazebo, plugins](https://gazebosim.org/api/sim/9/createsystemplugins.html) | Momentos de llamada | Resumen |
+| [FMI 3.0](https://fmi-standard.org/docs/3.0) | Descripción de variables y unidades | Resumen |
+| [human-brain-little, interfaz](https://github.com/megidragon/human-brain-little/blob/main/docs/INTERFAZ.md) | Protocolo, sentidos, músculos y tiempos | Leída, junto con su código |
+| [MyoSim](https://github.com/MyoHub/myo_sim) | Cuerpo humano con músculos para MuJoCo, licencia | Leída en parte |
+| Prototipo propio con Wasmtime 48.0.12 | Velocidad, reproducibilidad y guardado | Comprobado con código |
+| MuJoCo 4.2.0, `<attach>` | Unir varios modelos en una escena | Comprobado con código |
+
 ## Sin confirmar
 
 - Compartir memoria CUDA entre CubeCL y otra librería.
-- Fuerzas externas distintas por mundo en la API por lotes de MuJoCo. Es esperable, porque guarda el estado de integración completo de cada simulación, pero la documentación leída no lo menciona.
 - Entalpía de formación del NaOH disuelto.
 - Si el modelo de elipsoide de MuJoCo incluye el término de masa añadida que depende de la aceleración. Importa para cuerpos livianos en agua.
 - Si los "pasos" que informa UniLab son de control o de física.

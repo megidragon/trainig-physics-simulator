@@ -21,7 +21,7 @@ La instalación es la de la [guía de uso](uso.md#instalación). Todo se compila
 |---|---|
 | Abrir el panel | `cargo run --release --bin simulador` |
 | Todas las pruebas | `cargo test --release --workspace` |
-| Pruebas de un módulo | `cargo test --release -p sim-lab` |
+| Pruebas de un crate | `cargo test --release -p sim-lab` |
 | Formato | `cargo fmt` |
 | Clippy, que tiene que quedar sin avisos | `cargo clippy --release --workspace --all-targets` |
 | Documentación del código, en el navegador | `cargo doc --release --workspace --no-deps --open` |
@@ -81,6 +81,8 @@ Las pruebas automáticas las vigilan:
 6. **Un estado se carga entero o no se carga.** Si algo no coincide, la simulación queda como estaba.
 
 ## Agregar una capa
+
+Esto vale para una capa que se integra en el simulador. Para que otras personas puedan añadir las suyas sin tocar este código está diseñado, y sin construir, el sistema de [módulos](modulos.md).
 
 `sim-air` es el ejemplo completo y más corto. La documentación de `Layer` incluye otro mínimo, que se compila y ejecuta con las pruebas.
 

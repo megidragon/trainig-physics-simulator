@@ -17,6 +17,7 @@ Las fases se cierran por **criterio de salida**, no por fecha. Los umbrales num�
 | [6. Atmósfera](#fase-6-atmósfera) | Viento, turbulencia y lluvia | 2 | No |
 | [7. Química](#fase-7-química) | Fuego, y sodio con agua | 4 y 5 | No |
 | [8. Ecosistema](#fase-8-ecosistema-y-alta-fidelidad) | Hormiguero, raíces, partículas | 3, 5 y 6 | **Sí** |
+| [Módulos y conexiones](#módulos-y-conexiones) | Añadir piezas de otras personas y conectar cerebros externos | 1 | No |
 
 Las fases 4, 5 y 6 son independientes entre sí y se pueden reordenar según interés. La 3 debería cerrarse **antes de la 5**, porque los vóxeles son la primera capa con kernels pesados y conviene diseñarlos con CUDA ya funcionando. Como NVIDIA se probará más adelante en otro ordenador, por ahora se avanza solo con CPU y la fase 3 queda pendiente.
 
@@ -185,6 +186,29 @@ Es la fase con **mayor incertidumbre técnica**. Conviene empezar por el modelo 
 - [ ] Una colonia construye un nido con más de una cámara sin instrucciones explícitas sobre su forma.
 - [ ] Un bloque de agua que se derrumba reproduce datos experimentales publicados.
 
+## Módulos y conexiones
+
+Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una fase más de la cadena: son cinco etapas independientes de la física que se intercalan cuando convenga. Cada una sirve por sí sola.
+
+| Etapa | Qué se hace | Conviene hacerla |
+|---|---|---|
+| **M1. Abrir el motor** | Catálogo de capas, controles como contrato, formulario generado. El viento pasa por ahí. No cambia nada a la vista | Primero: abarata todo lo demás |
+| **M2. Canales y cerebros** | Articulaciones, sensores y músculos con nombre. Conexión, archivo de nervios y grabación | Junto con la fase 2, que necesita los mismos canales para entrenar |
+| **M3. Contenido** | Módulos de cuerpos y experimentos: descripción, importación y combinación de modelos. Mallas y tendones en el visor | Cuando haya un cuerpo anatómico que mirar |
+| **M4. Código** | Capas, controles y medidores en WebAssembly, con la ayuda para Rust y una plantilla | Antes de la primera capa de otra persona |
+| **M5. Herramientas y vista** | Importadores, generadores, exportadores y dibujos. Lo que ve cada ojo | Al final |
+
+**Criterios de salida**
+
+- [ ] M1. Agregar una capa incluida requiere tocar un solo lugar además de su crate, y todos los experimentos y estados anteriores se abren igual.
+- [ ] M2. Un cerebro externo mueve un cuerpo durante 60 segundos, y repetir la grabación sin él da el mismo resultado bit a bit.
+- [ ] M2. Una respuesta lenta del cerebro no cambia el resultado.
+- [ ] M3. Un repositorio con un `modulo.toml` se importa desde el panel y su experimento se inicia sin tocar archivos.
+- [ ] M3. Un cuerpo humano con músculos se simula y se ve.
+- [ ] M4. La capa de viento como módulo no tarda más de un 10 % que la incluida.
+- [ ] M4. Un módulo que se cuelga, agota la memoria o pide acceso a archivos no afecta al simulador.
+- [ ] M5. Alguien que no conoce el proyecto crea una capa siguiendo solo la documentación.
+
 ## Riesgos
 
 | Riesgo | Impacto | Respuesta |
@@ -196,11 +220,13 @@ Es la fase con **mayor incertidumbre técnica**. Conviene empezar por el modelo 
 | Las redes explotan errores de la física | Movimientos imposibles | Fuerzas acotadas, vigilancia de energía y revisión visual periódica |
 | Entrenar en CPU es demasiado lento | Ciclos de prueba largos | Criaturas simples aquí, y modo mixto para el humanoide |
 | Alcance excesivo | Muchas capas a medias | Una capa por vez. No se abre otra sin cerrar sus criterios |
+| El contrato de módulos se fija demasiado pronto | Módulos de otras personas que dejan de funcionar | No publicarlo como estable hasta que lo usen el viento y al menos dos módulos distintos |
 | Disco casi lleno (30 GB libres) | Compilaciones que fallan | Un solo perfil de compilación. Liberar espacio antes de instalar PyTorch en la fase 2 |
 
 ## Próximos pasos
 
-1. Liberar espacio en disco: PyTorch ocupa varios GB.
-2. Prueba P4: controlar una simulación desde Python.
-3. `sim-env` y el péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.
-4. Cuadrúpedo caminando con una red en lugar del ritmo fijo actual.
+1. Etapas M1 y M2 de [módulos y conexiones](#módulos-y-conexiones). Los canales que usan son los mismos que necesita el entrenamiento.
+2. Liberar espacio en disco: PyTorch ocupa varios GB.
+3. Prueba P4: controlar una simulación desde Python.
+4. `sim-env` y el péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.
+5. Cuadrúpedo caminando con una red en lugar del ritmo fijo actual.

@@ -78,6 +78,8 @@ Son archivos de texto. Para crear uno propio no hace falta programar ni compilar
 | Documento | Contenido |
 |---|---|
 | [Guía de desarrollo](docs/desarrollo.md) | Organización del código, cómo agregar una capa, pruebas, formatos y convenciones |
+| [Módulos](docs/modulos.md) | Cómo se podrán añadir cuerpos, capas y herramientas de otras personas, y conectar un cerebro externo. Diseñado, sin construir |
+| [Contratos de los módulos](docs/modulos-contratos.md) | Formatos, funciones y protocolo, para quien los programe |
 | [Arquitectura](docs/arquitectura.md) | Capas, niveles de fidelidad, tiempo, CPU y GPU |
 | [Decisiones](docs/decisiones.md) | Qué se eligió, por qué, y qué haría cambiar cada decisión |
 
@@ -87,7 +89,7 @@ Son archivos de texto. Para crear uno propio no hace falta programar ni compilar
 |---|---|
 | [Visión y objetivos](docs/vision.md) | Qué se quiere construir, requisitos, alcance y criterios de éxito |
 | [Plan de acción](docs/plan.md) | Fases, criterios de salida, riesgos y próximos pasos |
-| Investigación | [Motores de cuerpos rígidos](docs/investigacion/01-motores-rigidos.md), [CPU y GPU](docs/investigacion/02-cpu-gpu.md), [aprendizaje](docs/investigacion/03-aprendizaje.md), [suelo](docs/investigacion/04-suelo.md), [agua](docs/investigacion/05-agua.md), [viento y clima](docs/investigacion/06-atmosfera.md), [química](docs/investigacion/07-quimica.md) y [fuentes](docs/investigacion/fuentes.md) |
+| Investigación | [Motores de cuerpos rígidos](docs/investigacion/01-motores-rigidos.md), [CPU y GPU](docs/investigacion/02-cpu-gpu.md), [aprendizaje](docs/investigacion/03-aprendizaje.md), [suelo](docs/investigacion/04-suelo.md), [agua](docs/investigacion/05-agua.md), [viento y clima](docs/investigacion/06-atmosfera.md), [química](docs/investigacion/07-quimica.md), [módulos](docs/investigacion/08-modulos.md) y [fuentes](docs/investigacion/fuentes.md) |
 
 ## Licencia
 

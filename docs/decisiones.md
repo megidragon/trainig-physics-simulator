@@ -13,6 +13,9 @@ Cada decisión indica su estado y **qué la haría cambiar**. Las marcadas como 
 | [D7](#d7-entrenamiento-en-python-motor-en-rust) | Entrenamiento en Python, motor en Rust | Aceptada |
 | [D8](#d8-panel-nativo-con-egui-y-visor-propio) | Panel nativo con egui y visor propio | Aceptada |
 | [D9](#d9-mpm-como-único-método-de-partículas) | MPM como único método de partículas | Propuesta |
+| [D10](#d10-módulos-de-terceros-en-webassembly) | Módulos de terceros en WebAssembly | Aceptada, sin construir |
+| [D11](#d11-los-módulos-describen-su-interfaz) | Los módulos describen su interfaz, no la programan | Aceptada, sin construir |
+| [D12](#d12-cerebros-externos-por-conexión) | Cerebros externos por conexión, con el simulador como cliente | Aceptada, sin construir |
 
 ## D1. Rust como lenguaje del motor
 
@@ -122,3 +125,48 @@ Cada decisión indica su estado y **qué la haría cambiar**. Las marcadas como 
 **Por qué.** Una sola implementación cubre tres materiales y sus mezclas, y rinde mejor que SPH en la única comparación encontrada sobre GPU integrada.
 
 **Cambiaría si** el agua resulta demasiado viscosa o inestable. Alternativa: FLIP solo para agua.
+
+## D10. Módulos de terceros en WebAssembly
+
+**Decisión.** El código de los módulos se ejecuta aislado con Wasmtime, con un contrato propio de memoria compartida. Lo que no necesita código, como cuerpos y experimentos, son solo archivos.
+
+**Por qué:**
+
+- Un módulo no puede tocar los archivos ni la red del equipo. Tampoco al abrir un estado guardado por otra persona.
+- El mismo archivo sirve en cualquier equipo, sin compilar.
+- Rinde como una capa nativa. [Mediciones](investigacion/08-modulos.md#mediciones).
+- Su memoria es su estado completo, así que guardar y continuar funciona sin que el autor haga nada.
+
+**Alternativas.** Librerías nativas, descartadas por seguridad y porque hay que compilarlas para cada sistema. El modelo de componentes de WebAssembly, descartado porque [oculta la memoria](investigacion/08-modulos.md#por-qué-un-contrato-propio).
+
+**Costo asumido.** Más dependencias, confinadas a `sim-wasm`, un contrato que mantener y ninguna ejecución en GPU.
+
+**Cambiaría si** los módulos más usados necesitaran GPU. Se estudiaría admitir kernels en un formato portable, después de cerrar [D4](#d4-backend-nvidia-de-la-capa-base).
+
+## D11. Los módulos describen su interfaz
+
+**Decisión.** Un módulo declara parámetros, medidas y dibujos. El panel los muestra con sus propios controles.
+
+**Por qué.** Todos se manejan igual, funcionan sin visor, y el panel puede cambiar por dentro sin romperlos. Además, la misma descripción valida los valores y documenta el módulo.
+
+**Costo asumido.** Una herramienta con una interfaz muy particular tiene que ser un programa aparte.
+
+**Cambiaría si** varias herramientas útiles no pudieran expresarse así.
+
+## D12. Cerebros externos por conexión
+
+**Decisión.** El simulador se conecta por TCP a un cerebro que actúa como servidor, con el protocolo de [human-brain-little](https://github.com/megidragon/human-brain-little). Un archivo de nervios traduce nombres y rangos.
+
+**Por qué:**
+
+- El cerebro puede estar en cualquier lenguaje, usar su propia GPU y seguir vivo entre simulaciones.
+- El protocolo ya existe y está en uso. Inventar otro obligaría a escribir un traductor.
+- Traducir con datos permite cambiar de cuerpo sin tocar el cerebro, y al revés.
+
+**Alternativa.** Cargar el cerebro dentro del simulador, por ejemplo como módulo. Sirve para redes pequeñas ya entrenadas, no para millones de neuronas que siguen aprendiendo.
+
+**Costo asumido.** Un turno de retraso entre sentir y actuar, y resultados que solo se pueden repetir desde una grabación.
+
+**No reemplaza a [D7](#d7-entrenamiento-en-python-motor-en-rust).** Para entrenar con miles de mundos, Python usa el motor directamente y sin mensajes.
+
+**Cambiaría si** el texto en JSON fuera el cuello de botella, por ejemplo al enviar imágenes. Alternativa: el mismo protocolo con memoria compartida.

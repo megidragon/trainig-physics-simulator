@@ -41,6 +41,8 @@ La separación en capas existe para **ahorrar recursos**. Para entrenar un pez h
 | R11 | **Panel** para iniciar simulaciones y controlar los distintos experimentos |
 | R12 | **Guardar estados** y volver a ellos, o continuar desde ellos en una simulación nueva |
 | R13 | Límite de uso de CPU configurable en cada equipo |
+| R14 | **Módulos** opcionales: importar cuerpos, capas, controles y herramientas hechos por otras personas, sin modificar el simulador |
+| R15 | **Cerebros externos**: que otro programa sienta y mueva un cuerpo, también uno con músculos y nervios en sus posiciones reales |
 
 ### De calidad
 

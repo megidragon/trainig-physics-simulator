@@ -14,7 +14,7 @@ Para usar el simulador, ver la [guía de uso](uso.md). Para modificarlo, la [gu�
 4. **El núcleo no sabe que existe un visor.** El renderizado lee copias del estado y nunca participa del cálculo.
 5. **El tiempo simulado y el tiempo real están separados.** Ver [Tiempo](#tiempo).
 
-## Módulos
+## Organización en crates
 
 ```mermaid
 graph TD
@@ -48,7 +48,7 @@ graph TD
     lab --> cli
 ```
 
-Las flechas indican "es usado por". Cada módulo es un crate de un mismo workspace.
+Las flechas indican "es usado por". Cada recuadro es un crate de un mismo workspace. Los [módulos](#módulos-y-conexiones) que añaden otras personas son otra cosa: no se compilan con el simulador.
 
 - `sim-compute` es el único que conoce CubeCL. Si hay que reemplazarlo, el cambio queda contenido ahí.
 - `sim-lab` es el único que elige el backend de la capa base. El panel y la línea de comandos no saben cuál es.
@@ -182,6 +182,29 @@ Reglas:
 - **Materiales:** una sola tabla para todas las capas, con densidad, fricción, conductividad, inflamabilidad y demás. Se define en archivos de datos.
 - **Cuerpos:** formato MJCF, el de MuJoCo, que evita inventar uno y permite aprovechar modelos existentes.
 - **Aleatoriedad:** cada mundo y cada capa derivan su generador de `(semilla, mundo, capa)`. Activar una capa no altera los números que recibe otra.
+
+## Módulos y conexiones
+
+**Diseñado, sin construir.** El detalle está en [Módulos](modulos.md).
+
+Hay tres formas de extender el simulador, según qué se quiera añadir:
+
+| Vía | Para qué | Dónde se ejecuta |
+|---|---|---|
+| **Archivos** | Cuerpos, experimentos y nervios | No es código |
+| **Código aislado** | Capas, controles, medidores y herramientas de otras personas | Dentro del simulador, en WebAssembly |
+| **Conexión** | Cerebros y programas propios | En otro proceso, por turnos |
+
+Las tres usan los mismos **canales**: nombres estables para cada articulación, sensor, músculo y motor. Las capas incluidas pasan por el mismo catálogo que las de los módulos, para que no haya dos mecanismos que mantener.
+
+```mermaid
+graph LR
+    archivos[Módulo<br/>descripción, modelos, código] --> catalogo[Catálogo]
+    incluidas[Capas incluidas] --> catalogo
+    catalogo --> sim[Simulación]
+    sim <-->|canales y nervios| cerebro[Cerebro externo]
+    catalogo -->|parámetros y medidas| panel[Panel]
+```
 
 ## Estados guardados
 
