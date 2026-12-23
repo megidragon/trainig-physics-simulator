@@ -9,7 +9,7 @@ use std::{
 };
 
 use sim_core::{Channel, ControlContext, Controller, Kind, Snapshot, Spec};
-use sim_lab::{Catalog, Experiment, StateStore, list_experiments};
+use sim_lab::{Catalog, Experiment, Library, StateStore, list_experiments};
 
 const WORLDS: usize = 5;
 const STEPS: usize = 50;
@@ -41,6 +41,18 @@ fn works_from_python() {
     let folder = tempfile::tempdir().unwrap();
     let Some(mut python) = python(folder.path()) else { return };
     let output = python.arg("crates/sim-py/tests/puente.py").output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+}
+
+#[test]
+fn opens_the_experiments_of_a_module() {
+    let folder = tempfile::tempdir().unwrap();
+    let Some(mut python) = python(folder.path()) else { return };
+    let (library, _) = Library::open(folder.path().join("modulos"));
+    let module = root().join("ejemplos/modulo");
+    library.fetch(module.to_str().unwrap()).unwrap().install().unwrap();
+    let code = "import sim_py; sim_py.Simulator('ejemplo/tentetieso:enderezarse').step()";
+    let output = python.current_dir(folder.path()).args(["-c", code]).output().unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }
 
@@ -112,6 +124,8 @@ fn same_result_as_without_python() {
         catalog.add_control(kind.unwrap()).unwrap();
         experiment.mundos = WORLDS;
         experiment.semilla = 7;
+        // Si Python los hiciera, el estado tendría una sección más.
+        experiment.intentos = None;
         experiment.control = Default::default();
         experiment.control.tipo = "repetir".into();
         let mut simulation = experiment.build(&catalog).unwrap();

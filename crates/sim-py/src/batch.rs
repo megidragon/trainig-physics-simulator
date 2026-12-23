@@ -11,12 +11,15 @@ use sim_core::{
     Channel, ControlContext, Controller, Kind, Measure, Meter, Quantity, RigidInfo, Simulation,
     Spec,
 };
-use sim_lab::{Catalog, ControlConfig, Experiment, LayerConfig, StateStore};
+use sim_lab::{Catalog, ControlConfig, Experiment, LayerConfig, Library, StateStore};
 
 /// Piezas que se agregan al experimento. El guion inicial evita que coincidan con las suyas, y
 /// ordena el medidor antes que cualquier otro.
 const CONTROL: &str = "-python";
 const SENSES: &str = "-reads";
+
+/// Los módulos instalados. La misma carpeta que usan el panel y la consola.
+const MODULES: &str = "modulos";
 
 /// Lo que se puede cambiar de un experimento al abrirlo.
 pub struct Options {
@@ -30,7 +33,7 @@ pub struct Options {
 /// Todos los mundos de un experimento, movidos desde fuera.
 pub struct Batch {
     simulation: Simulation,
-    /// Sin el control original. Es el que acompaña a los estados guardados.
+    /// Sin el control ni los intentos originales. Es el que acompaña a los estados guardados.
     experiment: Experiment,
     commands: Commands,
     inbox: Arc<Mutex<Inbox>>,
@@ -58,11 +61,24 @@ impl Batch {
     pub fn open(path: &Path, reads: Option<Vec<String>>, options: Options) -> Result<Self> {
         ensure!(options.ticks > 0, "hace falta avanzar al menos un tick por orden");
         let mut catalog = Catalog::builtin();
-        let mut experiment = Experiment::load(path, &catalog)?;
+        // Como la consola: también sirven los experimentos de los módulos instalados.
+        let (library, problems) = Library::open(MODULES);
+        catalog.set_library(library);
+        let module = path.to_str().and_then(|text| catalog.library().experiment(text));
+        let path = module.filter(|_| !path.exists()).unwrap_or_else(|| Ok(path.to_owned()));
+        let loaded = path.and_then(|path| Experiment::load(&path, &catalog));
+        let mut experiment = match problems.is_empty() {
+            true => loaded?,
+            false => loaded.with_context(|| {
+                format!("hay módulos que no se pudieron leer ({})", problems.join("; "))
+            })?,
+        };
         experiment.mundos = options.worlds.unwrap_or(experiment.mundos);
         experiment.semilla = options.seed.unwrap_or(experiment.semilla);
         experiment.hilos = options.threads.unwrap_or(experiment.hilos);
         experiment.control = ControlConfig::default();
+        // Volver a empezar sin avisarle a quien aprende le mezclaría dos intentos.
+        experiment.intentos = None;
 
         let (commands, inbox) = (Commands::default(), Arc::<Mutex<Inbox>>::default());
         catalog.add_control(control(commands.clone(), options.ticks)?)?;

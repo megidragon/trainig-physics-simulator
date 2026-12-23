@@ -24,8 +24,9 @@ use sim_lab::machine;
 
 /// Todos los mundos de un experimento, movidos desde Python.
 ///
-/// experiment: archivo de experimentos/. Su control se ignora: los motores los mueve quien
-///     llama.
+/// experiment: archivo de experimentos/, o el de un módulo: "autor/modulo:pieza". No se usan
+///     su control, porque los motores los mueve quien llama, ni sus intentos: ningún mundo
+///     vuelve a empezar solo.
 /// reads: canales que se quieren sentir, con los nombres de `simulador-cli --canales`. Sin
 ///     indicarlo, todos.
 /// worlds, seed, threads: reemplazan los del experimento.
