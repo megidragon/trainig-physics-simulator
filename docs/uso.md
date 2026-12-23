@@ -14,12 +14,12 @@ Para crear experimentos propios, ver [Crear experimentos](experimentos.md). Para
 
 ## Instalación
 
-Por ahora funciona en **Linux de 64 bits (x86_64)**. Hace falta:
+Funciona en **Linux y Windows de 64 bits (x86_64)**. Hace falta:
 
 | Requisito | Para qué | Cómo comprobarlo |
 |---|---|---|
 | Rust 1.95 o posterior | Compilar | `rustc --version` |
-| Compilador de C y `curl` | Compilar y descargar MuJoCo | `cc --version` |
+| Compilador de C y `curl` | Compilar y descargar MuJoCo | `cc --version`, o `gcc --version` en Windows |
 | Tarjeta gráfica con Vulkan, sirve una integrada | El panel. No hace falta para ejecutar sin visor | Abrir el panel |
 | Unos 5 GB libres | Archivos de compilación | `df -h .` |
 
@@ -29,7 +29,15 @@ En Ubuntu, lo que no es Rust se instala con:
 sudo apt install git build-essential curl mesa-vulkan-drivers libxkbcommon-x11-0
 ```
 
-Rust se instala desde [rustup.rs](https://rustup.rs). Con todo listo, se descarga el proyecto:
+En Windows se usan [Git](https://git-scm.com/download/win), que trae `curl` y **Git Bash**, y GCC de [WinLibs](https://winlibs.com). Todos los comandos de esta documentación se escriben en Git Bash.
+
+Rust se instala desde [rustup.rs](https://rustup.rs). En Windows se elige la variante de GNU, la única probada:
+
+```bash
+rustup default stable-x86_64-pc-windows-gnu
+```
+
+Con todo listo, se descarga el proyecto:
 
 ```bash
 git clone https://github.com/megidragon/trainig-physics-simulator.git
@@ -206,6 +214,7 @@ El simulador usa todos los hilos disponibles, salvo que se le ponga un tope. Par
 cpu_maximo = 50
 ```
 
+- **Solo funciona en Linux.** En Windows, un tope menor que 100 da un error.
 - **Vale solo para ese equipo.** Git ignora el archivo, así que no se copia a los demás.
 - Se lee al arrancar, **de la carpeta desde la que se ejecuta**. Si se lanza desde otra carpeta, no hay límite.
 - El panel muestra el resultado debajo de «Iniciar simulación». Por ejemplo: «Usa hasta 8 de los 16 hilos de este equipo».

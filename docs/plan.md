@@ -188,7 +188,7 @@ Es la fase con **mayor incertidumbre técnica**. Conviene empezar por el modelo 
 
 ## Módulos y conexiones
 
-Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una fase más de la cadena: son cinco etapas independientes de la física que se intercalan cuando convenga. Cada una sirve por sí sola. **M1 está completa. A M2 le falta probarla con el cerebro real, y a M3, combinar modelos y dibujar mallas.**
+Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una fase más de la cadena: son cinco etapas independientes de la física que se intercalan cuando convenga. Cada una sirve por sí sola. **M1 está completa. A M2 le falta probarla con el cerebro real, y a M3, combinar modelos y un cuerpo humano.**
 
 | Etapa | Qué se hace | Conviene hacerla |
 |---|---|---|

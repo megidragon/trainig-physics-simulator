@@ -20,7 +20,7 @@ Cada fenómeno físico (suelo, agua, clima, química) es una capa independiente.
 
 ## Inicio rápido
 
-Hace falta Linux de 64 bits (x86_64), Git, `curl`, un compilador de C y [Rust](https://rustup.rs) 1.95 o posterior. El panel necesita además una tarjeta gráfica con Vulkan; sirve una integrada.
+Hace falta Linux o Windows de 64 bits (x86_64), Git, `curl`, un compilador de C y [Rust](https://rustup.rs) 1.95 o posterior. El panel necesita además una tarjeta gráfica con Vulkan; sirve una integrada. En Windows, los comandos se escriben en Git Bash: ver la [instalación](docs/uso.md#instalación).
 
 1. Descargar el proyecto:
 
@@ -66,6 +66,7 @@ La [guía de uso](docs/uso.md) explica el panel, los estados guardados, cómo li
 | Humanoide sin entrenar | Movimientos al azar: el punto de partida del aprendizaje |
 | Cerebro externo | Un humanoide movido por otro programa. Incluye uno de ejemplo en Python |
 | Llevar un cubo | Un brazo que toma un cubo y lo deja en una bandeja, una y otra vez, contando los aciertos |
+| Brazo con músculos | Huesos y seis músculos que levantan una pesa |
 
 Son archivos de texto. Para crear uno propio no hace falta programar ni compilar: ver [Crear experimentos](docs/experimentos.md).
 

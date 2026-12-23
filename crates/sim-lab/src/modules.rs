@@ -179,9 +179,8 @@ struct NervesEntry {
 impl Module {
     /// Lee la carpeta de un módulo y comprueba todo lo que se puede sin ejecutarlo.
     pub fn load(folder: &Path) -> Result<Self> {
-        let folder = folder
-            .canonicalize()
-            .with_context(|| format!("no se pudo abrir {}", folder.display()))?;
+        let folder =
+            real(folder).with_context(|| format!("no se pudo abrir {}", folder.display()))?;
         check_files(&folder)?;
         let path = folder.join(MANIFEST);
         ensure!(path.is_file(), "no contiene un {MANIFEST}, así que no es un módulo");
@@ -258,7 +257,7 @@ impl Module {
 
     /// La ruta real de un archivo, que tiene que estar dentro del módulo.
     pub(crate) fn inside(&self, path: &Path) -> Result<PathBuf> {
-        let shown = path.strip_prefix(&self.folder).unwrap_or(path).display();
+        let shown = shown(path, &self.folder);
         // Primero sin mirar el disco, para no revelar qué existe fuera.
         let mut depth = 0i32;
         let relative = path.strip_prefix(&self.folder).ok();
@@ -272,7 +271,7 @@ impl Module {
             ensure!(depth >= 0, "{shown} sale de la carpeta del módulo");
         }
         ensure!(relative.is_some(), "{shown} está fuera de la carpeta del módulo");
-        let real = path.canonicalize().map_err(|_| anyhow!("no existe {shown}"))?;
+        let real = real(path).map_err(|_| anyhow!("no existe {shown}"))?;
         ensure!(real.starts_with(&self.folder), "{shown} sale de la carpeta del módulo");
         ensure!(real.is_file(), "{shown} no es un archivo");
         Ok(real)
@@ -286,7 +285,7 @@ impl Module {
             if !seen.insert(path.clone()) {
                 continue;
             }
-            let shown = path.strip_prefix(&self.folder).unwrap_or(&path).display().to_string();
+            let shown = shown(&path, &self.folder);
             let included = check_xml(&read_text(&path)?).with_context(|| format!("en {shown}"))?;
             if included.is_empty() {
                 continue;
@@ -356,6 +355,23 @@ impl Module {
     pub fn pieces(&self, kind: PieceKind) -> impl Iterator<Item = &Piece> {
         self.pieces.iter().filter(move |piece| piece.kind == kind)
     }
+}
+
+/// La ruta completa y sin enlaces. Windows le antepone `\\?\`, que esconde los `..` al unir
+/// rutas y que MuJoCo no entiende.
+pub(crate) fn real(path: &Path) -> std::io::Result<PathBuf> {
+    let path = path.canonicalize()?;
+    match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
+        // Una carpeta de red no se puede escribir sin él.
+        Some(plain) if !plain.starts_with("UNC") => Ok(plain.into()),
+        _ => Ok(path),
+    }
+}
+
+/// Una ruta como se escribe en `modulo.toml`: desde la carpeta, y con `/` en cualquier sistema.
+pub(crate) fn shown(path: &Path, folder: &Path) -> String {
+    let path = path.strip_prefix(folder).unwrap_or(path);
+    path.to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/")
 }
 
 /// Minúsculas sin tildes, números y guiones, sin empezar por un guion.
@@ -432,7 +448,7 @@ pub(crate) fn walk(folder: &Path, visit: &mut dyn FnMut(&Path, u64) -> Result<()
                 folders.push(path);
                 continue;
             }
-            let shown = path.strip_prefix(folder).unwrap_or(&path).display();
+            let shown = shown(&path, folder);
             ensure!(kind.is_file(), "{shown} es un enlace o un archivo especial, y no se admiten");
             let size = entry.metadata()?.len();
             bytes += size;

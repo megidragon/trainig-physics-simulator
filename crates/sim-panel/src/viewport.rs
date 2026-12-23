@@ -2,7 +2,7 @@
 
 use egui::{PointerButton, Rect, Sense, Ui, pos2};
 use glam::Vec3;
-use sim_core::{RigidInfo, WorldView};
+use sim_core::{Geom, RigidInfo, Shape, WorldView};
 
 use crate::{
     camera::{Camera, bounds},
@@ -39,7 +39,7 @@ impl Viewpoint {
         let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         let Some(first) = views.first() else { return };
         let (center, radius) = bounds(info, first);
-        let spacing = *self.spacing.get_or_insert(radius * 1.8);
+        let spacing = *self.spacing.get_or_insert(spacing(info, radius));
         let offsets = grid(views.len(), spacing);
         let com = Vec3::new(first.com[0] as f32, first.com[1] as f32, 0.0);
 
@@ -80,6 +80,13 @@ impl Viewpoint {
     pub fn reframe(&mut self) {
         self.followed = None;
     }
+}
+
+/// Un relieve ocupa su lugar: si los mundos se encimaran, no se sabría quién pisa cuál.
+fn spacing(info: &RigidInfo, radius: f32) -> f32 {
+    let terrain = |g: &&Geom| g.visible && matches!(g.shape, Shape::Terrain(_));
+    let sides = info.geoms.iter().filter(terrain).map(|g| 2.0 * g.size[0].max(g.size[1]));
+    sides.fold(radius * 1.8, f32::max)
 }
 
 /// Reparte los mundos en una cuadrícula, con el primero adelante.

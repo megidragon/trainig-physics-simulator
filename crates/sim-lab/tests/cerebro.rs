@@ -333,7 +333,9 @@ struct Sample {
 
 impl Sample {
     fn start(file: &str) -> Option<Self> {
-        let process = std::process::Command::new("python3")
+        // En Windows, `python3` es un acceso a la tienda aunque Python esté instalado.
+        let python = if cfg!(windows) { "python" } else { "python3" };
+        let process = std::process::Command::new(python)
             .arg(root().join("ejemplos").join(file))
             .args(["--puerto", "0"])
             .stdout(Stdio::piped())

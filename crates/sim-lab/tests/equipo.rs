@@ -1,4 +1,5 @@
 //! En un archivo aparte porque cambia la afinidad de todo el proceso.
+#![cfg(target_os = "linux")]
 
 use sim_lab::machine::{LOCAL_FILE, apply_local_settings};
 

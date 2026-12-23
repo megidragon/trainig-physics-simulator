@@ -258,7 +258,7 @@ impl Experiment {
         // Uno que vino en un módulo solo puede usar lo suyo y lo de otros módulos.
         let owner = library.owner(path);
         let folder = match owner {
-            Some(_) => path.canonicalize()?.parent().expect("es un archivo").to_owned(),
+            Some(_) => modules::real(path)?.parent().expect("es un archivo").to_owned(),
             None => path.parent().unwrap_or(Path::new("")).to_owned(),
         };
         let place = Place { folder: &folder, owner, catalog };

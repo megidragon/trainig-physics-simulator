@@ -1,4 +1,7 @@
-use std::{env, path::PathBuf};
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+};
 
 fn main() {
     let default =
@@ -11,6 +14,11 @@ fn main() {
     let Ok(root) = root.canonicalize() else {
         panic!("no se encontró MuJoCo en {}: ejecute scripts/instalar-mujoco.sh", root.display());
     };
+    // Windows antepone \\?\ a las rutas completas, y los compiladores de C no lo entienden.
+    let root = match root.to_str().and_then(|root| root.strip_prefix(r"\\?\")) {
+        Some(plain) => PathBuf::from(plain),
+        None => root,
+    };
     cc::Build::new()
         .file("csrc/bridge.c")
         .file("csrc/scene.c")
@@ -19,4 +27,24 @@ fn main() {
         .compile("sim_rigid_bridge");
     println!("cargo:rustc-link-search=native={}", root.join("lib").display());
     println!("cargo:rustc-link-lib=dylib=mujoco");
+    if env::var("CARGO_CFG_WINDOWS").is_ok() {
+        place_library(&root.join("lib/mujoco.dll"));
+    }
+}
+
+/// Windows busca las bibliotecas junto al ejecutable: no hay un equivalente a `rpath`, que
+/// en Linux se indica en `.cargo/config.toml`.
+fn place_library(library: &Path) {
+    let out = PathBuf::from(env::var("OUT_DIR").unwrap());
+    // Lo que se ejecuta con Cargo, como las pruebas, la encuentra en `out`. Para abrir el
+    // programa sin Cargo tiene que estar en target/<perfil>.
+    let profile = out.ancestors().find(|folder| folder.ends_with("build")).and_then(Path::parent);
+    for folder in [Some(out.as_path()), profile].into_iter().flatten() {
+        let target = folder.join("mujoco.dll");
+        // Si un simulador la está usando, no se puede reemplazar, y ya es la misma.
+        if fs::copy(library, &target).is_err() && !target.exists() {
+            panic!("no se pudo copiar MuJoCo a {}", target.display());
+        }
+    }
+    println!("cargo:rustc-link-search=native={}", out.display());
 }

@@ -225,8 +225,10 @@ Lo que conviene saber para este simulador:
 - **Primer cuerpo:** el panel mide y sigue al primero que aparece en el archivo. Conviene que sea la criatura.
 - **Poses:** se definen con `<keyframe><key name="de-pie" qpos="…"/></keyframe>`, y se eligen con `pose`.
 - **Motores:** el orden dentro de `<actuator>` es el que usan las listas del control. Conviene definir `ctrlrange`: es el rango que recorren las órdenes al azar. Sin él se usa de −1 a 1.
-- **Lo que se ve:** planos, esferas, cápsulas, elipsoides, cilindros y cajas. Las mallas se simulan, pero todavía no se dibujan, ni las alcanza el viento.
-- **Formas auxiliares:** las del grupo 3 en adelante y las de opacidad cero no se dibujan ni reciben viento.
+- **Lo que se ve:** todas las formas, incluidas las mallas y los relieves (`hfield`), y los tendones y músculos con recorrido, con el color y el grosor (`width`) que indique el modelo. No se ven las texturas, la transparencia, ni las telas y los cuerpos blandos (`flex` y `skin`).
+- **Mallas:** se cargan de archivos `.obj`, `.stl` o `.msh`, relativos al modelo o a su `meshdir`. Como ejemplo está [`musculos.xml`](../modelos/musculos.xml). Una malla choca con su envoltura convexa, y no la alcanza el viento.
+- **Relieves:** cada mundo muestra el suyo, y se separan para que no se encimen.
+- **Formas auxiliares:** las del grupo 3 en adelante y las de opacidad cero no se dibujan ni reciben viento. Vale también para los tendones.
 - **Autoría:** si el modelo viene de otro lado, hay que conservar su licencia dentro del archivo, como en `humanoide.xml`.
 
 Antes de usar un modelo nuevo conviene mirarlo en el panel sin control ni capas. Tiene que caer y quedar quieto: si tiembla o sale despedido, hay un problema de contactos, de masas o de tick.
@@ -254,5 +256,8 @@ El tick es parte del experimento: cambiarlo cambia los resultados. La velocidad 
 | `06-humanoide.toml` | Movimientos al azar: el punto de partida del aprendizaje | 21 |
 | `07-cerebro.toml` | Un humanoide movido por otro programa. Necesita [un cerebro](cerebros.md) en marcha | 21 |
 | `08-llevar.toml` | Un brazo que tiene que tomar un cubo y dejarlo en una bandeja, una y otra vez. También [necesita un cerebro](cerebros.md#una-tarea-llevar-un-cubo) | 11 |
+| `11-musculos.toml` | Un brazo con huesos y músculos que levanta una pesa con un ritmo fijo | 6 |
 
 ![Tres pelotas de distinta masa llevadas por el viento](imagenes/viento.webp)
+
+![Un brazo con huesos y músculos levanta una pesa](imagenes/musculos.webp)

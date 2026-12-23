@@ -90,8 +90,9 @@ fn lines(p: vec2<f32>, step: f32, width: f32) -> f32 {
 }
 
 @fragment
-fn fs_main(in: Fragment) -> @location(0) vec4<f32> {
-    let normal = normalize(in.normal);
+fn fs_main(in: Fragment, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    // En las mallas abiertas también se ve la cara de atrás.
+    let normal = normalize(select(-in.normal, in.normal, front));
     let light = max(dot(normal, frame.to_sun.xyz), 0.0) * sunlight(in.world, normal);
     let sky = 0.5 + 0.5 * normal.z;
     var color = in.color.rgb;

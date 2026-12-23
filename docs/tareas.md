@@ -47,7 +47,7 @@ Una tarea de los niveles 2 a 6 se puede empezar cuando todas las que espera ya e
 
 ## Mapa de dependencias
 
-Cada flecha va de lo que hace falta primero a lo que depende de ello. La de `nvidia` a `humanoide` es una ayuda, no una obligación. En color, las que se pueden tomar ya. `ci` y `combinar` no aparecen porque no esperan a ninguna ni condicionan a otra.
+Cada flecha va de lo que hace falta primero a lo que depende de ello. La de `nvidia` a `humanoide` es una ayuda, no una obligación. En color, las que se pueden tomar ya. `ci`, `combinar` y `cuerpo-humano` no aparecen porque no esperan a ninguna ni condicionan a otra.
 
 ```mermaid
 graph LR
@@ -61,8 +61,6 @@ graph LR
     criaturas --> nadar
     agua --> nadar
     agua --> superficie
-    visor --> superficie
-    visor --> cuerpo-humano
     modulos-codigo --> herramientas
     suelo --> voxeles
     nvidia --> voxeles
@@ -78,18 +76,18 @@ graph LR
     excavar --> ecosistema
     clima --> ecosistema
     classDef libre fill:#0f5b66,stroke:#0f5b66,color:#ffffff
-    class cerebro-real,python,criaturas,agua,kernels,viento,quimica,suelo,visor,modulos-codigo libre
+    class cerebro-real,python,criaturas,agua,kernels,viento,quimica,suelo,modulos-codigo libre
 ```
 
 ## Nivel 1: se pueden tomar ya
 
-No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a la vez. `visor` y `modulos-codigo` comparten el panel: uno trabaja en el dibujo y el otro en los formularios. `visor` y `combinar` comparten `sim-rigid`: conviene avisarse.
+No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a la vez.
 
 | Código | Tarea | Equipo | Abre paso a |
 |---|---|---|---|
 | [`cerebro-real`](#cerebro-real) | Conectar human-brain-little de verdad | Donde esté ese cerebro. Mejor con NVIDIA | `entrenar-cubo` |
 | [`python`](#python) | Controlar el simulador desde Python | Cualquiera | `entornos` |
-| [`visor`](#visor) | Dibujar mallas y tendones | Con Vulkan | `cuerpo-humano`, `superficie` |
+| [`cuerpo-humano`](#cuerpo-humano) | Un cuerpo humano con músculos, como módulo | Con Vulkan | |
 | [`combinar`](#combinar) | Unir varios modelos en una escena | Cualquiera | |
 | [`ci`](#ci) | Pruebas automáticas en GitHub | Cualquiera | |
 | [`criaturas`](#criaturas) | Cuerpos nuevos para entrenar | Cualquiera | `andar`, `nadar` |
@@ -117,13 +115,13 @@ La prueba [P4](plan.md#p4-puente-con-python): avanzar todos los mundos desde Pyt
 - **Terreno:** un crate nuevo, `crates/sim-py`, y `docs/investigacion/03-aprendizaje.md`. Sin recompensas ni reinicios: eso es de `entornos`.
 - **Terminada cuando** el puente consume menos del 5 % del tiempo de un paso con 1024 mundos, y el resultado es idéntico al de la consola.
 
-### `visor`
+### `cuerpo-humano`
 
-Dibujar mallas y tendones. Hoy se simulan, pero no se ven.
+Un cuerpo humano con músculos, importado como [módulo](modulos.md). El visor ya dibuja huesos y músculos. El punto de partida sugerido está en [Módulos](modulos.md#conectar-un-cerebro-externo).
 
-- **Terreno:** el dibujo en `sim-panel` y la lectura del modelo en `sim-rigid`. Hay que ampliar `RigidInfo` y `WorldView`, que son del núcleo: se acuerda antes con quien coordina.
-- **Qué cuidar:** mirar no puede cambiar la simulación, y los modelos sin mallas no deben ir más lentos.
-- **Terminada cuando** un modelo con mallas y músculos se ve completo.
+- **Terreno:** un repositorio o una carpeta propia para el módulo, y su mención en los documentos de módulos.
+- **Qué cuidar:** la licencia del modelo de origen viaja con él, y sus archivos no salen de la carpeta del módulo.
+- **Terminada cuando** se importa, se simula, se ve y tiene sus nervios escritos.
 
 ### `combinar`
 
@@ -206,9 +204,8 @@ El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son
 | `entrenar-cubo` | Enseñar al cerebro a llevar el cubo, de lo fácil a lo difícil: acercar la mano, agarrar, llevar | `cerebro-real` | Se publica la curva de aciertos, mejore o no. Nadie sabe todavía si lo aprende |
 | `entornos` | `sim-env`: sentidos, órdenes, recompensas y reinicio por mundo. Masa y fricción distintas en cada uno | `python` | Miles de mundos terminan y reinician por separado, y se distingue el fracaso del corte por tiempo |
 | `nvidia-prueba` | [P3](plan.md#p3-capa-base-en-nvidia): el humanoide en dos motores de NVIDIA. **Necesita NVIDIA** | `kernels` | Al menos un candidato comparte memoria sin pasar por la CPU, y se cierra la decisión [D4](decisiones.md#d4-backend-nvidia-de-la-capa-base) |
-| `cuerpo-humano` | Un cuerpo humano con músculos, importado como módulo | `visor` | Se simula, se ve, y tiene sus nervios escritos |
 | `herramientas` | Importadores, exportadores y lo que ve cada ojo, etapa [M5](plan.md#módulos-y-conexiones) | `modulos-codigo` | Alguien que no conoce el proyecto crea una capa siguiendo solo la documentación |
-| `superficie` | Superficie del agua con olas y corrientes, y verla en el panel | `agua`, `visor` | Un cuerpo flota sobre una ola, y el panel la dibuja |
+| `superficie` | Superficie del agua con olas y corrientes, y verla en el panel | `agua` | Un cuerpo flota sobre una ola, y el panel la dibuja |
 
 ### Nivel 3
 
