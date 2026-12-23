@@ -2,7 +2,7 @@
 
 La parte técnica de los [módulos](modulos.md): qué se escribe en cada archivo, qué funciones se intercambian y qué hay que cambiar en el simulador para admitirlos.
 
-> **Diseñado, y en construcción.** Está hecha la parte interna del simulador que recibirá los módulos: ver [Cambios en el simulador](#cambios-en-el-simulador). El contrato de código se probó con un prototipo que no está en el repositorio. [Qué se probó y qué no](investigacion/08-modulos.md#mediciones).
+> **Diseñado, y en construcción.** Ya se leen e instalan módulos sin código, y está hecha la parte interna que recibirá los demás: ver [Cambios en el simulador](#cambios-en-el-simulador). El contrato de código se probó con un prototipo que no está en el repositorio. [Qué se probó y qué no](investigacion/08-modulos.md#mediciones).
 
 - [Descripción del módulo](#descripción-del-módulo)
 - [Código por tick: capas, controles y medidores](#código-por-tick-capas-controles-y-medidores)
@@ -28,15 +28,17 @@ La parte técnica de los [módulos](modulos.md): qué se escribe en cada archivo
 
 ### Piezas
 
-Cada una es una entrada `[[tipo]]`. Todas llevan `id` y `nombre`, y aceptan `descripcion`.
+Cada una es una entrada `[[tipo]]`. Todas llevan `id` y `nombre`, y aceptan `descripcion`. **Hoy se admiten las tres primeras.** Si hay alguna de las otras, el módulo no se instala.
 
 | Tipo | Claves propias |
 |---|---|
 | `[[modelo]]` | `archivo`, `clase` (`criatura`, `objeto` o `escenario`) |
 | `[[experimento]]` | `archivo` |
-| `[[nervios]]` | `archivo`, `modelo` (para qué cuerpo sirve) |
+| `[[nervios]]` | `archivo`, `modelo`: para qué cuerpo sirve. El `id` de un modelo del mismo módulo, o `autor/modulo:pieza` |
 | `[[capa]]`, `[[control]]`, `[[medidor]]` | `codigo`, `contrato`, `lee`, y sus parámetros, medidas y dibujos |
 | `[[herramienta]]` | `codigo`, `contrato`, `clase` (`importador`, `generador` o `exportador`), `extensiones`, y sus parámetros |
+
+Las rutas son relativas a la carpeta del módulo y no pueden salir de ella, ni en este archivo ni dentro de un modelo. Los archivos que incluya un modelo tienen que terminar en `.xml` o `.urdf`.
 
 `lee` indica qué datos recibe el código: `cuerpos`, `articulaciones`, `sensores` y `musculos`. Lo que no se pide no se copia, así que conviene pedir lo justo.
 
@@ -213,7 +215,9 @@ Los archivos se escriben en la carpeta que elija el usuario. El módulo no sabe 
 | `sim-lab/src/catalog.rs` | Catálogo de capas y controles. Lo usan los experimentos y el panel | M1, **hecho** |
 | `sim-core/src/channel.rs`, `rigid.rs` | Nombres para articulaciones, sensores y músculos, y lectura de canales a pedido | M2, **hecho** |
 | `sim-brain` | Protocolo con el cerebro, nervios y grabaciones | M2, **hecho** |
-| `sim-lab/src/states.rs` | El estado incluye los módulos que usa | M3 y M4 |
+| `sim-lab/src/modules.rs`, `library.rs` | Leer y comprobar un módulo; instalar, buscar y quitar | M3, **hecho** |
+| `sim-rigid` | Combinar varios modelos en una escena | M3 |
+| `sim-lab/src/states.rs` | El estado incluye el código que usa. El cuerpo ya va dentro | M4 |
 
 Una pieza es una descripción y una función que la construye. Así se describe el viento, resumido:
 
@@ -244,12 +248,9 @@ Un control declara con `reads` los **canales** que lee, y los recibe en `Control
 
 Quien prefiera compilar su propia versión puede agregar piezas nativas con `Catalog::add_layer` y `add_control`, y pasar ese catálogo a `Panel::new`.
 
-Dos crates nuevos:
+**Los módulos instalados** forman una `Library`, que va dentro del catálogo. Al leer un experimento, el catálogo dice qué archivo es `autor/modulo:pieza`. Si el experimento vino en un módulo, además se comprueba que ninguna ruta salga de él. Las descargas usan el `curl` del sistema, que ya hacía falta para instalar MuJoCo.
 
-| Crate | Responsabilidad |
-|---|---|
-| `sim-modules` | Leer, comprobar, instalar y buscar módulos. No ejecuta código |
-| `sim-wasm` | Ejecutar el código aislado. Es el único que conoce Wasmtime, para poder reemplazarlo |
+Falta un crate, `sim-wasm`: ejecutará el código aislado y será el único que conozca Wasmtime, para poder reemplazarlo.
 
 **Compatibilidad.** Los experimentos actuales se leen igual. Los estados ya guardados también: en ellos, una capa inactiva figura como `null` y se interpreta como ausente.
 

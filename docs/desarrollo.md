@@ -42,8 +42,8 @@ taskset -c 0-7 cargo test --release --workspace -j 8
 | `sim-rigid` | Capa base con MuJoCo, detrás del contrato `RigidBackend` | `lib.rs`, `csrc/bridge.c` |
 | `sim-air` | Capa de viento | `lib.rs` |
 | `sim-brain` | Conexión con un cerebro externo, archivo de nervios y grabaciones | `brain.rs`, `link.rs`, `nerves.rs`, `recording.rs` |
-| `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra estados y el límite de CPU | `experiment.rs`, `session.rs`, `states.rs`, `machine.rs` |
-| `sim-panel` | Ventana, controles y visor 3D. Ejecutable `simulador` | `app.rs`, `form.rs`, `viewport.rs`, `render.rs`, `theme.rs` |
+| `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra módulos, estados y el límite de CPU | `experiment.rs`, `modules.rs`, `library.rs`, `session.rs`, `states.rs`, `machine.rs` |
+| `sim-panel` | Ventana, controles y visor 3D. Ejecutable `simulador` | `app.rs`, `form.rs`, `modules.rs`, `viewport.rs`, `render.rs`, `theme.rs` |
 | `sim-cli` | Ejecución sin visor. Ejecutable `simulador-cli` | `main.rs` |
 
 Cada crate depende solo de los anteriores en la tabla. `sim-lab` es el único que sabe qué motor y qué capas existen.
@@ -85,7 +85,7 @@ Las pruebas automáticas las vigilan:
 
 ## Agregar una capa
 
-Esto vale para una capa que se integra en el simulador. Para que otras personas puedan añadir las suyas sin tocar este código está diseñado, y sin construir, el sistema de [módulos](modulos.md).
+Esto vale para una capa que se integra en el simulador. Los [módulos](modulos.md) permiten añadir cuerpos y experimentos sin tocar este código. Para las capas están diseñados, y sin construir.
 
 `sim-air` es el ejemplo completo y más corto. La documentación de `Layer` incluye otro mínimo, que se compila y ejecuta con las pruebas.
 

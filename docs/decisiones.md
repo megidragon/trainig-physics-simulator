@@ -13,7 +13,7 @@ Cada decisión indica su estado y **qué la haría cambiar**. Las marcadas como 
 | [D7](#d7-entrenamiento-en-python-motor-en-rust) | Entrenamiento en Python, motor en Rust | Aceptada |
 | [D8](#d8-panel-nativo-con-egui-y-visor-propio) | Panel nativo con egui y visor propio | Aceptada |
 | [D9](#d9-mpm-como-único-método-de-partículas) | MPM como único método de partículas | Propuesta |
-| [D10](#d10-módulos-de-terceros-en-webassembly) | Módulos de terceros en WebAssembly | Aceptada, sin construir |
+| [D10](#d10-módulos-de-terceros-en-webassembly) | Módulos de terceros en WebAssembly | Aceptada. Construidos los que no llevan código |
 | [D11](#d11-los-módulos-describen-su-interfaz) | Los módulos describen su interfaz, no la programan | Aceptada, construida en parte |
 | [D12](#d12-cerebros-externos-por-conexión) | Cerebros externos por conexión, con el simulador como cliente | Aceptada y construida |
 | [D13](#d13-el-éxito-es-una-medida-no-un-premio) | El éxito es una medida, no un premio | Aceptada y construida |

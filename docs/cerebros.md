@@ -143,7 +143,7 @@ grabar = true
 
 | Clave | Si falta | Significado |
 |---|---|---|
-| `nervios` | **obligatoria** | Archivo que une los nombres del cuerpo con los del cerebro, relativo a la carpeta del experimento |
+| `nervios` | **obligatoria** | Archivo que une los nombres del cuerpo con los del cerebro, relativo a la carpeta del experimento, o los de un [módulo](modulos.md): `"autor/modulo:pieza"` |
 | `direccion` | `127.0.0.1:8765` | Equipo y puerto donde escucha el cerebro |
 | `cada_ms` | 20 | Duración de un turno. Tiene que ser múltiplo del tick |
 | `grabar` | `true` | Guarda las órdenes dentro del estado, para poder repetir la sesión |

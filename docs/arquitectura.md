@@ -190,7 +190,7 @@ Reglas:
 
 ## Módulos y conexiones
 
-**Construido el catálogo; el resto, diseñado.** El detalle está en [Módulos](modulos.md).
+**Construidos el catálogo, los módulos de archivos y la conexión; el código aislado, diseñado.** El detalle está en [Módulos](modulos.md).
 
 Hay tres formas de extender el simulador, según qué se quiera añadir:
 

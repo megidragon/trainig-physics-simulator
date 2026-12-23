@@ -62,7 +62,7 @@ Los nombres se escriben sin tildes. Una clave desconocida o mal escrita es un er
 | Clave | Tipo | Si falta | Significado |
 |---|---|---|---|
 | `nombre` | texto | **obligatorio** | Aparece en el panel y da nombre a la carpeta de sus estados |
-| `modelo` | ruta | **obligatorio** | Archivo del modelo, relativo a la carpeta del experimento |
+| `modelo` | ruta | **obligatorio** | Archivo del modelo, relativo a la carpeta del experimento, o el cuerpo de un [módulo](modulos.md#usarlo-en-un-experimento): `"autor/modulo:pieza"` |
 | `descripcion` | texto | vacío | Se muestra debajo de la lista |
 | `pose` | texto | la del modelo | Postura inicial, por nombre. Tiene que estar definida en el modelo |
 | `mundos` | entero | 1 | Copias independientes |
@@ -191,6 +191,15 @@ tras_lograrlo = 1
 - **Qué vuelve a empezar:** la postura, los cuerpos sueltos y lo que las capas recuerden de ese mundo. El tiempo sigue corriendo y un cerebro conserva lo que vivió.
 - **Qué cambia en cada uno:** la [variación](#variacion). Sale de la semilla, el mundo y el número de intento, así que repetir la simulación da los mismos intentos.
 - **Cuándo se revisa:** junto con cada decisión del control, o cada 20 ms si no hay. Un intento puede durar un poco más de lo indicado si el control decide pocas veces.
+
+### `[requiere]`
+
+Los [módulos](modulos.md) que hacen falta y la versión mínima compatible de cada uno. Es opcional: sirve para que el mensaje de error sea claro.
+
+```toml
+[requiere]
+"ejemplo/tentetieso" = "1.0"
+```
 
 ## Modelos
 

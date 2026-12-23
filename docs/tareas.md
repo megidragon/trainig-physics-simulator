@@ -47,7 +47,7 @@ Una tarea de los niveles 2 a 6 se puede empezar cuando todas las que espera ya e
 
 ## Mapa de dependencias
 
-Cada flecha va de lo que hace falta primero a lo que depende de ello. La de `nvidia` a `humanoide` es una ayuda, no una obligación. En color, las que se pueden tomar ya. `ci` no aparece porque no espera a ninguna ni condiciona a otra.
+Cada flecha va de lo que hace falta primero a lo que depende de ello. La de `nvidia` a `humanoide` es una ayuda, no una obligación. En color, las que se pueden tomar ya. `ci` y `combinar` no aparecen porque no esperan a ninguna ni condicionan a otra.
 
 ```mermaid
 graph LR
@@ -63,8 +63,7 @@ graph LR
     agua --> superficie
     visor --> superficie
     visor --> cuerpo-humano
-    modulos --> cuerpo-humano
-    modulos --> modulos-codigo --> herramientas
+    modulos-codigo --> herramientas
     suelo --> voxeles
     nvidia --> voxeles
     viento --> clima
@@ -79,19 +78,19 @@ graph LR
     excavar --> ecosistema
     clima --> ecosistema
     classDef libre fill:#0f5b66,stroke:#0f5b66,color:#ffffff
-    class cerebro-real,python,criaturas,agua,kernels,viento,quimica,suelo,visor,modulos libre
+    class cerebro-real,python,criaturas,agua,kernels,viento,quimica,suelo,visor,modulos-codigo libre
 ```
 
 ## Nivel 1: se pueden tomar ya
 
-No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a la vez. Solo `visor` y `modulos` comparten el panel: uno trabaja en el dibujo y el otro en los formularios.
+No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a la vez. `visor` y `modulos-codigo` comparten el panel: uno trabaja en el dibujo y el otro en los formularios. `visor` y `combinar` comparten `sim-rigid`: conviene avisarse.
 
 | Código | Tarea | Equipo | Abre paso a |
 |---|---|---|---|
 | [`cerebro-real`](#cerebro-real) | Conectar human-brain-little de verdad | Donde esté ese cerebro. Mejor con NVIDIA | `entrenar-cubo` |
 | [`python`](#python) | Controlar el simulador desde Python | Cualquiera | `entornos` |
-| [`modulos`](#modulos) | Importar cuerpos y experimentos de otras personas | Cualquiera | `cuerpo-humano`, `modulos-codigo` |
 | [`visor`](#visor) | Dibujar mallas y tendones | Con Vulkan | `cuerpo-humano`, `superficie` |
+| [`combinar`](#combinar) | Unir varios modelos en una escena | Cualquiera | |
 | [`ci`](#ci) | Pruebas automáticas en GitHub | Cualquiera | |
 | [`criaturas`](#criaturas) | Cuerpos nuevos para entrenar | Cualquiera | `andar`, `nadar` |
 | [`agua`](#agua) | Capa de agua | Cualquiera | `nadar`, `superficie` |
@@ -99,6 +98,7 @@ No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a 
 | [`viento`](#viento) | Turbulencia y ráfagas | Cualquiera | `clima` |
 | [`quimica`](#quimica) | Calor y reacciones, aislados | Cualquiera | `reacciones` |
 | [`suelo`](#suelo) | Fuerza que opone el suelo granular | Cualquiera | `voxeles` |
+| [`modulos-codigo`](#modulos-codigo) | Capas y medidores de otras personas | Cualquiera | `herramientas` |
 
 Están en orden de prioridad para el objetivo actual. Con un solo agente disponible, conviene empezar por arriba.
 
@@ -117,14 +117,6 @@ La prueba [P4](plan.md#p4-puente-con-python): avanzar todos los mundos desde Pyt
 - **Terreno:** un crate nuevo, `crates/sim-py`, y `docs/investigacion/03-aprendizaje.md`. Sin recompensas ni reinicios: eso es de `entornos`.
 - **Terminada cuando** el puente consume menos del 5 % del tiempo de un paso con 1024 mundos, y el resultado es idéntico al de la consola.
 
-### `modulos`
-
-Importar módulos con cuerpos y experimentos, la primera parte de [M3](plan.md#módulos-y-conexiones). El diseño está en [Módulos](modulos.md) y sus [contratos](modulos-contratos.md).
-
-- **Terreno:** `sim-lab`, los formularios de `sim-panel` y los dos documentos de módulos. Sin código de otras personas todavía: eso es de `modulos-codigo`.
-- **Qué cuidar:** un módulo viene de fuera. No puede leer ni escribir más allá de su carpeta, y uno con errores no impide usar los demás.
-- **Terminada cuando** un repositorio con un `modulo.toml` se importa desde el panel y su experimento se inicia sin tocar archivos.
-
 ### `visor`
 
 Dibujar mallas y tendones. Hoy se simulan, pero no se ven.
@@ -132,6 +124,14 @@ Dibujar mallas y tendones. Hoy se simulan, pero no se ven.
 - **Terreno:** el dibujo en `sim-panel` y la lectura del modelo en `sim-rigid`. Hay que ampliar `RigidInfo` y `WorldView`, que son del núcleo: se acuerda antes con quien coordina.
 - **Qué cuidar:** mirar no puede cambiar la simulación, y los modelos sin mallas no deben ir más lentos.
 - **Terminada cuando** un modelo con mallas y músculos se ve completo.
+
+### `combinar`
+
+Unir en una escena una criatura, el terreno de otra persona y objetos propios, con `[[agrega]]`. El diseño está en [Combinar modelos](modulos.md#combinar-modelos).
+
+- **Terreno:** `sim-rigid`, `sim-lab/src/experiment.rs` y su sección en los documentos de módulos y experimentos.
+- **Qué cuidar:** los nombres de cada pieza no chocan entre sí, y un experimento sin `[[agrega]]` da el mismo resultado que hoy, bit a bit.
+- **Terminada cuando** el cuerpo de un módulo y el escenario de otro se simulan juntos, y el estado guardado se abre sin ninguno de los dos.
 
 ### `ci`
 
@@ -187,6 +187,14 @@ La fuerza que opone un suelo granular a lo que se hunde o arrastra en él. Es el
 - **Qué cuidar:** no se excava nada todavía. Los túneles son de `voxeles`.
 - **Terminada cuando** reproduce las curvas publicadas de fuerza según la profundidad y el ángulo.
 
+### `modulos-codigo`
+
+Capas, controles y medidores de otras personas, en WebAssembly: la etapa [M4](plan.md#módulos-y-conexiones). Importar cuerpos y experimentos ya funciona. El diseño está en los [contratos](modulos-contratos.md#código-por-tick-capas-controles-y-medidores).
+
+- **Terreno:** un crate nuevo, `crates/sim-wasm`, `sim-lab/src/modules.rs`, la ventana de módulos del panel y los dos documentos de módulos.
+- **Qué cuidar:** el código de fuera nunca toca archivos ni red, y el resultado no depende de los hilos. Un estado incluye el código que usa.
+- **Terminada cuando** se cumplen los criterios de M4.
+
 ## Niveles 2 a 6: esperan a otras
 
 El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son independientes entre sí, salvo que se indique otra cosa.
@@ -198,8 +206,8 @@ El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son
 | `entrenar-cubo` | Enseñar al cerebro a llevar el cubo, de lo fácil a lo difícil: acercar la mano, agarrar, llevar | `cerebro-real` | Se publica la curva de aciertos, mejore o no. Nadie sabe todavía si lo aprende |
 | `entornos` | `sim-env`: sentidos, órdenes, recompensas y reinicio por mundo. Masa y fricción distintas en cada uno | `python` | Miles de mundos terminan y reinician por separado, y se distingue el fracaso del corte por tiempo |
 | `nvidia-prueba` | [P3](plan.md#p3-capa-base-en-nvidia): el humanoide en dos motores de NVIDIA. **Necesita NVIDIA** | `kernels` | Al menos un candidato comparte memoria sin pasar por la CPU, y se cierra la decisión [D4](decisiones.md#d4-backend-nvidia-de-la-capa-base) |
-| `cuerpo-humano` | Un cuerpo humano con músculos, importado como módulo | `visor`, `modulos` | Se simula, se ve, y tiene sus nervios escritos |
-| `modulos-codigo` | Capas y medidores de otras personas en WebAssembly, etapa [M4](plan.md#módulos-y-conexiones) | `modulos` | Se cumplen los criterios de M4 |
+| `cuerpo-humano` | Un cuerpo humano con músculos, importado como módulo | `visor` | Se simula, se ve, y tiene sus nervios escritos |
+| `herramientas` | Importadores, exportadores y lo que ve cada ojo, etapa [M5](plan.md#módulos-y-conexiones) | `modulos-codigo` | Alguien que no conoce el proyecto crea una capa siguiendo solo la documentación |
 | `superficie` | Superficie del agua con olas y corrientes, y verla en el panel | `agua`, `visor` | Un cuerpo flota sobre una ola, y el panel la dibuja |
 
 ### Nivel 3
@@ -209,7 +217,6 @@ El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son
 | `pendulo` | Entrenador en Python, y un péndulo que aprende a equilibrarse | `entornos` | Se resuelve en CPU. Valida todo el circuito de entrenamiento |
 | `nvidia` | La [fase 3](plan.md#fase-3-backend-nvidia): la misma escena en CPU y en NVIDIA. **Necesita NVIDIA** | `nvidia-prueba` | Se cumplen los criterios de esa fase |
 | `clima` | Temperatura, humedad y lluvia por mundo | `viento`, `superficie` | La lluvia alimenta el agua. Que humedezca el suelo se comprueba después de `voxeles` |
-| `herramientas` | Importadores, exportadores y lo que ve cada ojo, etapa [M5](plan.md#módulos-y-conexiones) | `modulos-codigo` | Alguien que no conoce el proyecto crea una capa siguiendo solo la documentación |
 
 ### Nivel 4
 
