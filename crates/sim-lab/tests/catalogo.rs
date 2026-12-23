@@ -30,11 +30,37 @@ fn errors_say_where_and_what() {
         ("[capas.viento]\ndensidad = inf", "densidad: debe ser un número finito"),
         ("[medidas.tarea]", "el medidor tarea no existe: disponibles: llevar"),
         ("[medidas.tarea]\nusa = \"llevar\"", "en medidas.tarea: falta objeto"),
+        ("[intentos]\nsegundos = 1", "missing field `logro`"),
+        ("[intentos]\nlogro = \"x\"\nsegundos = 0", "segundos debe ser mayor que cero"),
+        ("[variacion.objetos]\nx = [0, inf, 0]", "variacion.objetos debe tener valores finitos"),
         ("[control]\ntipo = \"red\"", "el control red no existe: disponibles: ninguno, azar"),
         ("[control]\ntipo = \"azar\"\namplitud = 2", "en control: amplitud: no puede ser mayor"),
         ("[control]\ntipo = \"senoidal\"\nfrecuencia = 1", "en control: falta amplitud"),
     ] {
         let error = format!("{:#}", parse(text, &Catalog::builtin()).unwrap_err());
+        assert!(error.contains(expected), "{text}: {error}");
+    }
+}
+
+/// Lo que depende de la escena se comprueba al armarla.
+#[test]
+fn attempts_need_a_measure_and_loose_bodies() {
+    for (text, expected) in [
+        (
+            "[intentos]\nlogro = \"medida/tarea/logrado\"\nsegundos = 1",
+            "en intentos: no existe medida/tarea/logrado",
+        ),
+        (
+            "[intentos]\nlogro = \"cuerpo/playa/contacto\"\nsegundos = 1",
+            "en intentos: logro tiene que ser una medida, y cuerpo/playa/contacto no lo es",
+        ),
+        (
+            "[variacion.objetos]\npelota = [1, 0, 0]",
+            "en variacion.objetos: pelota no es un cuerpo suelto. Los hay: playa, futbol, piedra",
+        ),
+    ] {
+        let built = parse(text, &Catalog::builtin()).unwrap().build(&Catalog::builtin());
+        let error = format!("{:#}", built.err().unwrap());
         assert!(error.contains(expected), "{text}: {error}");
     }
 }

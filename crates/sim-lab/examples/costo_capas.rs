@@ -23,14 +23,17 @@ fn main() -> Result<()> {
     windy.capas.insert("viento".into(), wind);
 
     let mut raw = Mujoco::new(Model::from_file(&calm.modelo)?, calm.mundos, 0, None)?;
-    let variation =
-        Variation { position: calm.variacion.posicion, velocity: calm.variacion.velocidad };
+    let variation = Variation {
+        position: calm.variacion.posicion,
+        velocity: calm.variacion.velocidad,
+        ..Default::default()
+    };
     let (mut off, mut on) = (calm.build(&catalog)?, windy.build(&catalog)?);
 
     // Se alternan y se toma el mejor tiempo, para que la carga del equipo no los favorezca.
     let mut best = [f64::INFINITY; 3];
     for _ in 0..25 {
-        raw.reset(calm.semilla, variation)?;
+        raw.reset(calm.semilla, &variation)?;
         off.reset()?;
         on.reset()?;
         let mut time = |i: usize, run: &mut dyn FnMut() -> Result<()>| -> Result<()> {

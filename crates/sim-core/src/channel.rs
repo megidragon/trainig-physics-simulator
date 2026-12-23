@@ -181,7 +181,12 @@ mod tests {
         let body = |name: &str| Body { name: name.into(), ..Default::default() };
         RigidInfo {
             bodies: vec![body("mundo"), body("cabeza")],
-            joints: vec![Joint { name: "codo".into(), kind: JointKind::Hinge, range: None }],
+            joints: vec![Joint {
+                name: "codo".into(),
+                body: 1,
+                kind: JointKind::Hinge,
+                range: None,
+            }],
             // Al unir modelos, MuJoCo antepone un prefijo que puede llevar barras.
             sensors: vec![Sensor { name: "brazo/palma".into(), len: 3 }],
             actuators: vec![Actuator { name: "biceps".into(), range: None }],

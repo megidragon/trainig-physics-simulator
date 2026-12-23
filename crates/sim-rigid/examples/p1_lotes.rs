@@ -14,7 +14,7 @@ fn main() -> anyhow::Result<()> {
     let path = Path::new(&path);
     let build = |worlds, threads| -> anyhow::Result<Mujoco> {
         let mut m = Mujoco::new(Model::from_file(path)?, worlds, threads, pose.as_deref())?;
-        m.reset(1, Variation { position: 0.02, velocity: 0.1 })?;
+        m.reset(1, &Variation { position: 0.02, velocity: 0.1, ..Default::default() })?;
         Ok(m)
     };
 

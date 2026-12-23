@@ -10,7 +10,7 @@ use std::{
 };
 
 use anyhow::Result;
-use sim_core::{RigidInfo, Simulation, WorldView};
+use sim_core::{Current, RigidInfo, Simulation, Tally, WorldView};
 
 use crate::{Experiment, Saved, StateStore, states};
 
@@ -81,6 +81,15 @@ pub struct Reading {
     pub worlds: usize,
 }
 
+/// Cómo van los intentos de una tarea que se repite.
+#[derive(Clone, Copy, Debug)]
+pub struct Progress {
+    /// De todos los mundos.
+    pub tally: Tally,
+    /// El que está en curso en el primer mundo observado.
+    pub current: Current,
+}
+
 /// Lo último que se sabe de una sesión.
 #[derive(Clone, Debug)]
 pub struct Status {
@@ -99,6 +108,8 @@ pub struct Status {
     pub control: Option<String>,
     /// Una por cada medida de [`RigidInfo::measures`]. Vacío si no se pudo medir.
     pub readings: Vec<Reading>,
+    /// Solo si la tarea se repite.
+    pub attempts: Option<Progress>,
     /// Mundos que en algún momento dieron valores inválidos.
     pub unstable_worlds: usize,
     /// Los mundos pedidos con [`Command::Watch`].
@@ -144,6 +155,7 @@ impl Session {
             lagging: false,
             control: None,
             readings: Vec::new(),
+            attempts: None,
             unstable_worlds: 0,
             views: Vec::new(),
             history: VecDeque::new(),
@@ -437,6 +449,11 @@ impl Runner {
         let (dt, worlds) = (info.dt, info.worlds);
         let unstable = self.simulation.unstable_worlds();
         let control = self.simulation.control_status();
+        let world = self.watch.first().copied().unwrap_or(0);
+        let attempts = self
+            .simulation
+            .attempts()
+            .map(|attempts| Progress { tally: attempts.tally(), current: attempts.current(world) });
 
         let mut status = lock(&self.status);
         status.running = self.running;
@@ -448,6 +465,7 @@ impl Runner {
         status.lagging = self.lagged.is_some_and(|t| t.elapsed() < Duration::from_secs(1));
         status.unstable_worlds = unstable;
         status.control = control;
+        status.attempts = attempts;
         status.readings.clone_from(&self.readings);
         // Se intercambian los búferes en vez de copiarlos.
         std::mem::swap(&mut status.views, &mut self.views);

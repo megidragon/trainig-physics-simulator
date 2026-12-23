@@ -6,6 +6,7 @@
 //! esas fronteras son arreglos contiguos de todos los mundos, sin punteros ni
 //! objetos por cuerpo, para que un backend de GPU pueda implementarlas después.
 
+mod attempts;
 mod channel;
 mod control;
 mod exchange;
@@ -17,6 +18,7 @@ mod simulation;
 mod snapshot;
 mod spec;
 
+pub use attempts::{Attempts, Current, Repeat, Tally};
 pub use channel::{Channel, ChannelInfo, Quantity, similar};
 pub use control::{ControlContext, Controller, Readiness, builtin_controls};
 pub use exchange::{BodyBatch, WrenchBatch};

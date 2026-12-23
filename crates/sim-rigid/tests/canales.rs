@@ -8,7 +8,7 @@ use sim_rigid::{Model, Mujoco};
 fn open(model: &str, worlds: usize) -> Mujoco {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modelos").join(model);
     let mut m = Mujoco::new(Model::from_file(&path).unwrap(), worlds, 2, None).unwrap();
-    m.reset(5, Variation { position: 0.05, velocity: 0.5 }).unwrap();
+    m.reset(5, &Variation { position: 0.05, velocity: 0.5, ..Default::default() }).unwrap();
     m
 }
 
@@ -95,4 +95,37 @@ fn feels_gravity_and_weight() {
         assert!((contact - weight).abs() < 0.03 * weight, "{name}: {contact} contra {weight}");
     }
     assert!(settled >= 2, "la prueba necesita cuerpos quietos");
+}
+
+/// Volver a empezar en un mundo no toca los demás, y el cubo aparece en otro lugar.
+#[test]
+fn a_world_restarts_alone() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modelos/brazo.xml");
+    let mut m = Mujoco::new(Model::from_file(&path).unwrap(), 3, 2, Some("listo")).unwrap();
+    let cube = m.info().joints.iter().position(|joint| joint.name == "cubo").unwrap();
+    let variation = Variation { objects: vec![(cube, [0.02, 0.01, 0.0])], ..Default::default() };
+    let world = |m: &Mujoco, i: usize| {
+        let state = m.save();
+        state.chunks(state.len() / 3).nth(i).unwrap().to_vec()
+    };
+    let place = |m: &mut Mujoco, i| read(m, i, "cuerpo/cubo/posicion");
+
+    m.reset(5, &variation).unwrap();
+    let start = world(&m, 1);
+    let first = place(&mut m, 1);
+    assert_ne!(first, place(&mut m, 2));
+    m.step(50).unwrap();
+    let others = [world(&m, 0), world(&m, 2)];
+
+    m.restart(&[(1, 1)], 5, &variation).unwrap();
+    let second = place(&mut m, 1);
+    assert!([world(&m, 0), world(&m, 2)] == others);
+    assert_ne!(first, second);
+    for (axis, reach) in [0.02, 0.01, 0.0].into_iter().enumerate() {
+        let center = [0.25, -0.2, 0.625][axis];
+        assert!((second[axis] - center).abs() <= reach + 1e-6, "{second:?}");
+    }
+    // El mismo intento empieza siempre igual.
+    m.restart(&[(1, 0)], 5, &variation).unwrap();
+    assert!(world(&m, 1) == start);
 }

@@ -22,8 +22,8 @@ pub struct Snapshot {
     pub dt: f64,
     /// Datos de quien guarda, que el núcleo no interpreta.
     pub meta: String,
-    /// `modelo`, `base`, una `capa.<nombre>` por cada capa activa y `control`, si el
-    /// control recuerda algo.
+    /// `modelo`, `base`, una `capa.<nombre>` por cada capa activa, `control`, si recuerda
+    /// algo, e `intentos`, si la tarea se repite.
     pub sections: Vec<(String, Vec<u8>)>,
 }
 

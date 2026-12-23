@@ -5,7 +5,10 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Deserializer, Serialize};
-use sim_core::{ParamKind, Params, RigidBackend, Simulation, Spec, Value, Variation};
+use sim_core::{
+    JointKind, ParamKind, Params, Quantity, Repeat, RigidBackend, RigidInfo, Simulation, Spec,
+    Value, Variation,
+};
 use sim_rigid::{Model, Mujoco};
 
 use crate::Catalog;
@@ -45,14 +48,78 @@ pub struct Experiment {
     /// Medidores activos, por nombre. Lo que miden son los canales `medida/<nombre>/…`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub medidas: BTreeMap<String, LayerConfig>,
+    /// Con ellos, cada mundo vuelve a empezar al lograr la tarea o al agotarse el tiempo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub intentos: Option<AttemptsConfig>,
 }
 
-/// Diferencias iniciales entre mundos, en radianes o metros según la articulación.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// Diferencias al empezar, entre mundos y entre intentos. En radianes o metros según la
+/// articulación.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct VariationConfig {
     pub posicion: f64,
     pub velocidad: f64,
+    /// Cuánto se corre cada cuerpo suelto, por su nombre: metros en `x`, `y` y `z`.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub objetos: BTreeMap<String, [f64; 3]>,
+}
+
+impl VariationConfig {
+    fn resolve(&self, info: &RigidInfo) -> Result<Variation> {
+        let object = |(name, reach): (&String, &[f64; 3])| {
+            let loose = |joint: &sim_core::Joint| {
+                joint.kind == JointKind::Free && info.bodies[joint.body].name == *name
+            };
+            let joint = info.joints.iter().position(loose);
+            let joint = joint.with_context(|| {
+                let free = info.joints.iter().filter(|joint| joint.kind == JointKind::Free);
+                let names: Vec<_> = free.map(|j| info.bodies[j.body].name.as_str()).collect();
+                format!(
+                    "{name} no es un cuerpo suelto. Los hay: {}",
+                    match names.is_empty() {
+                        true => "ninguno".to_owned(),
+                        false => names.join(", "),
+                    }
+                )
+            })?;
+            Ok((joint, *reach))
+        };
+        let objects = self.objetos.iter().map(object).collect::<Result<_>>();
+        let objects = objects.context("en variacion.objetos")?;
+        Ok(Variation { position: self.posicion, velocity: self.velocidad, objects })
+    }
+}
+
+/// Cuándo termina cada intento de una tarea.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AttemptsConfig {
+    /// Medida que dice si se logró: un canal `medida/…`.
+    pub logro: String,
+    /// Lo que dura un intento sin éxito.
+    pub segundos: f64,
+    /// Lo que sigue después de lograrlo, para que un cerebro llegue a sentirlo.
+    #[serde(default = "a_second")]
+    pub tras_lograrlo: f64,
+}
+
+fn a_second() -> f64 {
+    1.0
+}
+
+impl AttemptsConfig {
+    fn resolve(&self, info: &RigidInfo) -> Result<Repeat> {
+        let channel = info.channel(&self.logro)?;
+        ensure!(
+            channel.quantity == Quantity::Measure,
+            "logro tiene que ser una medida, y {} no lo es",
+            self.logro
+        );
+        let ticks = |seconds: f64| (seconds / info.dt).round() as u64;
+        let limit = ticks(self.segundos).max(1);
+        Ok(Repeat { goal: channel.index, limit, linger: ticks(self.tras_lograrlo) })
+    }
 }
 
 /// Quién mueve los motores: un control del [`Catalog`] y sus valores.
@@ -142,6 +209,20 @@ impl Experiment {
             self.variacion.posicion.is_finite() && self.variacion.velocidad.is_finite(),
             "variacion debe tener valores finitos"
         );
+        ensure!(
+            self.variacion.objetos.values().flatten().all(|reach| reach.is_finite()),
+            "variacion.objetos debe tener valores finitos"
+        );
+        if let Some(AttemptsConfig { segundos, tras_lograrlo, .. }) = self.intentos {
+            ensure!(
+                segundos.is_finite() && segundos > 0.0,
+                "en intentos: segundos debe ser mayor que cero"
+            );
+            ensure!(
+                tras_lograrlo.is_finite() && tras_lograrlo >= 0.0,
+                "en intentos: tras_lograrlo no puede ser menor que cero"
+            );
+        }
         let ControlConfig { tipo, valores } = &mut self.control;
         catalog.control(tipo)?.spec().complete(valores).context("en control")?;
         for (name, layer) in &mut self.capas {
@@ -206,13 +287,17 @@ impl Experiment {
             })
             .collect::<Result<_>>()?;
         let ControlConfig { tipo, valores } = &self.control;
-        let control = catalog
-            .control(tipo)?
-            .build(valores, &info.with_meters(&meters))
-            .context("en control")?;
-        let variation =
-            Variation { position: self.variacion.posicion, velocity: self.variacion.velocidad };
-        Simulation::new(Box::new(rigid), layers, meters, control, variation, self.semilla)
+        let info = info.with_meters(&meters);
+        let control = catalog.control(tipo)?.build(valores, &info).context("en control")?;
+        let variation = self.variacion.resolve(&info)?;
+        let repeat = self.intentos.as_ref().map(|intentos| intentos.resolve(&info));
+        let repeat = repeat.transpose().context("en intentos")?;
+        let simulation =
+            Simulation::new(Box::new(rigid), layers, meters, control, variation, self.semilla)?;
+        match repeat {
+            Some(repeat) => simulation.repeating(repeat),
+            None => Ok(simulation),
+        }
     }
 }
 

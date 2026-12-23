@@ -325,7 +325,12 @@ mod tests {
         RigidInfo {
             worlds: 1,
             bodies: vec![body("mundo"), body("cabeza")],
-            joints: vec![Joint { name: "codo".into(), kind: JointKind::Hinge, range: None }],
+            joints: vec![Joint {
+                name: "codo".into(),
+                body: 1,
+                kind: JointKind::Hinge,
+                range: None,
+            }],
             actuators: vec![motor("a"), motor("b"), motor("c")],
             ..Default::default()
         }

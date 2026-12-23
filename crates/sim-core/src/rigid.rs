@@ -11,7 +11,11 @@ pub trait RigidBackend: Send {
     fn info(&self) -> &RigidInfo;
 
     /// Lleva todos los mundos a la pose inicial, con una variación distinta en cada uno.
-    fn reset(&mut self, seed: u64, variation: Variation) -> Result<()>;
+    fn reset(&mut self, seed: u64, variation: &Variation) -> Result<()>;
+
+    /// Lo mismo para algunos mundos, sin tocar los demás. Cada uno viene con el número del
+    /// intento que empieza, que cambia su variación. Llegan ordenados por mundo.
+    fn restart(&mut self, starts: &[(usize, u64)], seed: u64, variation: &Variation) -> Result<()>;
 
     /// Avanza todos los mundos `ticks` pasos con los controles y fuerzas vigentes.
     fn step(&mut self, ticks: u32) -> Result<()>;
@@ -114,6 +118,8 @@ pub struct Geom {
 #[derive(Clone, Debug)]
 pub struct Joint {
     pub name: String,
+    /// El cuerpo que mueve, por su lugar en [`RigidInfo::bodies`].
+    pub body: usize,
     pub kind: JointKind,
     /// En radianes o metros, si está limitada.
     pub range: Option<[f64; 2]>,
@@ -170,10 +176,13 @@ pub struct Actuator {
 
 /// Diferencias iniciales entre mundos: amplitud máxima en cada articulación, en radianes
 /// o metros (y por segundo en la velocidad).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Variation {
     pub position: f64,
     pub velocity: f64,
+    /// Cuánto se corren los cuerpos sueltos, a los que no alcanza lo anterior: su lugar en
+    /// [`RigidInfo::joints`], y los metros en cada eje.
+    pub objects: Vec<(usize, [f64; 3])>,
 }
 
 /// Un mundo visto en un instante.
