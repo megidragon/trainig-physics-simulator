@@ -5,6 +5,8 @@ use serde::Deserialize;
 use serde_json::Value;
 use sim_core::{Channel, RigidInfo, similar};
 
+use crate::eye::Eye;
+
 const FORMAT: u32 = 1;
 
 #[derive(Deserialize)]
@@ -20,19 +22,25 @@ struct File {
 /// La traducción entre el cuerpo y el cerebro, lista para usarse en cada turno.
 #[derive(Debug)]
 pub struct Nerves {
-    /// Lo que se lee del cuerpo, en el orden en que lo citan los sentidos.
+    /// Lo que se lee del cuerpo, en el orden en que lo citan los sentidos y sin repetir.
     channels: Vec<Channel>,
     /// Campo del mensaje y de dónde sale.
-    senses: Vec<(Field, Signal<Slot>)>,
+    senses: Vec<(Field, Sense)>,
     /// Motor y de qué campo de la respuesta sale.
     moves: Vec<(usize, Signal<Field>)>,
 }
 
 /// Lugar de un canal dentro de una fila de lecturas.
 #[derive(Clone, Copy, Debug)]
-struct Slot {
-    first: usize,
-    len: usize,
+pub(crate) struct Slot {
+    pub first: usize,
+    pub len: usize,
+}
+
+#[derive(Debug)]
+enum Sense {
+    Signal(Signal<Slot>),
+    Eye(Box<Eye>),
 }
 
 /// De dónde sale un valor.
@@ -44,18 +52,20 @@ enum Signal<S> {
     List(Vec<Signal<S>>),
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 enum Scale {
     Factor(f64),
-    /// De un rango a otro, sin salirse.
-    Range([f64; 2], [f64; 2]),
+    /// Puntos `[origen, destino]` unidos por rectas, de menor a mayor. No se sale de ellos.
+    Points(Vec<[f64; 2]>),
 }
 
 impl Scale {
-    fn apply(self, value: f64) -> f64 {
+    fn apply(&self, value: f64) -> f64 {
         match self {
             Scale::Factor(factor) => value * factor,
-            Scale::Range([low, high], [from, to]) => {
+            Scale::Points(points) => {
+                let next = points.partition_point(|[x, _]| *x <= value).clamp(1, points.len() - 1);
+                let ([low, from], [high, to]) = (points[next - 1], points[next]);
                 from + ((value - low) / (high - low)).clamp(0.0, 1.0) * (to - from)
             }
         }
@@ -73,18 +83,28 @@ impl Nerves {
         let file: File = toml::from_str(text)?;
         ensure!(file.formato == FORMAT, "formato {} no soportado", file.formato);
         let (mut channels, mut width) = (Vec::new(), 0);
+        let mut slots: Vec<Slot> = Vec::new();
         let mut slot = |name: &str| {
             let channel = info.channel(name)?;
+            // Los dos ojos miran los mismos cuerpos.
+            if let Some(known) = channels.iter().position(|known| *known == channel) {
+                return Ok(slots[known]);
+            }
+            let slot = Slot { first: width, len: channel.len };
             channels.push(channel);
+            slots.push(slot);
             width += channel.len;
-            Ok(Slot { first: width - channel.len, len: channel.len })
+            Ok(slot)
         };
         let mut senses = Vec::new();
         for (field, value) in &file.siente {
-            let signal = Signal::parse(value, &mut slot)
-                .and_then(|signal| signal.check().map(|()| signal))
-                .with_context(|| format!("siente.\"{field}\""))?;
-            senses.push((Field::parse(field)?, signal));
+            let sense = match value.as_table().filter(|table| table.contains_key("ojo")) {
+                Some(table) => Eye::parse(table, info, &mut slot).map(|e| Sense::Eye(Box::new(e))),
+                None => Signal::parse(value, &mut slot)
+                    .and_then(|signal| signal.check().map(|()| Sense::Signal(signal))),
+            };
+            let sense = sense.with_context(|| format!("siente.\"{field}\""))?;
+            senses.push((Field::parse(field)?, sense));
         }
         // Los elementos de una lista se agregan en orden.
         senses.sort_by(|(a, _), (b, _)| a.0.cmp(&b.0));
@@ -118,8 +138,12 @@ impl Nerves {
             "el cuerpo dio valores inválidos: la simulación se volvió inestable"
         );
         let mut message = Value::Object(Default::default());
-        for (field, signal) in &self.senses {
-            field.insert(&mut message, signal.read(inputs))?;
+        for (field, sense) in &self.senses {
+            let value = match sense {
+                Sense::Signal(signal) => signal.read(inputs),
+                Sense::Eye(eye) => eye.look(inputs),
+            };
+            field.insert(&mut message, value)?;
         }
         Ok(message)
     }
@@ -176,11 +200,13 @@ impl<S> Signal<S> {
                 .collect::<Result<_>>()?,
             _ => bail!("de debe ser un nombre, o una lista de nombres"),
         };
-        let range = |key: &str| -> Result<Option<[f64; 2]>> {
+        let range = |key: &str| -> Result<Option<Vec<f64>>> {
             let Some(value) = table.get(key) else { return Ok(None) };
-            let numbers = value.as_array().map(|v| v.iter().filter_map(number).collect::<Vec<_>>());
-            let numbers = numbers.and_then(|v| v.try_into().ok());
-            Ok(Some(numbers.with_context(|| format!("{key} debe ser una lista de 2 números"))?))
+            let numbers = value.as_array().and_then(|v| v.iter().map(number).collect());
+            let numbers: Option<Vec<_>> = numbers.filter(|v: &Vec<_>| v.len() >= 2);
+            Ok(Some(
+                numbers.with_context(|| format!("{key} debe ser una lista de 2 números o más"))?,
+            ))
         };
         let scale = match (table.get("escala"), range("rango")?, range("a")?) {
             (None, None, None) => Scale::Factor(1.0),
@@ -188,8 +214,19 @@ impl<S> Signal<S> {
                 Scale::Factor(number(factor).context("escala debe ser un número")?)
             }
             (None, Some(from), Some(to)) => {
-                ensure!(from[0] != from[1], "rango debe tener dos valores distintos");
-                Scale::Range(from, to)
+                ensure!(
+                    from.len() == to.len(),
+                    "rango y a deben tener la misma cantidad de números"
+                );
+                let mut points: Vec<_> = from.iter().zip(&to).map(|(x, y)| [*x, *y]).collect();
+                if points[0][0] > points[1][0] {
+                    points.reverse();
+                }
+                ensure!(
+                    points.windows(2).all(|pair| pair[0][0] < pair[1][0]),
+                    "los números de rango deben ir siempre subiendo, o siempre bajando"
+                );
+                Scale::Points(points)
             }
             _ => bail!("se usa escala, o rango junto con a"),
         };
@@ -352,6 +389,7 @@ mod tests {
             "tacto.0.parte" = { valor = "mano" }
             "tacto.0.presion" = "cuerpo/cabeza/contacto"
             "tacto.1.parte" = { valor = "pie" }
+            "tramos" = { de = "cuerpo/cabeza/contacto", rango = [1, 0, -1], a = [5, 1, 0] }
             [mueve]
             "motor/a" = { de = "articulaciones.codo_D.par", escala = 40 }
             "motor/c" = { de = ["musculos.x", "musculos.y"], rango = [0, 1], a = [10, 20] }
@@ -368,6 +406,7 @@ mod tests {
                 "cabeza": {"giro": [7.0, -3.0], "posicion": [1.0, 2.0, 3.0]},
                 "esfuerzo": 3.0,
                 "tacto": [{"parte": "mano", "presion": 0.25}, {"parte": "pie"}],
+                "tramos": 2.0,
             })
         );
         let mut commands = [0.0; 3];
@@ -405,6 +444,19 @@ mod tests {
             (
                 "[siente]\nx = { de = [\"cuerpo/cabeza/giro\", \"cuerpo/cabeza/contacto\"] }",
                 "misma cantidad",
+            ),
+            (
+                "[siente]\nx = { de = \"cuerpo/cabeza/contacto\", rango = [0, 1, 1], a = [0, 1, 2] }",
+                "siempre subiendo",
+            ),
+            (
+                "[siente]\nx = { de = \"cuerpo/cabeza/contacto\", rango = [0, 1, 2], a = [0, 1] }",
+                "la misma cantidad de números",
+            ),
+            ("[siente]\nx = { ojo = \"cabeza\", campo = [90, 60] }", "pixeles debe ser"),
+            (
+                "[siente]\nx = { ojo = \"cabeza\", campo = [90, 60], pixeles = [9, 6], no_ve = [\"a\"] }",
+                "no hay ningún cuerpo «a»",
             ),
             ("[siente]\nx = { valor = 1 }\n\"x.y\" = { valor = 1 }", "«x.y» choca"),
             ("[siente]\n\"x.1\" = { valor = 1 }", "falta el elemento 0"),

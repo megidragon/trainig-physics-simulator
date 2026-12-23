@@ -208,6 +208,28 @@ Dice cuánto falta para dejar un objeto en su lugar, y si ya se logró.
 
 Pasar por encima o sostenerlo ahí no cuenta. Tampoco se recuerda: si después el objeto se cae, vuelve a ser 0.
 
+### Medidores de tareas
+
+Dicen cuánto falta para algo que un cuerpo tiene que lograr. Todos entregan además `logrado`, que vale 1 mientras se cumple.
+
+| Medidor | Para qué | Obligatorias | Opcionales, y su valor si faltan |
+|---|---|---|---|
+| `llegar` | Poner un cuerpo donde está otro | `cuerpo`, `destino` | `radio` 0,05 m; `plano` no: con `true`, la altura no cuenta |
+| `erguido` | Mantener un cuerpo alto y derecho | `cuerpo` | `altura` 0 m, la mínima; `inclinacion` 20°, la máxima |
+| `mirar` | Apuntar un cuerpo, hacia su propio +x, a una cosa | `cuerpo`, `objeto` | `margen` 15° |
+| `sostener` | Tener un objeto en el aire y en la mano | `objeto`, `mano` | `altura` 0 m, la mínima del objeto; `radio` 0,06 m, lo más lejos de la mano |
+
+| Medida | La entrega | Qué es |
+|---|---|---|
+| `distancia` | `llegar` | Metros que faltan |
+| `altura`, `inclinacion`, `adelante` | `erguido` | Altura del cuerpo, cuánto se aparta de la vertical y cuánto de eso es hacia adelante. Hacia atrás es negativo |
+| `angulo`, `derecha`, `arriba` | `mirar` | Cuánto se desvía, y hacia dónde queda la cosa. A la izquierda y abajo es negativo |
+| `mano`, `altura` | `sostener` | Distancia del objeto a la mano, y su altura |
+
+Miden **este instante**: pasar un momento por el lugar ya cuenta como logrado. Para exigir que se mantenga, hay que contar el tiempo fuera, o usar `llevar`, que pide además que el objeto esté quieto y suelto.
+
+La distancia no dice quién hizo el trabajo: una mano que cuelga puede quedar cerca del objeto sin haber hecho nada. Conviene comparar siempre con el cuerpo relajado, y cambiar el objeto de lugar.
+
 ### `[intentos]`
 
 Con esta sección, la tarea se repite: cada mundo vuelve a empezar por su cuenta al lograrla o al agotarse el tiempo. Se cuentan los aciertos.

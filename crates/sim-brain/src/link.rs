@@ -4,7 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Error, Result, anyhow, bail, ensure};
 use serde_json::Value;
 
 const CONNECT: Duration = Duration::from_secs(2);
@@ -54,7 +54,7 @@ impl Link {
     pub fn send(&mut self, message: &Value) -> Result<()> {
         let mut line = serde_json::to_vec(message)?;
         line.push(b'\n');
-        self.stream.write_all(&line).context("se cortó la conexión con el cerebro")
+        self.stream.write_all(&line).map_err(lost)
     }
 
     /// Espera la respuesta hasta `timeout`. Lo que haya llegado a medias se conserva.
@@ -75,7 +75,7 @@ impl Link {
                         _ => continue,
                     }
                 }
-                Err(e) => return Err(e).context("se cortó la conexión con el cerebro"),
+                Err(e) => return Err(lost(e)),
             };
             let Some(end) = chunk[..count].iter().position(|byte| *byte == b'\n') else {
                 self.partial.extend_from_slice(&chunk[..count]);
@@ -92,6 +92,16 @@ impl Link {
             }
             return Ok(Some(answer));
         }
+    }
+}
+
+/// Un cerebro que se cierra se nota de varias formas, según el sistema y el momento: todas dicen lo mismo.
+fn lost(error: std::io::Error) -> Error {
+    match error.kind() {
+        ErrorKind::BrokenPipe | ErrorKind::ConnectionAborted | ErrorKind::ConnectionReset => {
+            anyhow!("el cerebro cerró la conexión")
+        }
+        _ => Error::new(error).context("se cortó la conexión con el cerebro"),
     }
 }
 

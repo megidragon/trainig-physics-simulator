@@ -1,0 +1,53 @@
+# Lo escribe generar.py: los cambios van ahí, no aquí.
+nombre = "Sentado, con maestro"
+descripcion = "Sentado, con alguien que le ofrece una cosa: sostener la cabeza, mirar, tocar, agarrar y llevar a la boca. Antes de iniciar, ponga en marcha el entrenador: python -m entrenamiento.fisica"
+modelo = "../modelos/sentado.xml"
+pose = "sentado"
+
+[control]
+tipo = "cerebro"
+direccion = "127.0.0.1:8765"
+nervios = "../nervios/maestro-sentado.toml"
+cada_ms = 20
+grabar = true
+
+[medidas.cabeza]
+usa = "erguido"
+cuerpo = "cabeza"
+inclinacion = 20
+
+[medidas.tronco]
+usa = "erguido"
+cuerpo = "torax"
+inclinacion = 15
+
+[medidas.mirar]
+usa = "mirar"
+cuerpo = "cabeza"
+objeto = "cosa"
+margen = 15
+
+[medidas.mano-i]
+usa = "llegar"
+cuerpo = "agarre_I"
+destino = "cosa"
+radio = 0.04
+
+[medidas.mano-d]
+usa = "llegar"
+cuerpo = "agarre_D"
+destino = "cosa"
+radio = 0.04
+
+[medidas.sostener]
+usa = "sostener"
+objeto = "cosa"
+mano = "agarre_D"
+altura = 0.72
+radio = 0.05
+
+[medidas.boca]
+usa = "llegar"
+cuerpo = "cosa"
+destino = "boca"
+radio = 0.05

@@ -91,6 +91,13 @@ fn count(path: &Path) -> usize {
 }
 
 #[test]
+fn the_human_body_works() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../cuerpo-humano");
+    let module = Module::load(&folder).unwrap();
+    assert_eq!(check_module(&module, &Catalog::builtin()), Vec::<String>::new());
+}
+
+#[test]
 fn the_example_is_installed_used_and_removed() {
     let root = tempdir().unwrap();
     let candidate = library(root.path()).fetch(&text(example())).unwrap();
