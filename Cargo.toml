@@ -28,6 +28,8 @@ egui_kittest = { version = "0.38.1", features = ["wgpu", "eframe", "snapshot"] }
 egui_plot = "0.39"
 glam = "0.34"
 libc = "0.2"
+numpy = "0.30"
+pyo3 = { version = "0.30", features = ["abi3-py312", "extension-module"] }
 rayon = "1.12"
 serde = { version = "1", features = ["derive"] }
 # Sin float_roundtrip, algunos decimales cambian en el último dígito al releerlos.
