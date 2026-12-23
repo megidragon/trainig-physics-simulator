@@ -348,6 +348,16 @@ fn a_brain_moves_the_body_and_its_session_is_repeated() {
     capture(&mut window, "10-repeticion");
 }
 
+/// Un programa que termina con la prueba, también si falla.
+struct Running(std::process::Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 /// La escena del brazo con su cerebro de ejemplo, de principio a fin.
 #[test]
 fn a_task_shows_when_it_is_done() {
@@ -357,8 +367,9 @@ fn a_task_shows_when_it_is_done() {
         .args(["--puerto", "0"])
         .stdout(std::process::Stdio::piped())
         .spawn();
-    let Ok(mut sample) = sample else { return eprintln!("sin Python: no se prueba la tarea") };
-    let mut output = BufReader::new(sample.stdout.take().unwrap());
+    let Ok(sample) = sample else { return eprintln!("sin Python: no se prueba la tarea") };
+    let mut sample = Running(sample);
+    let mut output = BufReader::new(sample.0.stdout.take().unwrap());
     let mut first = String::new();
     output.read_line(&mut first).unwrap();
     let address = first.trim().rsplit(' ').next().unwrap();
@@ -366,6 +377,8 @@ fn a_task_shows_when_it_is_done() {
     let folder = tempfile::tempdir().unwrap();
     let text = std::fs::read_to_string(root.join("experimentos/08-llevar.toml")).unwrap();
     let text = text.replace("..", root.to_str().unwrap()).replace("127.0.0.1:8765", address);
+    // En un equipo cargado, un segundo no alcanza para que el panel llegue a mostrarlo.
+    let text = text.replace("tras_lograrlo = 1", "tras_lograrlo = 4");
     std::fs::write(folder.path().join("llevar.toml"), text).unwrap();
     let states = tempfile::tempdir().unwrap();
     let mut window = open_folder(folder.path(), states.path(), [1440.0, 900.0], Catalog::builtin());
@@ -374,11 +387,10 @@ fn a_task_shows_when_it_is_done() {
     start(&mut window);
     wait_label(&mut window, "Logrado");
     let is = |w: &Window, text: &str| w.query_all_by_label(text).next().is_some();
-    assert!(is(&window, "no") && !is(&window, "sí"));
+    assert!(is(&window, "no") && !is(&window, "sí") && is(&window, "ninguno todavía"));
     run_for(&mut window, 2.2);
     capture(&mut window, "11-llevando");
     wait(&mut window, "que se logre", |w| is(w, "sí"));
-    assert!(is(&window, "ninguno todavía"));
     run_for(&mut window, 0.5);
     capture(&mut window, "12-logrado");
     // Empieza otro intento solo, y queda anotado.
@@ -386,9 +398,6 @@ fn a_task_shows_when_it_is_done() {
     assert!(is(&window, "no"));
     run_for(&mut window, 1.0);
     capture(&mut window, "13-otro-intento");
-    drop(window);
-    sample.kill().unwrap();
-    sample.wait().unwrap();
 }
 
 #[test]
