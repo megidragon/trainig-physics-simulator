@@ -94,6 +94,7 @@ Son archivos de texto. Para crear uno propio no hace falta programar ni compilar
 |---|---|
 | [Visión y objetivos](docs/vision.md) | Qué se quiere construir, requisitos, alcance y criterios de éxito |
 | [Plan de acción](docs/plan.md) | Fases, criterios de salida, riesgos y próximos pasos |
+| [Tareas](docs/tareas.md) | Qué puede tomar cada persona o agente, ordenado por dependencias |
 | Investigación | [Motores de cuerpos rígidos](docs/investigacion/01-motores-rigidos.md), [CPU y GPU](docs/investigacion/02-cpu-gpu.md), [aprendizaje](docs/investigacion/03-aprendizaje.md), [suelo](docs/investigacion/04-suelo.md), [agua](docs/investigacion/05-agua.md), [viento y clima](docs/investigacion/06-atmosfera.md), [química](docs/investigacion/07-quimica.md), [módulos](docs/investigacion/08-modulos.md) y [fuentes](docs/investigacion/fuentes.md) |
 
 ## Licencia

@@ -227,6 +227,8 @@ Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una
 
 ## Próximos pasos
 
+Para repartir el trabajo entre varias personas o agentes, la lista de [tareas](tareas.md) está ordenada por dependencias.
+
 1. Conectar [human-brain-little](cerebros.md#con-human-brain-little) de verdad, y ajustar los nervios a lo que se observe.
 2. Intentos repetidos en [«Llevar un cubo»](cerebros.md#una-tarea-llevar-un-cubo): empezar otro solo al lograrlo o al agotarse el tiempo, con el cubo en un lugar algo distinto cada vez, y contar los aciertos.
 3. Liberar espacio en disco: PyTorch ocupa varios GB.
