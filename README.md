@@ -1,5 +1,7 @@
 # Simulador
 
+[![Integración continua](https://github.com/megidragon/trainig-physics-simulator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/megidragon/trainig-physics-simulator/actions/workflows/ci.yml)
+
 Motor de simulación 3D por capas, pensado como campo de aprendizaje para redes neuronales que controlan cuerpos: humanoides que caminan, peces que nadan, lombrices que excavan.
 
 Cada fenómeno físico (suelo, agua, clima, química) es una capa independiente. Una simulación activa solo las que necesita, y las que no usa no consumen recursos.

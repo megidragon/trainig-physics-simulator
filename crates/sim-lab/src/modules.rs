@@ -414,7 +414,7 @@ fn check_xml(text: &str) -> Result<Vec<String>> {
             let is_path = name.contains("file") || name.contains("dir");
             let absolute = local.starts_with(['/', '\\', '~']) || local.contains(':');
             ensure!(
-                !parts().any(|part| part.trim() == "..") && !(is_path && absolute),
+                !(parts().any(|part| part.trim() == "..") || is_path && absolute),
                 "<{tag} {name}=\"{value}\"> sale de la carpeta del módulo"
             );
             if name == "file" && matches!(tag, "include" | "model") {
