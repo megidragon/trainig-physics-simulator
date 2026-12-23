@@ -194,7 +194,7 @@ fn added_pieces_with_memory_are_saved_and_restored() {
     let folder = tempfile::tempdir().unwrap();
     let mut s = e.build(&catalog).unwrap();
     s.advance(51).unwrap();
-    let path = StateStore::new(folder.path()).save("mitad", &e, &s).unwrap();
+    let path = StateStore::new(folder.path()).save("mitad", &e, &mut s).unwrap().path;
     s.advance(60).unwrap();
     let reference = s.save(String::new());
     assert!(reference.section("control").is_ok());

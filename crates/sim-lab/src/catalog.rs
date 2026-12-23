@@ -13,7 +13,9 @@ pub struct Catalog {
 impl Catalog {
     /// Lo que trae el simulador.
     pub fn builtin() -> Self {
-        Self { layers: vec![sim_air::wind()], controls: sim_core::builtin_controls() }
+        let mut controls = sim_core::builtin_controls();
+        controls.extend([sim_brain::brain(), sim_brain::replay()]);
+        Self { layers: vec![sim_air::wind()], controls }
     }
 
     /// Agrega una capa. Su identificador no puede estar en uso.

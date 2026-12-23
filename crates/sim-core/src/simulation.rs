@@ -1,8 +1,10 @@
+use std::time::{Duration, Instant};
+
 use anyhow::{Context, Result, bail, ensure};
 
 use crate::{
-    ControlContext, Controller, Layer, LayerContext, RigidBackend, RigidInfo, Snapshot, Variation,
-    WorldView, WrenchBatch,
+    ControlContext, Controller, Layer, LayerContext, Readiness, RigidBackend, RigidInfo, Snapshot,
+    Variation, WorldView, WrenchBatch,
 };
 
 /// Un conjunto de mundos que avanzan juntos, con su capa base y sus capas opcionales.
@@ -18,6 +20,9 @@ pub struct Simulation {
     tick: u64,
     wrench: WrenchBatch,
     controls: Vec<f32>,
+    /// Lo que pidió leer el control.
+    inputs: Vec<f32>,
+    finished: bool,
 }
 
 impl Simulation {
@@ -39,8 +44,20 @@ impl Simulation {
             wrench = WrenchBatch::new(info.worlds, info.bodies.len());
             rigid.track_bodies()?;
         }
-        let mut simulation =
-            Self { rigid, layers, control, variation, seed, tick: 0, wrench, controls };
+        let width: usize = control.reads().iter().map(|channel| channel.len).sum();
+        let inputs = vec![0.0; rigid.info().worlds * width];
+        let mut simulation = Self {
+            rigid,
+            layers,
+            control,
+            variation,
+            seed,
+            tick: 0,
+            wrench,
+            controls,
+            inputs,
+            finished: false,
+        };
         simulation.reset()?;
         Ok(simulation)
     }
@@ -67,6 +84,7 @@ impl Simulation {
     /// Vuelve al instante cero, con la misma semilla.
     pub fn reset(&mut self) -> Result<()> {
         self.tick = 0;
+        self.finished = false;
         for (_, layer) in &mut self.layers {
             layer.reset();
         }
@@ -76,6 +94,15 @@ impl Simulation {
 
     /// Avanza `ticks` pasos. El resultado no depende de cómo se repartan las llamadas.
     pub fn advance(&mut self, ticks: u32) -> Result<()> {
+        let done = self.run(ticks, Duration::MAX)?;
+        ensure!(done == ticks, "la grabación termina en el tick {}", self.tick);
+        Ok(())
+    }
+
+    /// Avanza hasta `ticks` pasos y devuelve cuántos dio. Se detiene antes si hay que
+    /// esperar al control más de `patience` en total, o si no tiene más que decidir.
+    pub fn run(&mut self, ticks: u32, mut patience: Duration) -> Result<u32> {
+        self.finished = false;
         let dt = self.info().dt;
         let interval = self.control.interval();
         let mut left = ticks;
@@ -85,9 +112,27 @@ impl Simulation {
             if let Some(every) = interval {
                 let elapsed = self.tick % every;
                 if elapsed == 0 {
+                    let start = Instant::now();
+                    let ready = self.control.wait(self.tick, patience).context("en el control")?;
+                    patience = patience.saturating_sub(start.elapsed());
+                    match ready {
+                        Readiness::Ready => {}
+                        Readiness::Waiting => break,
+                        Readiness::Finished => {
+                            self.finished = true;
+                            break;
+                        }
+                    }
+                    if !self.inputs.is_empty() {
+                        self.rigid.read(self.control.reads(), &mut self.inputs)?;
+                    }
                     self.controls.fill(0.0);
-                    let info = self.rigid.info();
-                    let ctx = ControlContext { tick: self.tick, seed: self.seed, info };
+                    let ctx = ControlContext {
+                        tick: self.tick,
+                        seed: self.seed,
+                        info: self.rigid.info(),
+                        inputs: &self.inputs,
+                    };
                     self.control.decide(&ctx, &mut self.controls).context("en el control")?;
                     self.rigid.set_controls(&self.controls);
                 }
@@ -113,7 +158,22 @@ impl Simulation {
             self.tick += chunk as u64;
             left -= chunk;
         }
-        Ok(())
+        Ok(ticks - left)
+    }
+
+    /// Si la última llamada a [`run`](Self::run) se detuvo porque el control terminó.
+    pub fn finished(&self) -> bool {
+        self.finished
+    }
+
+    /// Cómo va el control, si tiene algo que contar.
+    pub fn control_status(&self) -> Option<String> {
+        self.control.status()
+    }
+
+    /// Avisa al control de que se va a guardar un estado con ese nombre.
+    pub fn checkpoint(&mut self, name: &str) -> Option<String> {
+        self.control.checkpoint(name)
     }
 
     /// Extrae un mundo para dibujarlo y medirlo. No altera la simulación.
@@ -164,8 +224,11 @@ impl Simulation {
         let rigid: Vec<f64> = rigid.as_chunks().0.iter().map(|b| f64::from_le_bytes(*b)).collect();
 
         let control = snapshot.section("control").unwrap_or_default();
+        let base_before = self.rigid.save();
         let before: Vec<_> = self.layers.iter().map(|(_, layer)| layer.save()).collect();
-        let control_before = self.control.save();
+        // El control va al final porque es el único que no siempre podría deshacerse: puede
+        // depender de otro programa.
+        self.rigid.restore(&rigid)?;
         let restored = self
             .layers
             .iter_mut()
@@ -173,15 +236,15 @@ impl Simulation {
             .try_for_each(|((name, layer), state)| {
                 layer.restore(state).with_context(|| format!("en la capa {name}"))
             })
-            .and_then(|()| self.control.restore(control).context("en el control"))
-            .and_then(|()| self.rigid.restore(&rigid));
+            .and_then(|()| self.control.restore(control).context("en el control"));
         if let Err(error) = restored {
+            self.rigid.restore(&base_before)?;
             for ((_, layer), state) in self.layers.iter_mut().zip(&before) {
                 layer.restore(state).context("al deshacer la carga")?;
             }
-            self.control.restore(&control_before).context("al deshacer la carga")?;
             return Err(error);
         }
+        self.finished = false;
         self.tick = snapshot.tick;
         self.seed = snapshot.seed;
         Ok(())

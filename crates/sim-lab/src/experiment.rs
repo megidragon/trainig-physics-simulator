@@ -5,7 +5,7 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Deserializer, Serialize};
-use sim_core::{Params, RigidBackend, Simulation, Variation};
+use sim_core::{ParamKind, Params, RigidBackend, Simulation, Spec, Value, Variation};
 use sim_rigid::{Model, Mujoco};
 
 use crate::Catalog;
@@ -97,14 +97,20 @@ fn one() -> usize {
 }
 
 impl Experiment {
-    /// Lee y valida un archivo. La ruta del modelo queda resuelta respecto de él.
+    /// Lee y valida un archivo. Las rutas que contiene quedan resueltas respecto de él.
     pub fn load(path: &Path, catalog: &Catalog) -> Result<Self> {
         let text = std::fs::read_to_string(path)
             .with_context(|| format!("no se pudo leer {}", path.display()))?;
         let mut experiment: Self =
             toml::from_str(&text).with_context(|| format!("en {}", path.display()))?;
-        experiment.modelo = path.parent().unwrap_or(Path::new("")).join(&experiment.modelo);
         experiment.complete(catalog).with_context(|| format!("en {}", path.display()))?;
+        let folder = path.parent().unwrap_or(Path::new(""));
+        experiment.modelo = folder.join(&experiment.modelo);
+        let ControlConfig { tipo, valores } = &mut experiment.control;
+        resolve(catalog.control(tipo)?.spec(), valores, folder);
+        for (name, layer) in &mut experiment.capas {
+            resolve(catalog.layer(layer.kind(name))?.spec(), &mut layer.valores, folder);
+        }
         Ok(experiment)
     }
 
@@ -143,6 +149,16 @@ impl Experiment {
         plain(self) == plain(other)
     }
 
+    /// Si lo mueve un cerebro, que no puede volver atrás en el tiempo.
+    pub fn has_brain(&self) -> bool {
+        self.control.tipo == sim_brain::BRAIN
+    }
+
+    /// Si sus estados se pueden repetir con [`open_recording`](crate::open_recording).
+    pub fn is_recorded(&self) -> bool {
+        sim_brain::is_recorded(&self.control.tipo, &self.control.valores)
+    }
+
     /// Compila el modelo y crea la simulación en el instante cero.
     pub fn build(&self, catalog: &Catalog) -> Result<Simulation> {
         let mut complete = self.clone();
@@ -172,6 +188,15 @@ impl Experiment {
         let variation =
             Variation { position: self.variacion.posicion, velocity: self.variacion.velocidad };
         Simulation::new(Box::new(rigid), layers, control, variation, self.semilla)
+    }
+}
+
+/// Completa las rutas de los parámetros que son archivos.
+fn resolve(spec: &Spec, values: &mut Params, folder: &Path) {
+    for param in spec.params.iter().filter(|param| param.kind == ParamKind::File) {
+        if let Some(Value::Text(path)) = values.get_mut(&param.id) {
+            *path = folder.join(&*path).to_string_lossy().into_owned();
+        }
     }
 }
 

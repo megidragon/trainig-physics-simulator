@@ -1,8 +1,8 @@
-use std::f64::consts::TAU;
+use std::{f64::consts::TAU, time::Duration};
 
 use anyhow::{Result, ensure};
 
-use crate::{Kind, Param, ParamKind, RigidInfo, Spec, rng};
+use crate::{Channel, Kind, Param, ParamKind, RigidInfo, Spec, rng};
 
 /// Lo que un control puede ver al decidir.
 pub struct ControlContext<'a> {
@@ -12,18 +12,43 @@ pub struct ControlContext<'a> {
     pub seed: u64,
     /// Descripción de la escena, igual para todos los mundos.
     pub info: &'a RigidInfo,
+    /// Los canales pedidos con [`Controller::reads`]: una fila por mundo, en ese orden.
+    pub inputs: &'a [f32],
+}
+
+/// Si la próxima decisión se puede tomar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Readiness {
+    Ready,
+    /// Falta algo que viene de fuera. La simulación espera sin avanzar.
+    Waiting,
+    /// No hay más decisiones: se acabó una grabación.
+    Finished,
 }
 
 /// Quién mueve los motores.
 ///
 /// Para que la simulación siga siendo reproducible, lo que decide solo puede depender del
-/// contexto y de su propio estado.
+/// contexto y de su propio estado. La excepción es quien habla con otro programa, y por eso
+/// graba lo que recibe.
 pub trait Controller: Send {
+    /// Canales que necesita para decidir. No cambian.
+    fn reads(&self) -> &[Channel] {
+        &[]
+    }
+
     /// Cada cuántos pasos decide. Mientras tanto se mantiene la última orden. Con `None`
     /// no decide nunca, y los motores quedan como los deja el modelo.
     fn interval(&self) -> Option<u64>;
 
-    /// Escribe las órdenes: `mundos × motores`. Llegan en cero.
+    /// Espera hasta `timeout` a poder tomar la decisión del paso `tick`. Si falla, la
+    /// simulación no avanza y se puede volver a intentar.
+    fn wait(&mut self, _tick: u64, _timeout: Duration) -> Result<Readiness> {
+        Ok(Readiness::Ready)
+    }
+
+    /// Escribe las órdenes: `mundos × motores`. Llegan en cero. Si falla, la simulación no
+    /// avanza y se puede volver a intentar.
     fn decide(&mut self, ctx: &ControlContext, commands: &mut [f32]) -> Result<()>;
 
     /// Vuelve al estado inicial.
@@ -38,6 +63,17 @@ pub trait Controller: Send {
     fn restore(&mut self, state: &[u8]) -> Result<()> {
         ensure!(state.is_empty(), "no guarda estado, pero el archivo trae uno");
         Ok(())
+    }
+
+    /// Se llama antes de guardar un estado con ese nombre, por si hay algo más que guardar
+    /// fuera del simulador. Devuelve qué pasó, para mostrarlo.
+    fn checkpoint(&mut self, _name: &str) -> Option<String> {
+        None
+    }
+
+    /// Cómo va, en una línea, si hay algo que contar.
+    fn status(&self) -> Option<String> {
+        None
     }
 }
 

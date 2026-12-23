@@ -12,7 +12,7 @@ use std::{
 use anyhow::Result;
 use sim_core::{RigidInfo, Simulation, WorldView};
 
-use crate::{Experiment, StateStore, states};
+use crate::{Experiment, Saved, StateStore, states};
 
 /// Cada cuánto se publica el estado para quien mira.
 const PUBLISH: Duration = Duration::from_millis(16);
@@ -84,8 +84,10 @@ pub struct Status {
     pub speed: f64,
     /// Ticks por segundo sumando todos los mundos.
     pub world_ticks: f64,
-    /// El equipo no alcanza la velocidad pedida.
+    /// No se alcanza la velocidad pedida.
     pub lagging: bool,
+    /// Cómo va el control, si tiene algo que contar.
+    pub control: Option<String>,
     /// Mundos que en algún momento dieron valores inválidos.
     pub unstable_worlds: usize,
     /// Los mundos pedidos con [`Command::Watch`].
@@ -129,6 +131,7 @@ impl Session {
             speed: 0.0,
             world_ticks: 0.0,
             lagging: false,
+            control: None,
             unstable_worlds: 0,
             views: Vec::new(),
             history: VecDeque::new(),
@@ -144,6 +147,7 @@ impl Session {
             wake: Box::new(wake),
             status: status.clone(),
             running: false,
+            steps: 0,
             pace: Pace::Speed(1.0),
             anchor: (Instant::now(), 0),
             watch: vec![0],
@@ -191,6 +195,8 @@ struct Runner {
     wake: Box<dyn Fn() + Send>,
     status: Arc<Mutex<Status>>,
     running: bool,
+    /// Ticks pedidos con [`Command::Step`] que esperan al control.
+    steps: u32,
     pace: Pace,
     /// Instante real y tick desde los que se mide el ritmo.
     anchor: (Instant, u64),
@@ -206,8 +212,14 @@ struct Runner {
 impl Runner {
     fn run(&mut self, commands: Receiver<Command>) {
         loop {
-            let wait = if self.running { self.advance() } else { None };
-            let command = match (self.running, wait) {
+            let mut wait = None;
+            if self.running {
+                wait = self.advance();
+            } else if self.steps > 0 {
+                let done = self.tick(self.steps);
+                self.steps = self.steps.saturating_sub(done);
+            }
+            let command = match (self.running || self.steps > 0, wait) {
                 // En pausa no se consume CPU.
                 (false, _) => match commands.recv() {
                     Ok(command) => Some(command),
@@ -259,27 +271,40 @@ impl Runner {
         None
     }
 
-    fn tick(&mut self, ticks: u32) {
+    /// Avanza y devuelve cuántos ticks dio: menos de los pedidos si hay que esperar al
+    /// control. La espera es corta, para seguir atendiendo órdenes.
+    fn tick(&mut self, ticks: u32) -> u32 {
         let start = Instant::now();
-        if let Err(error) = self.simulation.advance(ticks) {
-            self.running = false;
-            self.notify(format!("La simulación se detuvo: {error:#}"), true);
-            return;
+        let done = match self.simulation.run(ticks, BUDGET) {
+            Ok(done) => done,
+            Err(error) => {
+                (self.running, self.steps) = (false, 0);
+                self.notify(format!("La simulación se detuvo: {error:#}"), true);
+                return 0;
+            }
+        };
+        if self.simulation.finished() {
+            (self.running, self.steps) = (false, 0);
+            self.notify("La grabación terminó".into(), false);
         }
-        let cost = start.elapsed().as_secs_f64() / ticks as f64;
-        self.tick_cost += 0.2 * (cost - self.tick_cost);
+        if done == ticks {
+            let cost = start.elapsed().as_secs_f64() / ticks as f64;
+            self.tick_cost += 0.2 * (cost - self.tick_cost);
+        }
+        done
     }
 
     fn handle(&mut self, command: Command) {
         match command {
             Command::Play => {
-                self.running = true;
+                (self.running, self.steps) = (true, 0);
                 self.restart_clock();
             }
-            Command::Pause => self.running = false,
+            Command::Pause => (self.running, self.steps) = (false, 0),
             Command::Step(ticks) => {
-                self.running = false;
-                self.tick(ticks);
+                (self.running, self.steps) = (false, ticks);
+                let done = self.tick(ticks);
+                self.steps = self.steps.saturating_sub(done);
             }
             Command::Pace(pace) => {
                 self.pace = match pace {
@@ -289,6 +314,7 @@ impl Runner {
                 self.restart_clock();
             }
             Command::Reset => {
+                self.steps = 0;
                 match self.simulation.reset() {
                     Ok(()) => self.clear_history(),
                     Err(e) => self.notify(format!("No se pudo reiniciar: {e:#}"), true),
@@ -303,16 +329,18 @@ impl Runner {
                 self.watch = worlds;
             }
             Command::Save(name) => {
-                match self.store.save(&name, &self.experiment, &self.simulation) {
-                    Ok(path) => {
+                match self.store.save(&name, &self.experiment, &mut self.simulation) {
+                    Ok(Saved { path, note }) => {
                         lock(&self.status).saves += 1;
-                        self.notify(format!("Estado guardado en {}", path.display()), false);
+                        let note = note.map(|note| format!(". {note}")).unwrap_or_default();
+                        self.notify(format!("Estado guardado en {}{note}", path.display()), false);
                     }
                     Err(e) => self.notify(format!("No se pudo guardar: {e:#}"), true),
                 }
                 self.restart_clock();
             }
             Command::Return(path) => {
+                self.steps = 0;
                 match states::return_to(&path, &self.experiment, &mut self.simulation) {
                     Ok(()) => {
                         self.clear_history();
@@ -363,6 +391,7 @@ impl Runner {
         let info = self.simulation.info();
         let (dt, worlds) = (info.dt, info.worlds);
         let unstable = self.simulation.unstable_worlds();
+        let control = self.simulation.control_status();
 
         let mut status = lock(&self.status);
         status.running = self.running;
@@ -373,6 +402,7 @@ impl Runner {
         status.world_ticks = ticks_per_second * worlds as f64;
         status.lagging = self.lagged.is_some_and(|t| t.elapsed() < Duration::from_secs(1));
         status.unstable_worlds = unstable;
+        status.control = control;
         // Se intercambian los búferes en vez de copiarlos.
         std::mem::swap(&mut status.views, &mut self.views);
         if let Some(view) = status.views.first() {

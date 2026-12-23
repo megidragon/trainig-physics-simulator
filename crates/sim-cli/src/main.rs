@@ -1,10 +1,13 @@
 //! Ejecuta experimentos sin visor, tan rápido como permita el equipo.
 
-use std::{path::PathBuf, time::Instant};
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 use anyhow::{Context, Result, bail};
 use sim_core::WorldView;
-use sim_lab::{Catalog, Experiment, StateStore, machine, open_state};
+use sim_lab::{Catalog, Experiment, StateStore, machine, open_recording, open_state};
 
 const HELP: &str = "\
 Uso: simulador-cli <experimento.toml | estado.simestado> [opciones]
@@ -13,13 +16,15 @@ Uso: simulador-cli <experimento.toml | estado.simestado> [opciones]
   --ticks N       cantidad de ticks, en lugar de --segundos
   --mundos N      reemplaza la cantidad de mundos del experimento
   --semilla N     reemplaza la semilla del experimento
-  --guardar NOMBRE  guarda el estado final en la carpeta estados/";
+  --guardar NOMBRE  guarda el estado final en la carpeta estados/
+  --repetir       repite la sesión de un cerebro desde el principio, sin él.
+                  Sin --segundos ni --ticks, hasta el final";
 
 fn main() -> Result<()> {
     let budget = machine::apply_local_settings(".".as_ref())?;
     let mut args = std::env::args().skip(1);
-    let (mut source, mut seconds, mut ticks) = (None, 10.0, None);
-    let (mut worlds, mut seed, mut save) = (None, None, None);
+    let (mut source, mut seconds, mut ticks) = (None, None, None);
+    let (mut worlds, mut seed, mut save, mut repeat) = (None, None, None, false);
     while let Some(arg) = args.next() {
         let mut value = || args.next().with_context(|| format!("falta el valor de {arg}"));
         match arg.as_str() {
@@ -27,11 +32,12 @@ fn main() -> Result<()> {
                 println!("{HELP}");
                 return Ok(());
             }
-            "--segundos" => seconds = value()?.parse::<f64>().context("--segundos")?,
+            "--segundos" => seconds = Some(value()?.parse::<f64>().context("--segundos")?),
             "--ticks" => ticks = Some(value()?.parse::<u64>().context("--ticks")?),
             "--mundos" => worlds = Some(value()?.parse::<usize>().context("--mundos")?),
             "--semilla" => seed = Some(value()?.parse::<u64>().context("--semilla")?),
             "--guardar" => save = Some(value()?),
+            "--repetir" => repeat = true,
             other if other.starts_with('-') => bail!("opción desconocida: {other}\n\n{HELP}"),
             _ if source.is_none() => source = Some(PathBuf::from(&arg)),
             other => bail!("argumento de más: {other}\n\n{HELP}"),
@@ -44,7 +50,9 @@ fn main() -> Result<()> {
         if worlds.is_some() || seed.is_some() {
             bail!("un estado guardado ya fija los mundos y la semilla");
         }
-        open_state(&source, &catalog)?
+        if repeat { open_recording(&source, &catalog)? } else { open_state(&source, &catalog)? }
+    } else if repeat {
+        bail!("--repetir necesita un estado guardado de una sesión con un cerebro");
     } else {
         let mut experiment = Experiment::load(&source, &catalog)?;
         experiment.mundos = worlds.unwrap_or(experiment.mundos);
@@ -54,7 +62,11 @@ fn main() -> Result<()> {
     };
 
     let (dt, count) = (simulation.info().dt, simulation.info().worlds);
-    let total = ticks.unwrap_or((seconds / dt).round().max(0.0) as u64);
+    let total = match (ticks, seconds) {
+        (Some(ticks), _) => ticks,
+        (None, None) if repeat => u64::MAX,
+        (None, seconds) => (seconds.unwrap_or(10.0) / dt).round().max(0.0) as u64,
+    };
     println!(
         "{}: {count} mundos, tick de {} ms, {} de {} hilos",
         experiment.nombre,
@@ -64,10 +76,20 @@ fn main() -> Result<()> {
     );
     let first = simulation.tick();
     let start = Instant::now();
-    while simulation.tick() < first + total {
-        simulation.advance((first + total - simulation.tick()).min(1000) as u32)?;
+    let mut outcome = Ok(());
+    while simulation.tick() - first < total && !simulation.finished() {
+        let ticks = (total - (simulation.tick() - first)).min(1000) as u32;
+        // Un cerebro puede cortarse a mitad de camino. Lo hecho hasta ahí se conserva.
+        if let Err(error) = simulation.run(ticks, Duration::MAX) {
+            outcome = Err(error);
+            break;
+        }
     }
     let elapsed = start.elapsed().as_secs_f64();
+    let total = simulation.tick() - first;
+    if let Some(status) = simulation.control_status() {
+        println!("{status}");
+    }
 
     let mut view = WorldView::default();
     simulation.view(0, &mut view);
@@ -103,10 +125,11 @@ fn main() -> Result<()> {
         n => println!("ATENCIÓN: {n} mundos dieron valores inválidos"),
     }
     if let Some(name) = save {
-        println!(
-            "guardado en {}",
-            StateStore::new("estados").save(&name, &experiment, &simulation)?.display()
-        );
+        let saved = StateStore::new("estados").save(&name, &experiment, &mut simulation)?;
+        println!("guardado en {}", saved.path.display());
+        if let Some(note) = saved.note {
+            println!("{note}");
+        }
     }
-    Ok(())
+    outcome
 }

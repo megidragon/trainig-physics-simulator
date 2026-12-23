@@ -5,10 +5,10 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
-use sim_core::{Simulation, Snapshot, SnapshotHeader};
+use sim_core::{Params, Simulation, Snapshot, SnapshotHeader};
 use sim_rigid::Model;
 
-use crate::{Catalog, Experiment};
+use crate::{Catalog, ControlConfig, Experiment};
 
 const EXTENSION: &str = "simestado";
 
@@ -35,6 +35,14 @@ pub struct SavedState {
     pub created: u64,
 }
 
+/// Lo que se acaba de guardar.
+#[derive(Clone, Debug)]
+pub struct Saved {
+    pub path: PathBuf,
+    /// Qué pasó con lo que vive fuera del simulador, como un cerebro.
+    pub note: Option<String>,
+}
+
 /// Carpeta de estados, con una subcarpeta por experimento.
 #[derive(Clone, Debug)]
 pub struct StateStore {
@@ -52,11 +60,12 @@ impl StateStore {
         &self,
         name: &str,
         experiment: &Experiment,
-        simulation: &Simulation,
-    ) -> Result<PathBuf> {
+        simulation: &mut Simulation,
+    ) -> Result<Saved> {
         let name = name.trim();
         ensure!(!name.is_empty(), "el estado necesita un nombre");
-        let folder = self.root.join(slug(&experiment.nombre));
+        let owner = slug(&experiment.nombre);
+        let folder = self.root.join(&owner);
         std::fs::create_dir_all(&folder)
             .with_context(|| format!("no se pudo crear {}", folder.display()))?;
         let base = slug(name);
@@ -67,8 +76,10 @@ impl StateStore {
             })
             .find(|(path, _)| !path.exists())
             .expect("la secuencia es infinita");
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+        let note = simulation.checkpoint(&format!("{owner}-{stem}"));
         write_state(&path, &name, experiment, simulation)?;
-        Ok(path)
+        Ok(Saved { path, note })
     }
 
     /// Borra el archivo. No se puede deshacer.
@@ -131,19 +142,36 @@ fn describe(path: &Path) -> Result<SavedState> {
 /// Usa el modelo incluido en el archivo, así que funciona aunque el original haya
 /// cambiado o ya no exista.
 pub fn open_state(path: &Path, catalog: &Catalog) -> Result<(Experiment, Simulation)> {
+    let (snapshot, mut experiment, model) = read(path)?;
+    experiment.complete(catalog)?;
+    let mut simulation = experiment.assemble(model, catalog)?;
+    simulation.restore(&snapshot)?;
+    Ok((experiment, simulation))
+}
+
+/// Repite desde el principio una sesión que movió un cerebro, sin él.
+pub fn open_recording(path: &Path, catalog: &Catalog) -> Result<(Experiment, Simulation)> {
+    let (_, mut experiment, model) = read(path)?;
+    ensure!(experiment.is_recorded(), "{} no tiene órdenes grabadas", path.display());
+    let mut valores = Params::default();
+    valores.set("archivo", &*path.to_string_lossy());
+    experiment.control = ControlConfig { tipo: sim_brain::RECORDING.into(), valores };
+    experiment.complete(catalog)?;
+    let simulation = experiment.assemble(model, catalog)?;
+    Ok((experiment, simulation))
+}
+
+fn read(path: &Path) -> Result<(Snapshot, Experiment, Model)> {
     let snapshot = Snapshot::read(path)?;
-    let mut meta: Meta = serde_json::from_str(&snapshot.meta).context("encabezado inválido")?;
+    let meta: Meta = serde_json::from_str(&snapshot.meta).context("encabezado inválido")?;
     let current = sim_rigid::mujoco_version();
     ensure!(
         meta.mujoco == current,
         "el estado se guardó con MuJoCo {} y este simulador usa {current}",
         meta.mujoco
     );
-    meta.experimento.complete(catalog)?;
     let model = Model::from_blob(snapshot.section("modelo")?)?;
-    let mut simulation = meta.experimento.assemble(model, catalog)?;
-    simulation.restore(&snapshot)?;
-    Ok((meta.experimento, simulation))
+    Ok((snapshot, meta.experimento, model))
 }
 
 /// Lleva una simulación en marcha a un estado guardado del mismo experimento.

@@ -1,0 +1,86 @@
+# Une el cuerpo de modelos/humanoide.xml con un cerebro que usa los nombres de
+# human-brain-little. Los ángulos van de -1 a 1, y positivo es flexión. Por eso algunas
+# articulaciones van con el rango al revés: en el modelo, doblar la rodilla es negativo.
+#
+# Referencia: docs/cerebros.md
+
+formato = 1
+
+[siente]
+# Oído interno. El simulador mide adelante, izquierda y arriba. El cerebro espera guiñada
+# a la izquierda, nariz arriba y oreja derecha abajo.
+"cabeza.giro" = [
+    "cuerpo/head/giro_propio/z",
+    { de = "cuerpo/head/giro_propio/y", escala = -1 },
+    "cuerpo/head/giro_propio/x",
+]
+"cabeza.aceleracion" = "cuerpo/head/aceleracion_propia"
+
+# Lado derecho
+"articulaciones.codo_D.angulo" = { de = "articulacion/elbow_right/angulo", rango = [-1.745, 0.873], a = [-1, 1] }
+"articulaciones.codo_D.velocidad" = { de = "articulacion/elbow_right/velocidad", escala = 0.764 }
+"articulaciones.hombro_D.angulo" = { de = "articulacion/shoulder2_right/angulo", rango = [-1.484, 1.047], a = [-1, 1] }
+"articulaciones.hombro_D.velocidad" = { de = "articulacion/shoulder2_right/velocidad", escala = 0.790 }
+"articulaciones.cadera_D.angulo" = { de = "articulacion/hip_y_right/angulo", rango = [0.349, -2.618], a = [-1, 1] }
+"articulaciones.cadera_D.velocidad" = { de = "articulacion/hip_y_right/velocidad", escala = -0.674 }
+"articulaciones.rodilla_D.angulo" = { de = "articulacion/knee_right/angulo", rango = [0.035, -2.793], a = [-1, 1] }
+"articulaciones.rodilla_D.velocidad" = { de = "articulacion/knee_right/velocidad", escala = -0.707 }
+"articulaciones.tobillo_D.angulo" = { de = "articulacion/ankle_y_right/angulo", rango = [0.873, -0.873], a = [-1, 1] }
+"articulaciones.tobillo_D.velocidad" = { de = "articulacion/ankle_y_right/velocidad", escala = -1.146 }
+"articulaciones.tronco_D.angulo" = { de = "articulacion/abdomen_y/angulo", rango = [0.524, -1.309], a = [-1, 1] }
+"articulaciones.tronco_D.velocidad" = { de = "articulacion/abdomen_y/velocidad", escala = -1.091 }
+
+# Lado izquierdo
+"articulaciones.codo_I.angulo" = { de = "articulacion/elbow_left/angulo", rango = [-1.745, 0.873], a = [-1, 1] }
+"articulaciones.codo_I.velocidad" = { de = "articulacion/elbow_left/velocidad", escala = 0.764 }
+"articulaciones.hombro_I.angulo" = { de = "articulacion/shoulder2_left/angulo", rango = [-1.484, 1.047], a = [-1, 1] }
+"articulaciones.hombro_I.velocidad" = { de = "articulacion/shoulder2_left/velocidad", escala = 0.790 }
+"articulaciones.cadera_I.angulo" = { de = "articulacion/hip_y_left/angulo", rango = [0.349, -2.618], a = [-1, 1] }
+"articulaciones.cadera_I.velocidad" = { de = "articulacion/hip_y_left/velocidad", escala = -0.674 }
+"articulaciones.rodilla_I.angulo" = { de = "articulacion/knee_left/angulo", rango = [0.035, -2.793], a = [-1, 1] }
+"articulaciones.rodilla_I.velocidad" = { de = "articulacion/knee_left/velocidad", escala = -0.707 }
+"articulaciones.tobillo_I.angulo" = { de = "articulacion/ankle_y_left/angulo", rango = [0.873, -0.873], a = [-1, 1] }
+"articulaciones.tobillo_I.velocidad" = { de = "articulacion/ankle_y_left/velocidad", escala = -1.146 }
+"articulaciones.tronco_I.angulo" = { de = "articulacion/abdomen_y/angulo", rango = [0.524, -1.309], a = [-1, 1] }
+"articulaciones.tronco_I.velocidad" = { de = "articulacion/abdomen_y/velocidad", escala = -1.091 }
+
+# Piel: la planta de cada pie y la palma de cada mano. Con 1 empieza a doler.
+"tacto.0.parte" = { valor = "pie" }
+"tacto.0.lado" = { valor = "D" }
+"tacto.0.u" = { valor = 0.5 }
+"tacto.0.v" = { valor = 0.0 }
+"tacto.0.radio" = { valor = 0.3 }
+"tacto.0.presion" = { de = "cuerpo/foot_right/contacto", escala = 0.0017 }
+"tacto.1.parte" = { valor = "pie" }
+"tacto.1.lado" = { valor = "I" }
+"tacto.1.u" = { valor = 0.5 }
+"tacto.1.v" = { valor = 0.0 }
+"tacto.1.radio" = { valor = 0.3 }
+"tacto.1.presion" = { de = "cuerpo/foot_left/contacto", escala = 0.0017 }
+"tacto.2.parte" = { valor = "mano" }
+"tacto.2.lado" = { valor = "D" }
+"tacto.2.u" = { valor = 0.5 }
+"tacto.2.v" = { valor = 0.0 }
+"tacto.2.radio" = { valor = 0.3 }
+"tacto.2.presion" = { de = "cuerpo/hand_right/contacto", escala = 0.0100 }
+"tacto.3.parte" = { valor = "mano" }
+"tacto.3.lado" = { valor = "I" }
+"tacto.3.u" = { valor = 0.5 }
+"tacto.3.v" = { valor = 0.0 }
+"tacto.3.radio" = { valor = 0.3 }
+"tacto.3.presion" = { de = "cuerpo/hand_left/contacto", escala = 0.0100 }
+
+[mueve]
+# El par del cerebro va de -1 a 1, como las órdenes de estos motores. El signo sigue la
+# misma regla que los ángulos.
+"motor/elbow_right" = "articulaciones.codo_D.par"
+"motor/shoulder2_right" = "articulaciones.hombro_D.par"
+"motor/hip_y_right" = { de = "articulaciones.cadera_D.par", escala = -1 }
+"motor/knee_right" = { de = "articulaciones.rodilla_D.par", escala = -1 }
+"motor/ankle_y_right" = { de = "articulaciones.tobillo_D.par", escala = -1 }
+"motor/elbow_left" = "articulaciones.codo_I.par"
+"motor/shoulder2_left" = "articulaciones.hombro_I.par"
+"motor/hip_y_left" = { de = "articulaciones.cadera_I.par", escala = -1 }
+"motor/knee_left" = { de = "articulaciones.rodilla_I.par", escala = -1 }
+"motor/ankle_y_left" = { de = "articulaciones.tobillo_I.par", escala = -1 }
+"motor/abdomen_y" = { de = ["articulaciones.tronco_D.par", "articulaciones.tronco_I.par"], escala = -1 }

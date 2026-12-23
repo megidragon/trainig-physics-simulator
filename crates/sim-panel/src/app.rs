@@ -17,7 +17,7 @@ use egui_plot::{HoverPosition, Line, Plot, PlotPoints};
 use sim_core::Simulation;
 use sim_lab::{
     Catalog, Command, Experiment, Pace, Sample, SavedState, Session, StateStore, Status,
-    list_experiments, machine::CpuBudget, open_state,
+    list_experiments, machine::CpuBudget, open_recording, open_state,
 };
 
 use crate::{
@@ -429,7 +429,7 @@ impl Panel {
                 None => return,
             },
         };
-        let mut open = None;
+        let (mut open, mut repeat) = (None, None);
         let mut remove = None;
         let mut any = false;
         for state in self.states.iter().filter(|s| s.experiment.nombre == current) {
@@ -461,7 +461,19 @@ impl Panel {
                             }
                             return;
                         }
-                        if let Some(tab) = tab {
+                        let idle = self.pending.is_none();
+                        if state.experiment.is_recorded()
+                            && ui
+                                .add_enabled(idle, Button::new("Repetir").small())
+                                .on_hover_text(
+                                    "Repite la sesión desde el principio, sin el cerebro",
+                                )
+                                .clicked()
+                        {
+                            repeat = Some(state.path.clone());
+                        }
+                        // Un cerebro en marcha no puede volver atrás.
+                        if let Some(tab) = tab.filter(|_| !state.experiment.has_brain()) {
                             let compatible =
                                 state.experiment.is_compatible(&tab.session.experiment);
                             if ui
@@ -477,7 +489,7 @@ impl Panel {
                         }
                         let text = if tab.is_some() { "Abrir aparte" } else { "Abrir" };
                         if ui
-                            .add_enabled(self.pending.is_none(), Button::new(text).small())
+                            .add_enabled(idle, Button::new(text).small())
                             .on_hover_text("Lo abre en pausa como una simulación nueva")
                             .clicked()
                         {
@@ -504,6 +516,10 @@ impl Panel {
         if let Some(path) = open {
             let catalog = self.catalog.clone();
             self.prepare(false, move || open_state(&path, &catalog));
+        }
+        if let Some(path) = repeat {
+            let catalog = self.catalog.clone();
+            self.prepare(true, move || open_recording(&path, &catalog));
         }
         if let Some(state) = remove {
             match self.store.remove(&state) {
@@ -724,10 +740,13 @@ fn measurements(ui: &mut Ui, status: &Status) {
             row("Contactos", view.contacts.to_string());
         }
     });
+    if let Some(control) = &status.control {
+        ui.label(control);
+    }
     if status.lagging {
         ui.colored_label(
             theme::WARNING,
-            "⚠ El equipo no alcanza la velocidad pedida. La física no cambia: solo va más lenta.",
+            "⚠ No se alcanza la velocidad pedida. La física no cambia: solo va más lenta.",
         );
     }
     if status.unstable_worlds > 0 {

@@ -2738,6 +2738,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sim-brain"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "sim-core",
+ "toml",
+]
+
+[[package]]
 name = "sim-cli"
 version = "0.1.0"
 dependencies = [
@@ -2765,6 +2776,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sim-air",
+ "sim-brain",
  "sim-core",
  "sim-rigid",
  "tempfile",

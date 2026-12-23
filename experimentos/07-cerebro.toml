@@ -1,0 +1,11 @@
+nombre = "Cerebro externo"
+descripcion = "Un humanoide boca arriba, movido por otro programa. Antes de iniciar, ponga en marcha un cerebro: python3 ejemplos/cerebro_minimo.py"
+modelo = "../modelos/humanoide.xml"
+pose = "supine"
+
+[control]
+tipo = "cerebro"
+direccion = "127.0.0.1:8765"
+nervios = "../nervios/humanoide.toml"
+cada_ms = 20
+grabar = true

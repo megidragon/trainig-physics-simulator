@@ -10,11 +10,13 @@ use sim_lab::{
     Catalog, Command, Experiment, Pace, Session, StateStore, list_experiments, open_state,
 };
 
+/// Los que no dependen de otro programa. Los cerebros tienen sus pruebas aparte.
 fn all() -> Vec<Experiment> {
     let list: Vec<_> = list_experiments(&folder(), &Catalog::builtin())
         .unwrap()
         .into_iter()
         .map(Result::unwrap)
+        .filter(|e| !e.has_brain())
         .collect();
     assert!(list.len() >= 6);
     list
@@ -60,7 +62,7 @@ fn saving_and_continuing_equals_not_stopping() {
         let mut s = e.build(&Catalog::builtin()).unwrap();
         // 251 no es múltiplo del intervalo de control: guarda a mitad de una orden.
         s.advance(251).unwrap();
-        let path = store.save("mitad", &e, &s).unwrap();
+        let path = store.save("mitad", &e, &mut s).unwrap().path;
         s.advance(300).unwrap();
         let reference = s.save(String::new());
 
@@ -84,9 +86,9 @@ fn repeated_names_never_overwrite() {
     let folder = tempfile::tempdir().unwrap();
     let store = StateStore::new(folder.path());
     let e = experiment("01-caida.toml");
-    let s = e.build(&Catalog::builtin()).unwrap();
-    let first = store.save("igual", &e, &s).unwrap();
-    let second = store.save("igual", &e, &s).unwrap();
+    let mut s = e.build(&Catalog::builtin()).unwrap();
+    let first = store.save("igual", &e, &mut s).unwrap().path;
+    let second = store.save("igual", &e, &mut s).unwrap().path;
     assert_ne!(first, second);
     let names: Vec<_> = store.list().0.into_iter().map(|s| s.name).collect();
     assert!(names.contains(&"igual".to_owned()) && names.contains(&"igual (2)".to_owned()));
@@ -190,7 +192,8 @@ fn session_returns_to_a_state_and_reports_errors() {
 
     let mut other = e.clone();
     other.mundos = 3;
-    let path = store.save("otro", &other, &other.build(&Catalog::builtin()).unwrap()).unwrap();
+    let path =
+        store.save("otro", &other, &mut other.build(&Catalog::builtin()).unwrap()).unwrap().path;
     session.send(Command::Return(path));
     wait(|| session.status().notices.back().is_some_and(|n| n.error));
     assert_eq!(session.status().tick, 100);

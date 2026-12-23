@@ -17,7 +17,7 @@ mod snapshot;
 mod spec;
 
 pub use channel::{Channel, ChannelInfo, Quantity, similar};
-pub use control::{ControlContext, Controller, builtin_controls};
+pub use control::{ControlContext, Controller, Readiness, builtin_controls};
 pub use exchange::{BodyBatch, WrenchBatch};
 pub use layer::{Layer, LayerContext};
 pub use rigid::{

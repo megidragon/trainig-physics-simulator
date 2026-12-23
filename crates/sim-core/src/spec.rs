@@ -65,6 +65,9 @@ pub enum ParamKind {
         options: Vec<String>,
     },
     Switch,
+    Text,
+    /// Archivo. En un experimento se escribe relativo a su carpeta.
+    File,
 }
 
 impl ParamKind {
@@ -93,10 +96,15 @@ impl ParamKind {
                 ensure!(options.contains(text), "debe ser una de: {}", options.join(", "));
             }
             (ParamKind::Switch, Value::Switch(_)) => {}
+            (ParamKind::Text | ParamKind::File, Value::Text(text)) => {
+                ensure!(!text.trim().is_empty(), "no puede estar vacío");
+            }
             (ParamKind::Number { .. }, _) => bail!("debe ser un número"),
             (ParamKind::Vector { len }, _) => bail!("debe ser una lista de {len} números"),
             (ParamKind::PerActuator, _) => bail!("debe ser una lista de números"),
-            (ParamKind::Choice { .. }, _) => bail!("debe ser un texto"),
+            (ParamKind::Choice { .. } | ParamKind::Text | ParamKind::File, _) => {
+                bail!("debe ser un texto")
+            }
             (ParamKind::Switch, _) => bail!("debe ser true o false"),
         }
         Ok(())

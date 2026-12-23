@@ -3,7 +3,8 @@
 use std::{collections::BTreeMap, ops::RangeInclusive};
 
 use egui::{
-    Button, Checkbox, ComboBox, DragValue, Grid, Response, RichText, Ui, emath::Numeric, vec2,
+    Button, Checkbox, ComboBox, DragValue, Grid, Response, RichText, TextEdit, Ui, emath::Numeric,
+    vec2,
 };
 use sim_core::{Param, ParamKind, Params, Spec, Value};
 use sim_lab::{Catalog, ControlConfig, Experiment, LayerConfig};
@@ -248,6 +249,12 @@ fn fields(ui: &mut Ui, spec: &Spec, values: &mut Params) {
             (ParamKind::Switch, Value::Switch(on)) => {
                 let label = label(ui, &param.name);
                 ui.checkbox(on, "").labelled_by(label);
+            }
+            (ParamKind::Text | ParamKind::File, Value::Text(text)) => {
+                let label = label(ui, &param.name);
+                let field = ui.add(TextEdit::singleline(text).desired_width(150.0));
+                // Una ruta larga no entra en el campo.
+                field.labelled_by(label).on_hover_text(text.as_str());
             }
             // Un valor de otro tipo no pasa la lectura del experimento.
             _ => continue,
