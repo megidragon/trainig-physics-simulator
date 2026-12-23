@@ -47,7 +47,7 @@ Una tarea de los niveles 2 a 6 se puede empezar cuando todas las que espera ya e
 
 ## Mapa de dependencias
 
-Cada flecha va de lo que hace falta primero a lo que depende de ello. La punteada es una ayuda, no una obligación. En color, las que se pueden tomar ya. `ci` no aparece porque no espera a ninguna ni condiciona a otra.
+Cada flecha va de lo que hace falta primero a lo que depende de ello. La de `nvidia` a `humanoide` es una ayuda, no una obligación. En color, las que se pueden tomar ya. `ci` no aparece porque no espera a ninguna ni condiciona a otra.
 
 ```mermaid
 graph LR
