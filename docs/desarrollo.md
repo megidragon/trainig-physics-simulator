@@ -3,6 +3,7 @@
 Para quien vaya a modificar el simulador o agregarle capas. El porqué del diseño está en [Arquitectura](arquitectura.md) y [Decisiones](decisiones.md).
 
 - [Comandos](#comandos)
+- [Integración continua](#integración-continua)
 - [Organización del código](#organización-del-código)
 - [Qué pasa en cada tick](#qué-pasa-en-cada-tick)
 - [Reglas que no se pueden romper](#reglas-que-no-se-pueden-romper)
@@ -33,6 +34,24 @@ La instalación es la de la [guía de uso](uso.md#instalación). Todo se compila
 ```bash
 taskset -c 0-7 cargo test --release --workspace -j 8
 ```
+
+## Integración continua
+
+El [flujo de GitHub Actions](../.github/workflows/ci.yml) comprueba cada envío al repositorio y las propuestas de cambio a `main`. La [insignia del README](https://github.com/megidragon/trainig-physics-simulator/actions/workflows/ci.yml) muestra el resultado de `main`. Para revisar una rama, abre su ejecución en la pestaña **Actions** y busca el primer paso que falló.
+
+Se usa Ubuntu 24.04 con Rust 1.95.0 y las versiones de `Cargo.lock`. El instalador comprueba la descarga de MuJoCo. Mesa proporciona Vulkan por software con Lavapipe para ejecutar las pruebas del panel sin una tarjeta gráfica. Las pruebas se ejecutan de una en una para que las que miden tiempo no compitan entre sí. Cada simulación sigue pudiendo usar varios hilos.
+
+Para repetir los controles en Linux, tras la [instalación](uso.md#instalación) y con Python 3.12 o posterior y NumPy 2 disponibles, ejecuta estos comandos desde la raíz del proyecto.
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --release --workspace --all-targets --locked -- -D warnings
+cargo build --release --workspace --locked
+WGPU_BACKEND=vulkan cargo test --release --workspace --locked -- --test-threads=1
+RUSTDOCFLAGS="-D warnings" cargo doc --release --workspace --no-deps --locked
+```
+
+Para usar el mismo controlador en Ubuntu, selecciona Lavapipe con `export VK_DRIVER_FILES="$(dpkg -L mesa-vulkan-drivers | grep '/icd.d/lvp.*\.json$')"` antes de las pruebas.
 
 ## Organización del código
 
