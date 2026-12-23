@@ -11,7 +11,7 @@ use sim_core::{
 };
 use sim_rigid::{Model, Mujoco};
 
-use crate::Catalog;
+use crate::{Catalog, Module, PieceKind, modules};
 
 /// Un experimento, tal como se escribe en `experimentos/*.toml`.
 ///
@@ -23,7 +23,8 @@ pub struct Experiment {
     pub nombre: String,
     #[serde(default)]
     pub descripcion: String,
-    /// Archivo MJCF, relativo al del experimento.
+    /// Archivo MJCF, relativo al del experimento, o un cuerpo de un módulo:
+    /// `autor/modulo:pieza`.
     pub modelo: PathBuf,
     /// Pose inicial definida en el modelo. Sin ella se usa la pose por defecto.
     #[serde(default)]
@@ -51,6 +52,9 @@ pub struct Experiment {
     /// Con ellos, cada mundo vuelve a empezar al lograr la tarea o al agotarse el tiempo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub intentos: Option<AttemptsConfig>,
+    /// Módulos que necesita, y la versión mínima de cada uno.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub requiere: BTreeMap<String, String>,
 }
 
 /// Diferencias al empezar, entre mundos y entre intentos. En radianes o metros según la
@@ -183,18 +187,51 @@ impl Experiment {
             .with_context(|| format!("no se pudo leer {}", path.display()))?;
         let mut experiment: Self =
             toml::from_str(&text).with_context(|| format!("en {}", path.display()))?;
-        experiment.complete(catalog).with_context(|| format!("en {}", path.display()))?;
-        let folder = path.parent().unwrap_or(Path::new(""));
-        experiment.modelo = folder.join(&experiment.modelo);
-        let ControlConfig { tipo, valores } = &mut experiment.control;
-        resolve(catalog.control(tipo)?.spec(), valores, folder);
-        for (name, layer) in &mut experiment.capas {
-            resolve(catalog.layer(layer.kind(name))?.spec(), &mut layer.valores, folder);
-        }
-        for (name, meter) in &mut experiment.medidas {
-            resolve(catalog.meter(meter.kind(name))?.spec(), &mut meter.valores, folder);
-        }
+        experiment.locate(path, catalog).with_context(|| format!("en {}", path.display()))?;
         Ok(experiment)
+    }
+
+    /// Comprueba los valores y resuelve las rutas y las piezas de módulos.
+    fn locate(&mut self, path: &Path, catalog: &Catalog) -> Result<()> {
+        let library = catalog.library();
+        for (id, least) in &self.requiere {
+            library.require(id, least)?;
+        }
+        self.complete(catalog)?;
+        // Uno que vino en un módulo solo puede usar lo suyo y lo de otros módulos.
+        let owner = library.owner(path);
+        let folder = match owner {
+            Some(_) => path.canonicalize()?.parent().expect("es un archivo").to_owned(),
+            None => path.parent().unwrap_or(Path::new("")).to_owned(),
+        };
+        let place = Place { folder: &folder, owner, catalog };
+        self.modelo = match self.modelo.to_str().and_then(modules::reference) {
+            Some((id, piece)) => library.find(id)?.piece(PieceKind::Model, piece)?.file.clone(),
+            None => place.file(&self.modelo).context("en modelo")?,
+        };
+        if let Some(module) = owner.filter(|module| self.modelo.starts_with(&module.folder)) {
+            module.check_model(&self.modelo).context("en modelo")?;
+        }
+        let ControlConfig { tipo, valores } = &mut self.control;
+        place.resolve(catalog.control(tipo)?.spec(), valores).context("en control")?;
+        if owner.is_some() && tipo == sim_brain::BRAIN {
+            let address = valores.text("direccion");
+            ensure!(
+                sim_brain::is_local(address),
+                "en control: un módulo no puede elegir conectarse a otro equipo, como {address}"
+            );
+        }
+        for (name, layer) in &mut self.capas {
+            place
+                .resolve(catalog.layer(layer.kind(name))?.spec(), &mut layer.valores)
+                .with_context(|| format!("en capas.{name}"))?;
+        }
+        for (name, meter) in &mut self.medidas {
+            place
+                .resolve(catalog.meter(meter.kind(name))?.spec(), &mut meter.valores)
+                .with_context(|| format!("en medidas.{name}"))?;
+        }
+        Ok(())
     }
 
     /// Comprueba los valores y agrega los que falten, para que dos experimentos que
@@ -301,13 +338,66 @@ impl Experiment {
     }
 }
 
-/// Completa las rutas de los parámetros que son archivos.
-fn resolve(spec: &Spec, values: &mut Params, folder: &Path) {
-    for param in spec.params.iter().filter(|param| param.kind == ParamKind::File) {
-        if let Some(Value::Text(path)) = values.get_mut(&param.id) {
-            *path = folder.join(&*path).to_string_lossy().into_owned();
+/// Desde dónde se leen los archivos que nombra un experimento.
+struct Place<'a> {
+    folder: &'a Path,
+    /// El módulo que lo trajo.
+    owner: Option<&'a Module>,
+    catalog: &'a Catalog,
+}
+
+impl Place<'_> {
+    fn file(&self, path: &Path) -> Result<PathBuf> {
+        let path = self.folder.join(path);
+        self.owner.map_or(Ok(path.clone()), |module| module.inside(&path))
+    }
+
+    /// Completa las rutas de los parámetros que son archivos.
+    fn resolve(&self, spec: &Spec, values: &mut Params) -> Result<()> {
+        for param in spec.params.iter().filter(|param| param.kind == ParamKind::File) {
+            let Some(Value::Text(path)) = values.get_mut(&param.id) else { continue };
+            let file = match modules::reference(path) {
+                Some((id, piece)) => {
+                    let module = self.catalog.library().find(id)?;
+                    module.piece(PieceKind::Nerves, piece)?.file.clone()
+                }
+                None => self.file(Path::new(path)).with_context(|| param.id.clone())?,
+            };
+            *path = file.to_string_lossy().into_owned();
+        }
+        Ok(())
+    }
+}
+
+/// Prueba un módulo entero sin instalarlo: compila cada cuerpo y prepara cada experimento.
+/// Devuelve lo que falla.
+pub fn check_module(module: &Module, catalog: &Catalog) -> Vec<String> {
+    let mut catalog = catalog.clone();
+    catalog.set_library(catalog.library().clone().with(module.clone()));
+    let mut problems = Vec::new();
+    for piece in &module.pieces {
+        let result = match piece.kind {
+            PieceKind::Model => Model::from_file(&piece.file).map(|_| ()),
+            PieceKind::Experiment => Experiment::load(&piece.file, &catalog)
+                .and_then(|experiment| experiment.build(&catalog))
+                .map(|_| ()),
+            // Dependen del cuerpo: los prueba el experimento que los use.
+            PieceKind::Nerves => Ok(()),
+        };
+        if let Err(e) = result {
+            problems.push(format!("{}: {e:#}", piece.name));
         }
     }
+    problems
+}
+
+/// Los experimentos que traen los módulos, junto con el módulo de cada uno.
+pub fn list_module_experiments(catalog: &Catalog) -> Vec<(&Module, Result<Experiment>)> {
+    let modules = catalog.library().modules().iter();
+    modules
+        .flat_map(|module| module.pieces(PieceKind::Experiment).map(move |piece| (module, piece)))
+        .map(|(module, piece)| (module, Experiment::load(&piece.file, catalog)))
+        .collect()
 }
 
 /// Lee todos los experimentos de una carpeta, ordenados por nombre de archivo.

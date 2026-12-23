@@ -3,7 +3,7 @@
 //! De una sola descripción salen la lectura del experimento, sus mensajes de error y los
 //! controles del panel, así que agregar una pieza no obliga a tocar ninguno de ellos.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
@@ -267,7 +267,13 @@ type Build<T> = dyn Fn(&Params, &RigidInfo) -> Result<Box<T>> + Send + Sync;
 /// `T` es una capa, `dyn Layer`, o un control, `dyn Controller`.
 pub struct Kind<T: ?Sized> {
     spec: Spec,
-    build: Box<Build<T>>,
+    build: Arc<Build<T>>,
+}
+
+impl<T: ?Sized> Clone for Kind<T> {
+    fn clone(&self) -> Self {
+        Self { spec: self.spec.clone(), build: self.build.clone() }
+    }
 }
 
 impl<T: ?Sized> Kind<T> {
@@ -277,7 +283,7 @@ impl<T: ?Sized> Kind<T> {
         build: impl Fn(&Params, &RigidInfo) -> Result<Box<T>> + Send + Sync + 'static,
     ) -> Result<Self> {
         spec.check().with_context(|| format!("la descripción de {} no es válida", spec.id))?;
-        Ok(Self { spec, build: Box::new(build) })
+        Ok(Self { spec, build: Arc::new(build) })
     }
 
     pub fn spec(&self) -> &Spec {

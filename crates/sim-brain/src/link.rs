@@ -1,6 +1,6 @@
 use std::{
     io::{ErrorKind, Read, Write},
-    net::{TcpStream, ToSocketAddrs},
+    net::{IpAddr, TcpStream, ToSocketAddrs},
     time::{Duration, Instant},
 };
 
@@ -18,6 +18,13 @@ pub struct Link {
     stream: TcpStream,
     /// Lo que llegó de una línea sin terminar.
     partial: Vec<u8>,
+}
+
+/// Si una dirección lleva a este mismo equipo, sin preguntarle a nadie por su nombre.
+pub fn is_local(address: &str) -> bool {
+    let Some((host, _)) = address.trim().rsplit_once(':') else { return false };
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    host == "localhost" || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
 }
 
 impl Link {

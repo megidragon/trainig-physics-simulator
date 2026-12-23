@@ -1,14 +1,18 @@
 use anyhow::{Context, Result, ensure};
 use sim_core::{Controller, Kind, Layer, Meter};
 
+use crate::Library;
+
 /// Las capas, los controles y los medidores que un experimento puede usar.
 ///
 /// Es el único lugar donde se conecta una capa: el lector de experimentos y el panel la
 /// conocen por su descripción.
+#[derive(Clone)]
 pub struct Catalog {
     layers: Vec<Kind<dyn Layer>>,
     controls: Vec<Kind<dyn Controller>>,
     meters: Vec<Kind<dyn Meter>>,
+    library: Library,
 }
 
 impl Catalog {
@@ -16,7 +20,22 @@ impl Catalog {
     pub fn builtin() -> Self {
         let mut controls = sim_core::builtin_controls();
         controls.extend([sim_brain::brain(), sim_brain::replay()]);
-        Self { layers: vec![sim_air::wind()], controls, meters: sim_core::builtin_meters() }
+        Self {
+            layers: vec![sim_air::wind()],
+            controls,
+            meters: sim_core::builtin_meters(),
+            library: Library::default(),
+        }
+    }
+
+    /// Los módulos que pueden usar los experimentos.
+    pub fn library(&self) -> &Library {
+        &self.library
+    }
+
+    /// Cambia los módulos disponibles. Lo que ya está abierto no se altera.
+    pub fn set_library(&mut self, library: Library) {
+        self.library = library;
     }
 
     /// Agrega una capa. Su identificador no puede estar en uso.
