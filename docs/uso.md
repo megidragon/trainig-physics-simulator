@@ -121,7 +121,7 @@ El suelo está cuadriculado para dar la escala: las líneas finas están cada 10
 
 ### Derecha: medir
 
-Muestra el tiempo simulado, los ticks, la velocidad lograda, los pasos por segundo sumando todos los mundos y los contactos activos. Si el experimento define [medidas](experimentos.md#medidasnombre), también aparecen, como si una tarea se logró. Debajo hay tres gráficos con la historia reciente:
+Muestra el tiempo simulado, los ticks, la velocidad lograda, los pasos por segundo sumando todos los mundos y los contactos activos. Si el experimento define [medidas](experimentos.md#medidasnombre), también aparecen, como si una tarea se logró. Si la tarea [se repite](experimentos.md#intentos), se ve qué intento está en curso y cuántos salieron bien. Debajo hay tres gráficos con la historia reciente:
 
 - **Altura del centro de masa** y **rapidez**, del primer cuerpo del mundo elegido.
 - **Energía del mundo**, cinética más potencial. Sirve para detectar problemas: sin motores ni viento, no debería aumentar nunca.
@@ -158,6 +158,7 @@ cargo run --release --bin simulador-cli -- experimentos/06-humanoide.toml --segu
 |---|---|
 | `--segundos N` | Tiempo a simular. Por defecto, 10 |
 | `--ticks N` | Cantidad de ticks, en lugar de segundos |
+| `--intentos N` | Hasta terminar N intentos, si la tarea [se repite](experimentos.md#intentos). Cada 10 muestra cómo va |
 | `--mundos N` | Reemplaza la cantidad de mundos del experimento |
 | `--semilla N` | Reemplaza la semilla |
 | `--guardar NOMBRE` | Guarda el estado final, que después se puede abrir en el panel |

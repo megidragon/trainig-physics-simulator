@@ -17,6 +17,7 @@ Cada decisión indica su estado y **qué la haría cambiar**. Las marcadas como 
 | [D11](#d11-los-módulos-describen-su-interfaz) | Los módulos describen su interfaz, no la programan | Aceptada, construida en parte |
 | [D12](#d12-cerebros-externos-por-conexión) | Cerebros externos por conexión, con el simulador como cliente | Aceptada y construida |
 | [D13](#d13-el-éxito-es-una-medida-no-un-premio) | El éxito es una medida, no un premio | Aceptada y construida |
+| [D14](#d14-cada-mundo-repite-la-tarea-por-su-cuenta) | Cada mundo repite la tarea por su cuenta | Aceptada y construida |
 
 ## D1. Rust como lenguaje del motor
 
@@ -187,3 +188,19 @@ Cada decisión indica su estado y **qué la haría cambiar**. Las marcadas como 
 **Costo asumido.** No se puede medir lo que exige memoria, como el tiempo que tardó o si alguna vez se logró. Eso queda para quien lee la medida.
 
 **Cambiaría si** varias tareas necesitaran memoria. Entonces los medidores guardarían su estado, como las capas.
+
+## D14. Cada mundo repite la tarea por su cuenta
+
+**Decisión.** El núcleo decide cuándo termina un intento y reinicia solo ese mundo. El tiempo no vuelve atrás, y quien aprende no se entera más que por un aviso.
+
+**Por qué:**
+
+- Un cerebro no puede volver a cero con cada fracaso: perdería lo aprendido. Tampoco puede haber una persona pulsando **Reiniciar** miles de veces.
+- Al entrenar con miles de mundos, cada uno termina en un momento distinto. Es el mismo reinicio, así que se construye una sola vez.
+- Como el azar de cada intento sale de la semilla, el mundo y su número, una sesión de cien intentos se repite entera, bit a bit.
+
+**Regla.** Los intentos se revisan en el mismo instante en que decide el control. Así ninguno recibe una orden pensada para el anterior.
+
+**Costo asumido.** Un éxito que dure menos que el intervalo entre dos decisiones puede pasar inadvertido.
+
+**Cambiaría si** hiciera falta empezar desde lugares que no salgan de la postura inicial, por ejemplo desde un estado guardado a mitad de la tarea.

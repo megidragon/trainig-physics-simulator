@@ -106,6 +106,8 @@ pub trait Layer: Send {
     /// Avanza un paso y suma sus fuerzas a `wrench`.
     fn step(&mut self, ctx: &LayerContext, wrench: &mut WrenchBatch) -> Result<()>;
     fn reset(&mut self) {}
+    /// Un mundo empieza otro intento: olvida lo que recuerde de él.
+    fn restart(&mut self, world: usize) {}
     fn save(&self) -> Vec<u8> { Vec::new() }
     fn restore(&mut self, state: &[u8]) -> Result<()>;
 }
@@ -113,7 +115,9 @@ pub trait Layer: Send {
 
 Las llamadas son por lote completo, nunca por cuerpo ni por celda, así que el despacho dinámico no pesa.
 
-Se amplía cuando una capa lo pida, no antes: la consulta del medio y los subpasos llegan con el agua (fase 4), los intercambios con el suelo y la lluvia (fases 5 y 6), y el reinicio de mundos sueltos con el entrenamiento (fase 2).
+Se amplía cuando una capa lo pida, no antes: la consulta del medio y los subpasos llegan con el agua (fase 4), y los intercambios con el suelo y la lluvia (fases 5 y 6).
+
+**Los mundos se reinician por separado.** Cuando una tarea [se repite](experimentos.md#intentos), `RigidBackend::restart` devuelve a la postura inicial solo los que terminaron, y avisa a las capas y al control. Los demás siguen sin cambiar ni un bit. El entrenamiento (fase 2) usará lo mismo.
 
 **Costo medido** con 256 humanoides en 8 hilos: con la capa apagada, el paso tarda un 0,7 % más que el motor solo, dentro del ruido de la medición. Con viento tarda un 87 % más, casi todo por leer y escribir los datos de cada cuerpo en cada tick. Se repite con `cargo run --release -p sim-lab --example costo_capas`.
 
