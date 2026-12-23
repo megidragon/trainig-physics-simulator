@@ -1,0 +1,28 @@
+[package]
+name = "sim-py"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Solo lo puede cargar Python: no enlaza su librería, así que no admite pruebas dentro del
+# código. Las de `tests/` lo usan desde Python, y Cargo solo lo recompila para ellas si es
+# también una librería de Rust.
+[lib]
+name = "sim_py"
+crate-type = ["cdylib", "rlib"]
+test = false
+doctest = false
+
+# En Windows queda vacío: nadie lo probó allí, y Python no encontraría `mujoco.dll`.
+[target.'cfg(unix)'.dependencies]
+sim-core.workspace = true
+sim-lab.workspace = true
+anyhow.workspace = true
+numpy.workspace = true
+pyo3.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+tempfile.workspace = true
