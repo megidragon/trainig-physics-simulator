@@ -1,0 +1,12 @@
+nombre = "Pez en agua quieta"
+descripcion = "La cola bate con retraso respecto del tronco. El pez está sumergido y su flotación compensa el peso en todo el recorrido."
+modelo = "../modelos/pez.xml"
+mundos = 16
+variacion = { posicion = 0.01, velocidad = 0.02 }
+
+# Flexión lateral, inclinación vertical y coletazo.
+[control]
+tipo = "senoidal"
+frecuencia = 2.0
+amplitud = [0.65, 0.0, 0.60]
+fase = [0.0, 0.0, -0.25]

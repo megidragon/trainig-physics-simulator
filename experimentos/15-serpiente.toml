@@ -1,0 +1,11 @@
+nombre = "Serpiente articulada"
+descripcion = "Una onda recorre el cuerpo de la cabeza a la cola. Los rodillos de cada tramo dejan avanzar y frenan el deslizamiento lateral."
+modelo = "../modelos/serpiente.xml"
+mundos = 16
+variacion = { posicion = 0.01, velocidad = 0.02 }
+
+[control]
+tipo = "senoidal"
+frecuencia = 1.2
+amplitud = [0.48]
+fase = [0.0, -0.2, -0.4, -0.6, -0.8, -1.0]

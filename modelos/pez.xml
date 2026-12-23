@@ -1,0 +1,38 @@
+<!-- Inmersión completa en agua quieta. Cada parte tiene flotabilidad neutra
+     (gravcomp = 1). MuJoCo calcula las fuerzas del fluido sobre los elipsoides. -->
+<mujoco model="pez">
+  <option timestep="0.002" integrator="implicitfast" density="1000" viscosity="0.001"/>
+
+  <default>
+    <joint damping="0.008" armature="0.0002" range="-45 45"/>
+    <position kp="3" kv="0.04" ctrlrange="-0.75 0.75" forcerange="-1 1"/>
+    <geom type="ellipsoid" density="1000" fluidshape="ellipsoid"/>
+  </default>
+
+  <worldbody>
+    <body name="cabeza" pos="0 0 0.5" gravcomp="1">
+      <freejoint/>
+      <geom size="0.11 0.036 0.055" rgba="0.12 0.50 0.68 1"/>
+      <geom type="sphere" pos="0.065 0.028 0.013" size="0.008" rgba="0.10 0.15 0.20 1"
+            mass="0" fluidshape="none" contype="0" conaffinity="0"/>
+      <geom type="sphere" pos="0.065 -0.028 0.013" size="0.008" rgba="0.10 0.15 0.20 1"
+            mass="0" fluidshape="none" contype="0" conaffinity="0"/>
+      <body name="tronco" pos="-0.08 0 0" gravcomp="1">
+        <joint name="flexion" axis="0 0 1"/>
+        <joint name="inclinacion" axis="0 1 0"/>
+        <geom pos="-0.045 0 0" size="0.075 0.025 0.043" rgba="0.20 0.67 0.72 1"/>
+        <body name="cola" pos="-0.10 0 0" gravcomp="1">
+          <joint name="coletazo" axis="0 0 1"/>
+          <geom pos="-0.035 0 0" size="0.055 0.014 0.025" rgba="0.16 0.54 0.70 1"/>
+          <geom pos="-0.095 0 0" size="0.017 0.005 0.068" rgba="0.95 0.55 0.18 1"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <position name="flexion" joint="flexion"/>
+    <position name="inclinacion" joint="inclinacion"/>
+    <position name="coletazo" joint="coletazo"/>
+  </actuator>
+</mujoco>
