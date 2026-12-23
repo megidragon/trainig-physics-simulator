@@ -38,7 +38,8 @@ impl Model {
             if !piece.surroundings {
                 ensure!(
                     other.has_bodies(),
-                    "{}: no tiene cuerpos, solo lo que está fijo al mundo, y no se pidió su entorno",
+                    "{}: no tiene cuerpos, solo lo que está fijo al mundo. Para usarlo, indique \
+                     entorno = \"reemplaza\" o \"suma\"",
                     of()
                 );
                 other.clear_world().with_context(of)?;
@@ -83,7 +84,10 @@ impl Description {
         if !needed.is_null() {
             // SAFETY: cadena terminada en cero, viva mientras no se modifique la descripción.
             let name = unsafe { CStr::from_ptr(needed) }.to_string_lossy();
-            bail!("un sensor o un tendón usa «{name}», que está fijo al mundo y habría que quitar");
+            bail!(
+                "un sensor o un tendón usa «{name}», que está fijo al mundo y habría que quitar. \
+                 Con entorno = \"suma\" se conserva"
+            );
         }
         // SAFETY: puntero válido, y nadie guarda referencias a lo que se borra.
         let failed = unsafe { ffi::sb_spec_clear_world(self.0.as_ptr()) };
