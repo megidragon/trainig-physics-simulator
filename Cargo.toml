@@ -15,6 +15,7 @@ publish = false
 sim-core = { path = "crates/sim-core" }
 sim-rigid = { path = "crates/sim-rigid" }
 sim-air = { path = "crates/sim-air" }
+sim-soil = { path = "crates/sim-soil" }
 sim-brain = { path = "crates/sim-brain" }
 sim-lab = { path = "crates/sim-lab" }
 

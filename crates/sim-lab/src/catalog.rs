@@ -21,7 +21,7 @@ impl Catalog {
         let mut controls = sim_core::builtin_controls();
         controls.extend([sim_brain::brain(), sim_brain::replay()]);
         Self {
-            layers: vec![sim_air::wind()],
+            layers: vec![sim_air::wind(), sim_soil::sand()],
             controls,
             meters: sim_core::builtin_meters(),
             library: Library::default(),
