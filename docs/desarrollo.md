@@ -28,8 +28,11 @@ La instalación es la de la [guía de uso](uso.md#instalación). Todo se compila
 | Documentación del código, en el navegador | `cargo doc --release --workspace --no-deps --open` |
 | Medir el rendimiento de la base | `cargo run --release -p sim-rigid --example p1_lotes modelos/humanoide.xml` |
 | Medir cuánto cuesta una capa | `cargo run --release -p sim-lab --example costo_capas` |
+| Medir los kernels en la CPU y en la GPU | `cargo run --release -p sim-compute --example p2_kernels` |
 | Entrenar el péndulo | `.venv/bin/python entrenamiento/entrenar.py pendulo`, con [PyTorch instalado](investigacion/03-aprendizaje.md#entrenar-una-red) |
 | Fotografiar una escena o una sesión grabada, sin abrir ventanas | `cargo run --release -p sim-panel --example foto -- experimentos/11-musculos.toml foto.png --en 0,0.6,1.2` |
+
+Los comandos con `--workspace` compilan también `sim-compute`. En Linux, la primera vez descarga LLVM: 44 MB, que ocupan 320 MB en `~/.local/share/tracel`.
 
 `simulador.local.toml` no limita a las pruebas ni a la compilación. Para usar solo una parte de la CPU, se antepone `taskset` con los hilos permitidos y se indica `-j`:
 
@@ -64,6 +67,7 @@ Para usar el mismo controlador en Ubuntu, selecciona Lavapipe con `export VK_DRI
 | `sim-air` | Capa de viento | `lib.rs`, `weather.rs` |
 | `sim-water` | Capa de agua | `lib.rs`, `immersion.rs` |
 | `sim-soil` | Capa de arena | `lib.rs`, `law.rs`, `plates.rs` |
+| `sim-compute` | [Kernels para la CPU y la GPU](investigacion/02-cpu-gpu.md#resultado-de-la-prueba-p2). El único que conoce CubeCL. Todavía no lo usa ninguna capa | `target.rs`, `heat.rs`, `scatter.rs`, `by_hand.rs` |
 | `sim-brain` | Conexión con un cerebro externo, archivo de nervios, vista y grabaciones | `brain.rs`, `link.rs`, `nerves.rs`, `eye.rs`, `recording.rs` |
 | `sim-tasks` | Medidores de tareas: llegar, mantenerse erguido, mirar y sostener | `lib.rs` |
 | `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra módulos, estados y el límite de CPU | `experiment.rs`, `modules.rs`, `library.rs`, `session.rs`, `states.rs`, `machine.rs` |
@@ -163,6 +167,7 @@ Lo que habrá que resolver:
 | `sim-lab/tests/fisica.rs` | Caída libre, plano inclinado, energía del péndulo, velocidad límite en el aire, estabilidad del arrastre, equilibrio del cuadrúpedo |
 | `sim-water`, dentro del código | Volumen sumergido de cada forma, y cuánto frena el agua a lo que gira |
 | `sim-soil`, dentro del código | Que las placas cubran toda la superficie, que la arena empuje sin tirar ni pasar de lo que da la ley, y que recuerde cada mundo por separado |
+| `sim-compute/tests/kernels.rs` | Cada kernel contra la teoría y contra la misma cuenta escrita a mano, en la CPU, Vulkan y CUDA. Que los mundos no se mezclen y que los hilos no cambien ni un bit. Avisa de lo que falte en el equipo, y con `WGPU_BACKEND=vulkan` exige la GPU |
 | `sim-lab/tests/suelo.rs` | Fuerza de la arena según el ángulo y la profundidad contra curvas publicadas. Que lo que cae se detenga donde se acaba su energía, sin rebotar ni ganar nada |
 | `sim-lab/tests/agua.rs` | Flotación según Arquímedes, velocidad límite al hundirse, que nada gane energía ni se balancee sin parar, y arrastre de la corriente |
 | `sim-lab/tests/viento.rs` | Espectro de la turbulencia contra la teoría, viento según la altura, forma de las ráfagas y continuación en medio de una |
@@ -224,7 +229,7 @@ Los datos del laboratorio son el nombre, la configuración completa del experime
 - **Commits** en inglés, breves y en imperativo: `type(scope): subject`. Por ejemplo, `feat(air): add wind gusts`.
 - **Comentarios** solo para lo que el código no puede decir: unidades, motivos y límites.
 - **Errores** con `anyhow` y un mensaje que diga qué pasó y, si se puede, cómo resolverlo.
-- **`unsafe`** solo en `sim-rigid` y en `sim-lab/src/machine.rs`, siempre con un comentario `SAFETY`.
+- **`unsafe`** solo en `sim-rigid`, en `sim-compute` y en `sim-lab/src/machine.rs`, siempre con un comentario `SAFETY`.
 - **Unidades** del sistema internacional y ángulos en radianes. El eje z apunta hacia arriba. Los cuaterniones van en el orden `(w, x, y, z)`.
 
 ## Mantenimiento
