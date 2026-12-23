@@ -1,0 +1,207 @@
+# Plan de acción
+
+**Dónde estamos:** la prueba P1 y la fase 1 están terminadas en CPU, salvo la integración continua y la licencia. Además se adelantaron el panel, el visor y los estados guardados, y el viento constante de la fase 6. Lo siguiente es la [fase 2](#fase-2-primeras-criaturas).
+
+Las fases se cierran por **criterio de salida**, no por fecha. Los umbrales numéricos son objetivos iniciales y se ajustan con las mediciones de la fase 0.
+
+## Resumen
+
+| Fase | Resultado | Depende de | Necesita NVIDIA |
+|---|---|---|:---:|
+| [0. Viabilidad](#fase-0-pruebas-de-viabilidad) | Decisiones D3, D4 y D5 confirmadas o cambiadas | | Solo P3 |
+| [1. Núcleo](#fase-1-núcleo) | Mundos en lote, tiempo, guardado, modo sin visor | 0 (P1) | No |
+| [2. Primeras criaturas](#fase-2-primeras-criaturas) | Un cuadrúpedo y un humanoide aprenden a caminar | 1 | Recomendable |
+| [3. Backend NVIDIA](#fase-3-backend-nvidia) | La misma escena corre en CPU y en CUDA. En otro ordenador, más adelante | 1 y P3 | **Sí** |
+| [4. Agua](#fase-4-agua) | Un pez aprende a nadar | 2 | No |
+| [5. Suelo](#fase-5-suelo) | Una lombriz excava túneles que persisten | 2 | Recomendable |
+| [6. Atmósfera](#fase-6-atmósfera) | Viento, turbulencia y lluvia | 2 | No |
+| [7. Química](#fase-7-química) | Fuego, y sodio con agua | 4 y 5 | No |
+| [8. Ecosistema](#fase-8-ecosistema-y-alta-fidelidad) | Hormiguero, raíces, partículas | 3, 5 y 6 | **Sí** |
+
+Las fases 4, 5 y 6 son independientes entre sí y se pueden reordenar según interés. La 3 debería cerrarse **antes de la 5**, porque los vóxeles son la primera capa con kernels pesados y conviene diseñarlos con CUDA ya funcionando. Como NVIDIA se probará más adelante en otro ordenador, por ahora se avanza solo con CPU y la fase 3 queda pendiente.
+
+## Fase 0. Pruebas de viabilidad
+
+Cada prueba responde una pregunta que podría invalidar el diseño. P2 y P3 solo hacen falta para la GPU, así que se posponen junto con ella. P4 se hace al empezar la fase 2.
+
+### P1. MuJoCo por lotes desde Rust
+
+**Aceptada el 2026-12-23.** [Resultados](investigacion/01-motores-rigidos.md#resultado-de-la-prueba-p1). Queda sin hacer la comparación con Rapier.
+
+- Simular 1, 64, 1024 y 4096 copias de un cuadrúpedo y un humanoide en este equipo.
+- Aplicar una **fuerza externa distinta en cada mundo**. Es de lo que dependen todas las capas.
+- Repetir con Rapier como control.
+
+**Se acepta si** las fuerzas por mundo funcionan, el resultado es idéntico bit a bit con 1 y 16 hilos, y el humanoide supera los 50 mil pasos de física por segundo.
+
+### P2. Un kernel, tres destinos
+
+- Escribir con CubeCL dos kernels representativos: difusión de calor en 3D, y reparto de partículas a grilla sin sumas atómicas en coma flotante.
+- Ejecutarlos en CPU y en la GPU Intel vía Vulkan. Comparar con una versión hecha a mano con rayon.
+
+**Se acepta si** los resultados coinciden dentro de tolerancia y la versión de CPU alcanza al menos la mitad del rendimiento de la manual.
+
+### P3. Capa base en NVIDIA
+
+- Correr el mismo humanoide en MuJoCo Warp y en Nexus con 4096 mundos.
+- Modificar las fuerzas externas desde un kernel propio **sin pasar por la CPU**.
+- Ejecutar los kernels de P2 en CUDA.
+
+**Se acepta si** al menos un candidato permite compartir memoria. El resultado cierra D4.
+
+Se puede hacer en cualquier equipo con NVIDIA, propio o alquilado por horas.
+
+### P4. Puente con Python
+
+- Exponer un entorno mínimo con PyO3 y leer las observaciones sin copia.
+- Fijar la versión de Python que soporten PyTorch y las librerías elegidas.
+
+**Se acepta si** el puente consume menos del 5 % del tiempo de un paso con 1024 mundos.
+
+**Salida de la fase:** resultados en `docs/investigacion/` y decisiones actualizadas.
+
+## Fase 1. Núcleo
+
+- Workspace de Rust. **Pendientes:** integración continua y elección de licencia.
+- `sim-core`: mundos en lote, planificador, semillas, guardado y restauración.
+- Tiempo: modos ritmo, libre y ticks.
+- `sim-rigid` con MuJoCo.
+- Interfaz de capas, con el viento constante (V0) como primera capa.
+- Ejecutable sin visor, configurado por archivo.
+- Panel con visor 3D: experimentos, sesiones simultáneas, velocidad, ticks y estados guardados.
+
+**Criterios de salida**
+
+- [x] Caída libre y plano inclinado coinciden con la solución analítica, y el péndulo doble conserva la energía.
+- [x] Una esfera alcanza en el aire la velocidad límite teórica, con menos del 1 % de error.
+- [x] Misma semilla, mismo resultado bit a bit, con cualquier cantidad de hilos.
+- [x] Guardar, restaurar y continuar equivale a no haber parado.
+- [x] La velocidad elegida, las pausas y el visor no cambian la trayectoria.
+- [x] Con la capa de viento desactivada, el tiempo por paso no difiere del de un motor sin ella (medido: 0,7 %, margen del 2 %).
+- [x] El panel permite iniciar, controlar, guardar y retomar varios experimentos. Probado de punta a punta con clics simulados.
+
+## Fase 2. Primeras criaturas
+
+- `sim-env`: observaciones, acciones, recompensas y reinicio automático por mundo.
+- `sim-py` y un entrenador PPO.
+- Prueba P4 y entrenamiento visible desde el panel: recompensa por episodio y políticas guardadas.
+- Variación de masa y fricción entre mundos.
+- Criaturas, de menor a mayor dificultad: péndulo, saltador, cuadrúpedo, serpiente, humanoide.
+
+**Criterios de salida**
+
+- [ ] El péndulo se resuelve en CPU en este equipo. Valida todo el circuito.
+- [ ] El cuadrúpedo camina hacia una dirección pedida sin caerse durante 20 segundos.
+- [ ] La serpiente avanza usando fricción distinta según la dirección.
+- [ ] El humanoide camina 10 metros.
+- [ ] Las políticas se observan a 0,1x, 1x y por ticks con la misma trayectoria.
+
+El humanoide puede resultar lento de entrenar solo en CPU. Si es así, se usa el modo mixto en un equipo con NVIDIA.
+
+## Fase 3. Backend NVIDIA
+
+- `sim-compute` con CUDA y Vulkan.
+- Capa base en el backend elegido en D4.
+- DLPack hacia PyTorch.
+- Pruebas de paridad entre CPU y GPU.
+
+**Criterios de salida**
+
+- [ ] El backend se cambia con una sola opción de configuración.
+- [ ] Las pruebas de paridad pasan en trayectorias cortas.
+- [ ] Una política entrenada en GPU mantiene al menos el 90 % de su recompensa en CPU.
+- [ ] No hay copias entre CPU y GPU durante un paso, verificado con un perfilador.
+- [ ] Con 4096 mundos, NVIDIA supera a la CPU del mismo equipo.
+
+## Fase 4. Agua
+
+- **A0:** fuerzas por parte del cuerpo, flotación propia, densidad y corriente según la posición.
+- **A1:** superficie, flotación parcial y corrientes.
+- Superficie del agua y corrientes en el visor.
+
+**Criterios de salida**
+
+- [ ] Un cuerpo flota a la altura que predice el principio de Arquímedes.
+- [ ] La velocidad límite de una esfera que se hunde coincide con la teoría.
+- [ ] Un cuerpo menos denso que el agua no oscila ni gana energía al soltarlo sumergido.
+- [ ] Un pez alcanza un objetivo en al menos el 90 % de los intentos. Referencia publicada: 93 %.
+- [ ] Se publica cuánto se ahorra entrenando al pez solo con base y agua.
+
+## Fase 5. Suelo
+
+- **S1:** fuerza resistiva, con fuerzas acotadas.
+- **S2:** vóxeles dispersos con cohesión, compactación y humedad. Excavar, depositar y desmoronar.
+- Visualización de túneles y cortes del terreno.
+
+**Criterios de salida**
+
+- [ ] S1 reproduce las curvas publicadas de fuerza según profundidad y ángulo.
+- [ ] Un montón de material seco forma un ángulo de reposo realista.
+- [ ] La masa total de suelo se conserva al excavar y depositar.
+- [ ] Un túnel en suelo cohesivo se mantiene, y en arena seca colapsa.
+- [ ] Una lombriz avanza anclándose y deja un túnel.
+- [ ] Un topo excava con las patas.
+
+Es la fase con **mayor incertidumbre técnica**. Conviene empezar por el modelo aislado, sin criatura.
+
+## Fase 6. Atmósfera
+
+- **V0:** viento constante. Hecho en la fase 1.
+- **V1:** viento según la altura, turbulencia y ráfagas.
+- Clima por mundo: temperatura, humedad, lluvia.
+- Lluvia que humedece el suelo y alimenta el agua, si esas capas están activas.
+
+**Criterios de salida**
+
+- [ ] El espectro de la turbulencia coincide con el modelo teórico.
+- [ ] El cuadrúpedo resiste ráfagas que tiran a la versión entrenada sin viento.
+- [ ] La lluvia cambia la estabilidad de un túnel. Requiere la fase 5; si aún no está cerrada, este punto se verifica al cerrarla.
+
+## Fase 7. Química
+
+- Calor con materiales de distinta conductividad.
+- Reacciones declaradas en archivos, con validación al cargar.
+- Fuego y cambios de fase del agua.
+
+**Criterios de salida**
+
+- [ ] La difusión de calor coincide con la solución analítica en 1D.
+- [ ] Masa, átomos y energía se conservan en un recinto cerrado.
+- [ ] Una reacción mal balanceada impide cargar el archivo.
+- [ ] Sodio en agua produce calor e hidrógeno, y el hidrógeno arde solo si hay oxígeno.
+- [ ] El agua apaga un incendio.
+- [ ] Los valores termodinámicos tienen fuente primaria, incluido el del NaOH disuelto.
+
+## Fase 8. Ecosistema y alta fidelidad
+
+- Reloj biológico y raíces que buscan humedad.
+- Colonia de hormigas como agentes simples sobre vóxeles.
+- MPM para agua, arena y barro, con acoplamiento en ambos sentidos.
+- Recalibrar los niveles baratos contra MPM.
+
+**Criterios de salida**
+
+- [ ] Una raíz rodea un obstáculo y crece hacia la humedad.
+- [ ] Una colonia construye un nido con más de una cámara sin instrucciones explícitas sobre su forma.
+- [ ] Un bloque de agua que se derrumba reproduce datos experimentales publicados.
+
+## Riesgos
+
+| Riesgo | Impacto | Respuesta |
+|---|---|---|
+| NVIDIA se prueba tarde | El destino principal queda sin validar, y corregir el diseño cuesta más cuanto más código haya | Mantener la capa base detrás de `RigidBackend` y hacer P3 antes de los vóxeles de la fase 5 |
+| Ningún backend NVIDIA permite compartir memoria | Obliga a copiar datos en cada paso | Reconsiderar Newton como base, ver [D1](decisiones.md#d1-rust-como-lenguaje-del-motor) |
+| CubeCL cambia o no alcanza | Reescritura de kernels | Versión fija y aislada en `sim-compute`, con alternativa definida en D5 |
+| Los vóxeles no permiten aprender a excavar | Se pierde la fase 5 | Probar el modelo aislado primero, y calibrar con MPM |
+| Las redes explotan errores de la física | Movimientos imposibles | Fuerzas acotadas, vigilancia de energía y revisión visual periódica |
+| Entrenar en CPU es demasiado lento | Ciclos de prueba largos | Criaturas simples aquí, y modo mixto para el humanoide |
+| Alcance excesivo | Muchas capas a medias | Una capa por vez. No se abre otra sin cerrar sus criterios |
+| Disco casi lleno (30 GB libres) | Compilaciones que fallan | Un solo perfil de compilación. Liberar espacio antes de instalar PyTorch en la fase 2 |
+
+## Próximos pasos
+
+1. Elegir la licencia del proyecto.
+2. Liberar espacio en disco: PyTorch ocupa varios GB.
+3. Prueba P4: controlar una simulación desde Python.
+4. `sim-env` y el péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.
+5. Cuadrúpedo caminando con una red en lugar del ritmo fijo actual.

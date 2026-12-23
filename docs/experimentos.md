@@ -1,0 +1,169 @@
+# Crear experimentos
+
+Un experimento son dos archivos de texto:
+
+| Archivo | Carpeta | Qué define |
+|---|---|---|
+| Experimento, `.toml` | `experimentos/` | Cuántos mundos, cómo empiezan, quién mueve el cuerpo y qué capas hay |
+| Modelo, `.xml` | `modelos/` | El cuerpo y el entorno: formas, masas, articulaciones y motores |
+
+Varios experimentos pueden compartir un modelo. No hay que compilar nada: al guardar el archivo, alcanza con pulsar **Recargar** en el panel.
+
+- [Ejemplo: ¿cuánto viento aguanta?](#ejemplo-cuánto-viento-aguanta)
+- [Referencia del experimento](#referencia-del-experimento)
+- [Modelos](#modelos)
+- [Elegir el tick](#elegir-el-tick)
+- [Experimentos incluidos](#experimentos-incluidos)
+
+## Ejemplo: ¿cuánto viento aguanta?
+
+Queremos saber con cuánto viento lateral se cae el cuadrúpedo. Se guarda esto como `experimentos/07-viento-lateral.toml`:
+
+```toml
+nombre = "Cuadrúpedo con viento lateral"
+descripcion = "¿Cuánto viento aguanta sin caerse?"
+modelo = "../modelos/cuadrupedo.xml"
+pose = "de-pie"
+mundos = 16
+semilla = 7
+variacion = { posicion = 0.05, velocidad = 0.2 }
+
+[control]
+tipo = "senoidal"
+frecuencia = 3.0
+centro = [0.0, 0.8, -1.45]
+amplitud = [0.0, 0.2, 0.3]
+fase = [0.0, 0.0, 0.25, 0.0, 0.5, 0.75, 0.0, 0.5, 0.75, 0.0, 0.0, 0.25]
+
+[capas.viento]
+velocidad = [0.0, 6.0, 0.0]
+```
+
+Se puede mirar en el panel, o medir sin visor:
+
+```bash
+cargo run --release --bin simulador-cli -- experimentos/07-viento-lateral.toml --segundos 20
+```
+
+De pie, su centro de masa está a unos 0,29 m. Con 16 mundos que empiezan en posturas distintas, la altura mínima dice si se cayó alguno:
+
+| Viento | Altura mínima a los 20 s | Resultado |
+|---:|---:|---|
+| 0 m/s | 0,293 m | Todos en pie |
+| 6 m/s | 0,292 m | Todos en pie, pero desviados hacia un lado |
+| 12 m/s | 0,122 m | Caídos |
+
+## Referencia del experimento
+
+Los nombres se escriben sin tildes. Una clave desconocida o mal escrita es un error, no se ignora.
+
+### General
+
+| Clave | Tipo | Si falta | Significado |
+|---|---|---|---|
+| `nombre` | texto | **obligatorio** | Aparece en el panel y da nombre a la carpeta de sus estados |
+| `modelo` | ruta | **obligatorio** | Archivo del modelo, relativo a la carpeta del experimento |
+| `descripcion` | texto | vacío | Se muestra debajo de la lista |
+| `pose` | texto | la del modelo | Postura inicial, por nombre. Tiene que estar definida en el modelo |
+| `mundos` | entero | 1 | Copias independientes |
+| `semilla` | entero | 0 | Origen de todos los números al azar |
+| `paso` | segundos | el del modelo | Duración de un tick |
+| `hilos` | entero | 0, todos los permitidos | Hilos de CPU. No cambia el resultado |
+
+### `variacion`
+
+Diferencias iniciales entre mundos. Cada articulación recibe un valor al azar entre −*n* y *n*.
+
+| Clave | Si falta | Significado |
+|---|---|---|
+| `posicion` | 0 | En radianes para articulaciones que giran, en metros para las que se deslizan |
+| `velocidad` | 0 | Lo mismo, por segundo |
+
+No afecta a los cuerpos sueltos ni a las articulaciones esféricas. En un modelo sin articulaciones, como `pelotas.xml`, no hace nada.
+
+### `[control]`
+
+Mueve los motores mientras no haya una red entrenada.
+
+| `tipo` | Claves | Comportamiento |
+|---|---|---|
+| `"ninguno"` | | Los motores reciben cero. Es lo que ocurre si falta la sección |
+| `"azar"` | `amplitud`, `periodo` | Órdenes al azar, distintas en cada mundo |
+| `"senoidal"` | `frecuencia`, `amplitud`, `centro`, `fase` | Una onda por motor, igual en todos los mundos |
+
+**Al azar.** `amplitud` va de 0 a 1 y es la fracción que se usa del rango de cada motor. `periodo` son los segundos que se mantiene cada orden.
+
+**Senoidal.** Cada motor recibe `centro + amplitud · sen(2π · (frecuencia · t + fase))`:
+
+- `frecuencia` es un número, en ciclos por segundo.
+- `amplitud`, `centro` y `fase` son listas, en el orden de los motores del modelo. `centro` y `fase` son opcionales y valen cero.
+- Si una lista es más corta que la cantidad de motores, **se repite**. En el ejemplo, los tres valores de `centro` corresponden a abducción, cadera y rodilla, y se repiten en las cuatro patas.
+- `fase` se mide en vueltas: 0,5 es media onda de desfase. Es lo que hace que las patas se muevan en diagonal.
+
+El efecto de una orden depende del motor: en uno de posición es un ángulo objetivo, en uno de fuerza es un empuje.
+
+### `[capas.viento]`
+
+La capa existe solo si está la sección. Si falta, no consume memoria ni tiempo de cálculo.
+
+| Clave | Si falta | Significado |
+|---|---|---|
+| `velocidad` | `[0, 0, 0]` | Hacia dónde sopla, en m/s: `[x, y, z]`, con z hacia arriba |
+| `densidad` | 1,204 | Densidad del aire en kg/m³. La del nivel del mar a 20 °C |
+| `arrastre` | 0,47 | Coeficiente de arrastre. El de una esfera lisa |
+
+Con velocidad cero, el aire igual frena lo que se mueve. Para simular en el vacío hay que quitar la sección.
+
+## Modelos
+
+Los cuerpos usan **MJCF**, el formato de MuJoCo, [documentado en su sitio](https://mujoco.readthedocs.io/en/stable/XMLreference.html). También se pueden cargar archivos URDF. Este es un modelo completo, una pelota que cae:
+
+```xml
+<mujoco model="pelota">
+  <option timestep="0.002"/>
+  <worldbody>
+    <geom name="suelo" type="plane" size="0 0 0.1"/>
+    <body name="pelota" pos="0 0 2">
+      <freejoint/>
+      <geom type="sphere" size="0.2" mass="0.5" rgba="0.9 0.7 0.2 1"/>
+    </body>
+  </worldbody>
+</mujoco>
+```
+
+Lo que conviene saber para este simulador:
+
+- **Unidades:** metros, kilogramos y segundos. El eje z apunta hacia arriba. Los ángulos van en grados, salvo que el modelo indique otra cosa.
+- **Un solo ejemplar:** el modelo describe un mundo. Las copias las crea el simulador.
+- **Primer cuerpo:** el panel mide y sigue al primero que aparece en el archivo. Conviene que sea la criatura.
+- **Poses:** se definen con `<keyframe><key name="de-pie" qpos="…"/></keyframe>`, y se eligen con `pose`.
+- **Motores:** el orden dentro de `<actuator>` es el que usan las listas del control. Conviene definir `ctrlrange`: es el rango que recorren las órdenes al azar. Sin él se usa de −1 a 1.
+- **Lo que se ve:** planos, esferas, cápsulas, elipsoides, cilindros y cajas. Las mallas se simulan, pero todavía no se dibujan, ni las alcanza el viento.
+- **Formas auxiliares:** las del grupo 3 en adelante y las de opacidad cero no se dibujan ni reciben viento.
+- **Autoría:** si el modelo viene de otro lado, hay que conservar su licencia dentro del archivo, como en `humanoide.xml`.
+
+Antes de usar un modelo nuevo conviene mirarlo en el panel sin control ni capas. Tiene que caer y quedar quieto: si tiembla o sale despedido, hay un problema de contactos, de masas o de tick.
+
+## Elegir el tick
+
+Es el equilibrio más importante entre precisión y velocidad. Los experimentos incluidos usan de 1 a 5 ms.
+
+- **Más corto** hace falta con golpes fuertes, cuerpos muy livianos o motores muy rígidos.
+- **Más largo** es más rápido, hasta que la simulación se vuelve inestable. El humanoide incluido, que usa 5 ms, da valores inválidos con 50 ms.
+
+Para comprobar que un tick alcanza, se repite el experimento con la mitad y se comparan los resultados. En movimientos caóticos las trayectorias se separan siempre, así que hay que comparar promedios entre muchos mundos.
+
+El tick es parte del experimento: cambiarlo cambia los resultados. La velocidad de reproducción, en cambio, no los cambia.
+
+## Experimentos incluidos
+
+| Archivo | Qué muestra | Motores |
+|---|---|---:|
+| `01-caida.toml` | Cinco formas en caída libre, rebotes y rodadura | |
+| `02-plano-inclinado.toml` | La fricción decide qué bloque resbala | |
+| `03-pendulo.toml` | Caos con energía constante, en 16 mundos casi iguales | |
+| `04-viento.toml` | Tres pelotas del mismo tamaño y distinta masa en el viento | |
+| `05-cuadrupedo.toml` | Trote con un ritmo fijo, sin red neuronal | 12 |
+| `06-humanoide.toml` | Movimientos al azar: el punto de partida del aprendizaje | 21 |
+
+![Tres pelotas de distinta masa llevadas por el viento](imagenes/viento.webp)

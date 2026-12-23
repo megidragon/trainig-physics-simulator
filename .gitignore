@@ -1,0 +1,10 @@
+/target/
+/vendor/
+/estados/
+/runs/
+# Ajustes propios de cada equipo
+/simulador.local.toml
+__pycache__/
+*.py[cod]
+.venv/
+MUJOCO_LOG.TXT

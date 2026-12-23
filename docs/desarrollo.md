@@ -1,0 +1,185 @@
+# Guía de desarrollo
+
+Para quien vaya a modificar el simulador o agregarle capas. El porqué del diseño está en [Arquitectura](arquitectura.md) y [Decisiones](decisiones.md).
+
+- [Comandos](#comandos)
+- [Organización del código](#organización-del-código)
+- [Qué pasa en cada tick](#qué-pasa-en-cada-tick)
+- [Reglas que no se pueden romper](#reglas-que-no-se-pueden-romper)
+- [Agregar una capa](#agregar-una-capa)
+- [Agregar el backend de NVIDIA](#agregar-el-backend-de-nvidia)
+- [Pruebas](#pruebas)
+- [Formato de los estados](#formato-de-los-estados)
+- [Convenciones](#convenciones)
+- [Mantenimiento](#mantenimiento)
+
+## Comandos
+
+La instalación es la de la [guía de uso](uso.md#instalación). Todo se compila con `--release`: sin optimizar, la física es demasiado lenta, y tener dos perfiles ocuparía varios GB más.
+
+| Tarea | Comando |
+|---|---|
+| Abrir el panel | `cargo run --release --bin simulador` |
+| Todas las pruebas | `cargo test --release --workspace` |
+| Pruebas de un módulo | `cargo test --release -p sim-lab` |
+| Formato | `cargo fmt` |
+| Clippy, que tiene que quedar sin avisos | `cargo clippy --release --workspace --all-targets` |
+| Documentación del código, en el navegador | `cargo doc --release --workspace --no-deps --open` |
+| Medir el rendimiento de la base | `cargo run --release -p sim-rigid --example p1_lotes modelos/humanoide.xml` |
+| Medir cuánto cuesta una capa | `cargo run --release -p sim-lab --example costo_capas` |
+
+`simulador.local.toml` no limita a las pruebas ni a la compilación. Para usar solo una parte de la CPU, se antepone `taskset` con los hilos permitidos y se indica `-j`:
+
+```bash
+taskset -c 0-7 cargo test --release --workspace -j 8
+```
+
+## Organización del código
+
+| Crate | Responsabilidad | Archivos principales |
+|---|---|---|
+| `sim-core` | Contratos y reglas: mundos, tiempo, capas, estados. No conoce MuJoCo ni el panel | `simulation.rs`, `layer.rs`, `rigid.rs`, `snapshot.rs` |
+| `sim-rigid` | Capa base con MuJoCo, detrás del contrato `RigidBackend` | `lib.rs`, `csrc/bridge.c` |
+| `sim-air` | Capa de viento | `lib.rs` |
+| `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra estados y el límite de CPU | `experiment.rs`, `session.rs`, `states.rs`, `machine.rs` |
+| `sim-panel` | Ventana, controles y visor 3D. Ejecutable `simulador` | `app.rs`, `form.rs`, `viewport.rs`, `render.rs`, `theme.rs` |
+| `sim-cli` | Ejecución sin visor. Ejecutable `simulador-cli` | `main.rs` |
+
+Cada crate depende solo de los anteriores en la tabla. `sim-lab` es el único que sabe qué motor y qué capas existen.
+
+| Carpeta | Contenido | ¿En Git? |
+|---|---|:---:|
+| `experimentos`, `modelos` | Lo que se simula | Sí |
+| `docs` | Documentación | Sí |
+| `scripts` | Instalación de MuJoCo | Sí |
+| `vendor` | MuJoCo descargado | No |
+| `estados` | Estados guardados | No |
+| `target` | Archivos de compilación | No |
+
+## Qué pasa en cada tick
+
+`Simulation::advance` repite este ciclo:
+
+1. **Control.** Si toca, calcula las órdenes de los motores.
+2. **Capas.** Pone las fuerzas en cero y llama a cada capa, que suma la suya mirando el estado del tick anterior.
+3. **Base.** Entrega las fuerzas al motor, que integra cuerpos y contactos.
+4. Suma uno al contador de ticks.
+
+Si no hay capas, los pasos 2 y 3 se reducen a pedirle al motor varios ticks de una vez. Por eso una capa apagada no cuesta nada, y encender la primera sí: obliga a leer y escribir los datos de cada cuerpo en cada tick.
+
+Por encima, cada `Session` corre en un hilo propio y decide **cuándo** avanzar, según la velocidad pedida. Recibe órdenes por un canal y publica copias de su estado unas 60 veces por segundo. El panel solo lee esas copias.
+
+## Reglas que no se pueden romper
+
+Las pruebas automáticas las vigilan:
+
+1. **El `dt` es fijo.** Si el equipo no alcanza la velocidad pedida, la simulación se atrasa y lo informa. Nunca agranda el paso.
+2. **El resultado depende solo del experimento.** No de la cantidad de hilos, la velocidad, las pausas, ni de que alguien esté mirando.
+3. **El azar sale de `sim_core::rng`,** a partir de la semilla, el mundo y el tick. Nunca de un generador con estado ni del reloj.
+4. **Las capas suman fuerzas, no las reemplazan,** y no se conocen entre sí.
+5. **Mirar no modifica.** Lo que necesita el visor se calcula sobre una copia.
+6. **Un estado se carga entero o no se carga.** Si algo no coincide, la simulación queda como estaba.
+
+## Agregar una capa
+
+`sim-air` es el ejemplo completo y más corto. La documentación de `Layer` incluye otro mínimo, que se compila y ejecuta con las pruebas.
+
+1. **Crear el crate** en `crates/sim-<nombre>`, copiando el `Cargo.toml` de `sim-air`, y agregarlo a `[workspace.dependencies]` en el `Cargo.toml` de la raíz.
+2. **Implementar `Layer`.** Alcanza con `name` y `step`. Si la capa recuerda algo entre ticks, también `reset`, `save` y `restore`: `save` tiene que incluir todo lo que influya en el futuro.
+3. **Conectarla en `sim-lab/src/experiment.rs`:** un campo `Option` en `Layers`, con los nombres en español que se escribirán en el archivo; sus límites en `validate`; y su creación en `assemble`. Las capas se ejecutan en el orden en que se agregan ahí.
+4. **Agregar sus controles en `sim-panel/src/form.rs`.** Cada campo necesita una etiqueta asociada, o las pruebas del panel fallan.
+5. **Validarla** en `sim-lab/tests/fisica.rs` contra una solución analítica o datos publicados.
+6. **Crear un experimento** que la use. Las pruebas de reproducibilidad y de estados recorren todos los de la carpeta, así que la cubren sin escribir nada más.
+7. **Documentarla** en [Crear experimentos](experimentos.md) y marcar el avance en el [plan](plan.md).
+
+Consejos aprendidos con el viento:
+
+- **Acotar las fuerzas.** Un arrastre fuerte sobre un cuerpo liviano puede invertir su velocidad en un solo tick y hacer explotar la simulación. El viento limita cada fuerza para que, como mucho, iguale la velocidad del aire.
+- **Preparar al crear, no en cada tick.** Las áreas y los topes se calculan una vez.
+- **Repartir por mundos** con `rayon`. Cada hilo escribe solo en sus filas, y así el resultado no depende de cuántos sean.
+
+## Agregar el backend de NVIDIA
+
+Todavía no se empezó. Se hará en otro ordenador, y primero hay que cerrar [D4](decisiones.md#d4-backend-nvidia-de-la-capa-base). Lo que ya está preparado:
+
+- El contrato es `RigidBackend`, en `sim-core/src/rigid.rs`. El nuevo backend se elige en `Experiment::assemble`, el único lugar que nombra a MuJoCo.
+- Los datos que cruzan el contrato son arreglos contiguos de todos los mundos.
+
+Lo que habrá que resolver:
+
+- **Las capas leen y escriben memoria de CPU.** Copiar esos datos en cada tick anularía la ventaja de la GPU, así que las capas necesitarán una versión que trabaje en ella.
+- **Reproducibilidad.** No se puede exigir igualdad bit a bit con la CPU. Hacen falta pruebas de paridad con tolerancia.
+- **Estados guardados.** Conviene que un estado de GPU se pueda abrir en CPU, para observar lo entrenado.
+
+## Pruebas
+
+| Archivo | Qué comprueba |
+|---|---|
+| `sim-core`, dentro del código | Distribución del azar, ida y vuelta de los estados, detección de cualquier byte dañado, ejemplo de capa |
+| `sim-rigid/tests/fuerzas.rs` | Cada mundo recibe su fuerza, las velocidades coinciden con el movimiento, errores claros |
+| `sim-lab/tests/fisica.rs` | Caída libre, plano inclinado, energía del péndulo, velocidad límite en el aire, estabilidad del arrastre, equilibrio del cuadrúpedo |
+| `sim-lab/tests/estados.rs` | Mismo resultado con cualquier cantidad de hilos, velocidad o visor; continuar un estado equivale a no parar |
+| `sim-lab/tests/equipo.rs` | Límite de CPU |
+| `sim-panel`, dentro del código | Cámara, mallas, sombras y formato de números |
+| `sim-panel/tests/panel.rs` | El panel de punta a punta, con clics simulados y sin abrir ventanas. Necesita Vulkan |
+
+Las pruebas del panel pueden guardar una imagen de cada paso, útil para revisar cambios visuales y para renovar las de esta documentación:
+
+```bash
+mkdir -p /tmp/capturas && CAPTURAS=/tmp/capturas cargo test --release -p sim-panel
+```
+
+Dos pruebas miden tiempo real (`session_keeps_the_requested_pace` y las del panel). Con el equipo muy cargado pueden fallar sin que haya un error.
+
+## Formato de los estados
+
+Archivos `.simestado`, con los números en little-endian:
+
+| Posición | Tamaño | Contenido |
+|---:|---:|---|
+| 0 | 8 | `SIMESTAD` |
+| 8 | 4 | Versión del formato, hoy 1 |
+| 12 | 4 | Largo del encabezado, *n* |
+| 16 | *n* | Encabezado en JSON: tick, semilla, `dt`, datos del laboratorio, y nombre y tamaño de cada sección |
+| 16 + *n* | | Las secciones, una tras otra |
+| final | 4 | CRC-32 de todo lo anterior |
+
+| Sección | Contenido |
+|---|---|
+| `modelo` | Modelo compilado, en el formato binario de MuJoCo |
+| `base` | Estado de todos los mundos en f64, una fila por mundo |
+| `capa.<nombre>` | Lo que devuelva `save` de cada capa. Vacía si no tiene estado |
+
+Los datos del laboratorio son el nombre, la configuración completa del experimento, la versión de MuJoCo y la fecha.
+
+**Compatibilidad.** La configuración se guarda con los nombres de sus campos. Agregar uno opcional no rompe los estados anteriores. Renombrar o quitar uno, sí.
+
+## Convenciones
+
+- **Idioma.** Nombres del código en inglés. Textos para el usuario, claves de los archivos, comentarios y documentación en español.
+- **Commits** en inglés, breves y en imperativo: `type(scope): subject`. Por ejemplo, `feat(air): add wind gusts`.
+- **Comentarios** solo para lo que el código no puede decir: unidades, motivos y límites.
+- **Errores** con `anyhow` y un mensaje que diga qué pasó y, si se puede, cómo resolverlo.
+- **`unsafe`** solo en `sim-rigid` y en `sim-lab/src/machine.rs`, siempre con un comentario `SAFETY`.
+- **Unidades** del sistema internacional y ángulos en radianes. El eje z apunta hacia arriba. Los cuaterniones van en el orden `(w, x, y, z)`.
+
+## Mantenimiento
+
+### Actualizar MuJoCo
+
+1. Cambiar `VERSION` y `SHA256` en `scripts/instalar-mujoco.sh` y ejecutarlo.
+2. Pasar todas las pruebas. Los resultados pueden variar en los últimos decimales respecto de la versión anterior.
+3. Avisar que **los estados guardados con la versión anterior dejan de abrirse**.
+
+Para probar otra copia sin instalarla, se indica su carpeta en `MUJOCO_DIR` al compilar y se agrega su `lib` a `LD_LIBRARY_PATH` al ejecutar.
+
+### Licencias
+
+El proyecto todavía no tiene licencia elegida: es una [tarea pendiente](plan.md#próximos-pasos). De terceros se usa:
+
+| Componente | Licencia |
+|---|---|
+| MuJoCo, descargado en `vendor/` | Apache-2.0 |
+| `modelos/humanoide.xml`, de los autores de MuJoCo | Apache-2.0, conservada en el archivo |
+| Dependencias de Rust | Permisivas, casi todas MIT o Apache-2.0. Las fuentes del panel usan OFL y la licencia de Ubuntu |
+| `colored`, solo para las pruebas del panel | MPL-2.0 |

@@ -1,0 +1,428 @@
+use std::{
+    collections::VecDeque,
+    path::PathBuf,
+    sync::{
+        Arc, Mutex, MutexGuard,
+        mpsc::{self, Receiver, RecvTimeoutError, Sender},
+    },
+    thread::JoinHandle,
+    time::{Duration, Instant},
+};
+
+use anyhow::Result;
+use sim_core::{RigidInfo, Simulation, WorldView};
+
+use crate::{Experiment, StateStore, states};
+
+/// Cada cuánto se publica el estado para quien mira.
+const PUBLISH: Duration = Duration::from_millis(16);
+/// Tiempo máximo de cálculo sin atender órdenes.
+const BUDGET: Duration = Duration::from_millis(8);
+/// Atraso a partir del cual se deja de intentar recuperar el ritmo.
+const MAX_BACKLOG: Duration = Duration::from_millis(250);
+const HISTORY: usize = 1200;
+const NOTICES: usize = 50;
+
+/// Relación entre el tiempo simulado y el real. Nunca cambia la duración de un tick.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Pace {
+    /// Segundos simulados por segundo real.
+    Speed(f64),
+    /// Tan rápido como permita el equipo.
+    Free,
+}
+
+/// Orden para una [`Session`]. Se atienden en orden, entre un tick y el siguiente.
+#[derive(Clone, Debug)]
+pub enum Command {
+    /// Avanza según el ritmo vigente.
+    Play,
+    Pause,
+    /// Pausa y avanza esa cantidad de ticks.
+    Step(u32),
+    /// Cambia el ritmo, sin iniciar ni pausar.
+    Pace(Pace),
+    /// Vuelve al instante cero.
+    Reset,
+    /// Mundos que se quieren ver. No influye en la simulación.
+    Watch(Vec<usize>),
+    /// Guarda con ese nombre.
+    Save(String),
+    /// Vuelve a un estado del mismo experimento.
+    Return(PathBuf),
+}
+
+/// Mensaje para quien usa el simulador.
+#[derive(Clone, Debug)]
+pub struct Notice {
+    pub text: String,
+    pub error: bool,
+}
+
+/// Medición del primer mundo observado.
+#[derive(Clone, Copy, Debug)]
+pub struct Sample {
+    /// Segundos simulados.
+    pub time: f64,
+    /// Altura del centro de masa del primer cuerpo, en metros.
+    pub height: f64,
+    /// Rapidez de ese centro de masa, en m/s.
+    pub speed: f64,
+    /// Energía mecánica del mundo entero, en julios.
+    pub energy: f64,
+}
+
+/// Lo último que se sabe de una sesión.
+#[derive(Clone, Debug)]
+pub struct Status {
+    pub running: bool,
+    pub pace: Pace,
+    pub tick: u64,
+    /// Segundos simulados.
+    pub time: f64,
+    /// Velocidad lograda, en segundos simulados por segundo real.
+    pub speed: f64,
+    /// Ticks por segundo sumando todos los mundos.
+    pub world_ticks: f64,
+    /// El equipo no alcanza la velocidad pedida.
+    pub lagging: bool,
+    /// Mundos que en algún momento dieron valores inválidos.
+    pub unstable_worlds: usize,
+    /// Los mundos pedidos con [`Command::Watch`].
+    pub views: Vec<WorldView>,
+    /// Mediciones recientes, de la más antigua a la más nueva.
+    pub history: VecDeque<Sample>,
+    /// Avisos recientes, del más antiguo al más nuevo.
+    pub notices: VecDeque<Notice>,
+    /// Crece con cada aviso, para detectar los nuevos.
+    pub notice_count: u64,
+    /// Crece con cada estado guardado.
+    pub saves: u64,
+}
+
+/// Un experimento en marcha, en su propio hilo.
+///
+/// Se controla con [`Command`] y se observa con [`status`](Self::status). Al soltarla,
+/// el hilo termina.
+pub struct Session {
+    pub experiment: Experiment,
+    pub info: Arc<RigidInfo>,
+    commands: Option<Sender<Command>>,
+    status: Arc<Mutex<Status>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Session {
+    /// Lanza la sesión en pausa. `wake` se llama cada vez que hay algo nuevo para mostrar.
+    pub fn start(
+        experiment: Experiment,
+        simulation: Simulation,
+        store: StateStore,
+        wake: impl Fn() + Send + 'static,
+    ) -> Result<Self> {
+        let info = Arc::new(simulation.info().clone());
+        let status = Arc::new(Mutex::new(Status {
+            running: false,
+            pace: Pace::Speed(1.0),
+            tick: 0,
+            time: 0.0,
+            speed: 0.0,
+            world_ticks: 0.0,
+            lagging: false,
+            unstable_worlds: 0,
+            views: Vec::new(),
+            history: VecDeque::new(),
+            notices: VecDeque::new(),
+            notice_count: 0,
+            saves: 0,
+        }));
+        let (commands, receiver) = mpsc::channel();
+        let mut runner = Runner {
+            experiment: experiment.clone(),
+            simulation,
+            store,
+            wake: Box::new(wake),
+            status: status.clone(),
+            running: false,
+            pace: Pace::Speed(1.0),
+            anchor: (Instant::now(), 0),
+            watch: vec![0],
+            views: Vec::new(),
+            tick_cost: 1e-4,
+            meter: Meter::new(0),
+            lagged: None,
+            published: Instant::now(),
+        };
+        runner.publish(true);
+        let thread = std::thread::Builder::new()
+            .name(format!("sesión {}", experiment.nombre))
+            .spawn(move || runner.run(receiver))?;
+        Ok(Self { experiment, info, commands: Some(commands), status, thread: Some(thread) })
+    }
+
+    /// Envía una orden sin esperar a que se cumpla.
+    pub fn send(&self, command: Command) {
+        if let Some(commands) = &self.commands {
+            // Si el hilo terminó por un error, el aviso ya está en el estado.
+            let _ = commands.send(command);
+        }
+    }
+
+    /// Lo último publicado. Conviene soltarlo pronto: mientras tanto la sesión no puede
+    /// publicar.
+    pub fn status(&self) -> MutexGuard<'_, Status> {
+        lock(&self.status)
+    }
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        self.commands = None;
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+struct Runner {
+    experiment: Experiment,
+    simulation: Simulation,
+    store: StateStore,
+    wake: Box<dyn Fn() + Send>,
+    status: Arc<Mutex<Status>>,
+    running: bool,
+    pace: Pace,
+    /// Instante real y tick desde los que se mide el ritmo.
+    anchor: (Instant, u64),
+    watch: Vec<usize>,
+    views: Vec<WorldView>,
+    /// Segundos reales que cuesta un tick, estimados sobre la marcha.
+    tick_cost: f64,
+    meter: Meter,
+    lagged: Option<Instant>,
+    published: Instant,
+}
+
+impl Runner {
+    fn run(&mut self, commands: Receiver<Command>) {
+        loop {
+            let wait = if self.running { self.advance() } else { None };
+            let command = match (self.running, wait) {
+                // En pausa no se consume CPU.
+                (false, _) => match commands.recv() {
+                    Ok(command) => Some(command),
+                    Err(_) => return,
+                },
+                (true, wait) => match commands.recv_timeout(wait.unwrap_or(Duration::ZERO)) {
+                    Ok(command) => Some(command),
+                    Err(RecvTimeoutError::Timeout) => None,
+                    Err(RecvTimeoutError::Disconnected) => return,
+                },
+            };
+            if let Some(command) = command {
+                self.handle(command);
+                while let Ok(command) = commands.try_recv() {
+                    self.handle(command);
+                }
+                self.publish(true);
+            } else {
+                self.publish(false);
+            }
+        }
+    }
+
+    /// Avanza lo que corresponda al ritmo. Devuelve cuánto esperar si va adelantado.
+    fn advance(&mut self) -> Option<Duration> {
+        let budget = ((BUDGET.as_secs_f64() / self.tick_cost) as u64).clamp(1, 100_000);
+        let ticks = match self.pace {
+            Pace::Free => budget,
+            Pace::Speed(speed) => {
+                let per_tick = self.simulation.info().dt / speed;
+                let elapsed = self.anchor.0.elapsed().as_secs_f64();
+                let done = self.simulation.tick() - self.anchor.1;
+                let due = (elapsed / per_tick) as u64;
+                if due <= done {
+                    let next = (done + 1) as f64 * per_tick - elapsed;
+                    return Some(Duration::from_secs_f64(next.clamp(0.0, 0.01)));
+                }
+                let pending = due - done;
+                if pending as f64 * per_tick > MAX_BACKLOG.as_secs_f64() {
+                    // No llega: se renuncia al atraso y se informa. Agrandar el tick
+                    // para compensar cambiaría la física.
+                    self.lagged = Some(Instant::now());
+                    self.anchor = (Instant::now(), self.simulation.tick());
+                }
+                pending.min(budget)
+            }
+        };
+        self.tick(ticks as u32);
+        None
+    }
+
+    fn tick(&mut self, ticks: u32) {
+        let start = Instant::now();
+        if let Err(error) = self.simulation.advance(ticks) {
+            self.running = false;
+            self.notify(format!("La simulación se detuvo: {error:#}"), true);
+            return;
+        }
+        let cost = start.elapsed().as_secs_f64() / ticks as f64;
+        self.tick_cost += 0.2 * (cost - self.tick_cost);
+    }
+
+    fn handle(&mut self, command: Command) {
+        match command {
+            Command::Play => {
+                self.running = true;
+                self.restart_clock();
+            }
+            Command::Pause => self.running = false,
+            Command::Step(ticks) => {
+                self.running = false;
+                self.tick(ticks);
+            }
+            Command::Pace(pace) => {
+                self.pace = match pace {
+                    Pace::Speed(s) if !(s.is_finite() && s > 0.0) => return,
+                    pace => pace,
+                };
+                self.restart_clock();
+            }
+            Command::Reset => {
+                match self.simulation.reset() {
+                    Ok(()) => self.clear_history(),
+                    Err(e) => self.notify(format!("No se pudo reiniciar: {e:#}"), true),
+                }
+                self.restart_clock();
+            }
+            Command::Watch(mut worlds) => {
+                worlds.retain(|&w| w < self.simulation.info().worlds);
+                if worlds.first() != self.watch.first() {
+                    self.clear_history();
+                }
+                self.watch = worlds;
+            }
+            Command::Save(name) => {
+                match self.store.save(&name, &self.experiment, &self.simulation) {
+                    Ok(path) => {
+                        lock(&self.status).saves += 1;
+                        self.notify(format!("Estado guardado en {}", path.display()), false);
+                    }
+                    Err(e) => self.notify(format!("No se pudo guardar: {e:#}"), true),
+                }
+                self.restart_clock();
+            }
+            Command::Return(path) => {
+                match states::return_to(&path, &self.experiment, &mut self.simulation) {
+                    Ok(()) => {
+                        self.clear_history();
+                        self.notify(
+                            format!("Estado cargado: tick {}", self.simulation.tick()),
+                            false,
+                        );
+                    }
+                    Err(e) => self.notify(format!("No se pudo cargar: {e:#}"), true),
+                }
+                self.restart_clock();
+            }
+        }
+    }
+
+    /// El tiempo que pasó en pausa o guardando no cuenta como atraso.
+    fn restart_clock(&mut self) {
+        self.anchor = (Instant::now(), self.simulation.tick());
+        self.meter = Meter::new(self.simulation.tick());
+        self.lagged = None;
+    }
+
+    fn clear_history(&mut self) {
+        lock(&self.status).history.clear();
+    }
+
+    fn notify(&mut self, text: String, error: bool) {
+        let mut status = lock(&self.status);
+        if status.notices.len() == NOTICES {
+            status.notices.pop_front();
+        }
+        status.notices.push_back(Notice { text, error });
+        status.notice_count += 1;
+    }
+
+    fn publish(&mut self, force: bool) {
+        if !force && self.published.elapsed() < PUBLISH {
+            return;
+        }
+        self.published = Instant::now();
+        // Se calcula fuera del candado, para no frenar a quien dibuja.
+        self.views.resize_with(self.watch.len(), WorldView::default);
+        for (view, &world) in self.views.iter_mut().zip(&self.watch) {
+            self.simulation.view(world, view);
+        }
+        let (tick, time) = (self.simulation.tick(), self.simulation.time());
+        let ticks_per_second = self.meter.update(tick, self.running);
+        let info = self.simulation.info();
+        let (dt, worlds) = (info.dt, info.worlds);
+        let unstable = self.simulation.unstable_worlds();
+
+        let mut status = lock(&self.status);
+        status.running = self.running;
+        status.pace = self.pace;
+        status.tick = tick;
+        status.time = time;
+        status.speed = ticks_per_second * dt;
+        status.world_ticks = ticks_per_second * worlds as f64;
+        status.lagging = self.lagged.is_some_and(|t| t.elapsed() < Duration::from_secs(1));
+        status.unstable_worlds = unstable;
+        // Se intercambian los búferes en vez de copiarlos.
+        std::mem::swap(&mut status.views, &mut self.views);
+        if let Some(view) = status.views.first() {
+            let speed = view.velocity.iter().map(|v| v * v).sum::<f64>().sqrt();
+            let sample = Sample {
+                time,
+                height: view.com[2],
+                speed,
+                energy: view.potential_energy + view.kinetic_energy,
+            };
+            if status.history.back().is_none_or(|last| last.time < time) {
+                if status.history.len() == HISTORY {
+                    status.history.pop_front();
+                }
+                status.history.push_back(sample);
+            }
+        }
+        drop(status);
+        (self.wake)();
+    }
+}
+
+/// Mide ticks por segundo en ventanas de medio segundo.
+struct Meter {
+    since: Instant,
+    tick: u64,
+    rate: f64,
+}
+
+impl Meter {
+    fn new(tick: u64) -> Self {
+        Self { since: Instant::now(), tick, rate: 0.0 }
+    }
+
+    fn update(&mut self, tick: u64, running: bool) -> f64 {
+        if !running {
+            *self = Self::new(tick);
+            return 0.0;
+        }
+        let elapsed = self.since.elapsed().as_secs_f64();
+        if elapsed >= 0.5 || (self.rate == 0.0 && elapsed > 0.05) {
+            self.rate = tick.saturating_sub(self.tick) as f64 / elapsed;
+            self.since = Instant::now();
+            self.tick = tick;
+        }
+        self.rate
+    }
+}
+
+/// Un hilo que falló con el candado tomado no invalida los datos: son solo para mostrar.
+fn lock(status: &Mutex<Status>) -> MutexGuard<'_, Status> {
+    status.lock().unwrap_or_else(|e| e.into_inner())
+}

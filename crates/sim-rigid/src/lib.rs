@@ -1,0 +1,534 @@
+//! Capa base sobre MuJoCo en CPU.
+//!
+//! Usa la API por lotes de la librería oficial a través de un puente en C
+//! (`csrc/bridge.c`), que evita depender en Rust de la disposición en memoria de las
+//! estructuras de MuJoCo. Todo el código `unsafe` del motor está en este crate, salvo el
+//! límite de CPU de `sim-lab`.
+
+mod ffi;
+
+use std::{
+    ffi::{CStr, CString, c_char, c_int},
+    path::Path,
+    ptr::{self, NonNull},
+    sync::Once,
+};
+
+use anyhow::{Context, Result, anyhow, bail, ensure};
+use ffi::Component;
+use glam::{DQuat, DVec3};
+use sim_core::{
+    Actuator, Body, BodyBatch, Geom, RigidBackend, RigidInfo, Shape, Variation, WorldView,
+    WrenchBatch, rng,
+};
+
+const VARIATION_STREAM: u64 = 0x7661_7269_6163;
+
+/// Versión de la librería cargada. Los estados guardados dependen de ella.
+pub fn mujoco_version() -> String {
+    // SAFETY: devuelve una cadena estática terminada en cero.
+    unsafe { CStr::from_ptr(ffi::mj_versionString()) }.to_string_lossy().into_owned()
+}
+
+/// Modelo compilado, todavía sin mundos.
+pub struct Model(NonNull<ffi::Model>);
+
+// SAFETY: es un bloque de memoria con un único dueño y sin afinidad a un hilo.
+unsafe impl Send for Model {}
+
+impl Drop for Model {
+    fn drop(&mut self) {
+        // SAFETY: el puntero lo creó MuJoCo y nadie más lo libera.
+        unsafe { ffi::sb_free_model(self.0.as_ptr()) }
+    }
+}
+
+impl Model {
+    /// Compila un modelo en formato MJCF o URDF.
+    pub fn from_file(path: &Path) -> Result<Self> {
+        init();
+        ensure!(path.is_file(), "no existe el modelo {}", path.display());
+        let c_path = CString::new(path.to_str().context("la ruta del modelo no es UTF-8")?)?;
+        let mut error = [0 as c_char; 1024];
+        // SAFETY: la ruta termina en cero y el búfer de error tiene el tamaño indicado.
+        let model =
+            unsafe { ffi::sb_load_xml(c_path.as_ptr(), error.as_mut_ptr(), error.len() as c_int) };
+        NonNull::new(model)
+            .map(Self)
+            .ok_or_else(|| anyhow!("{}: {}", path.display(), message(&error)))
+    }
+
+    /// Recupera un modelo guardado con [`blob`](Self::blob) por la misma versión de MuJoCo.
+    pub fn from_blob(blob: &[u8]) -> Result<Self> {
+        init();
+        // SAFETY: el largo corresponde al búfer. MuJoCo valida la cabecera y devuelve nulo si falla.
+        let model = unsafe { ffi::sb_load_buffer(blob.as_ptr().cast(), blob.len() as i64) };
+        NonNull::new(model).map(Self).with_context(|| {
+            format!("el modelo guardado no es compatible con MuJoCo {}", mujoco_version())
+        })
+    }
+
+    /// Modelo compilado en el formato binario de MuJoCo.
+    pub fn blob(&self) -> Vec<u8> {
+        // SAFETY: el búfer tiene el tamaño que informa el propio modelo.
+        unsafe {
+            let size = ffi::sb_model_size(self.0.as_ptr());
+            let mut blob = vec![0u8; size as usize];
+            ffi::sb_model_save(self.0.as_ptr(), blob.as_mut_ptr().cast(), size);
+            blob
+        }
+    }
+
+    /// Duración de un paso, en segundos.
+    pub fn timestep(&self) -> f64 {
+        self.sizes().timestep
+    }
+
+    /// Reemplaza la duración del paso que define el modelo.
+    pub fn set_timestep(&mut self, dt: f64) -> Result<()> {
+        ensure!(dt.is_finite() && dt > 0.0, "el paso de tiempo debe ser positivo");
+        // SAFETY: puntero válido y acceso exclusivo.
+        unsafe { ffi::sb_set_timestep(self.0.as_ptr(), dt) };
+        Ok(())
+    }
+
+    fn sizes(&self) -> ffi::Sizes {
+        let mut sizes = ffi::Sizes::default();
+        // SAFETY: puntero válido.
+        unsafe { ffi::sb_sizes(self.0.as_ptr(), &mut sizes) };
+        sizes
+    }
+}
+
+/// Mundos en lote que comparten un modelo.
+pub struct Mujoco {
+    batch: NonNull<ffi::Batch>,
+    scratch: NonNull<ffi::Data>,
+    model: Model,
+    sizes: ffi::Sizes,
+    info: RigidInfo,
+    keyframe: c_int,
+    joints: Vec<ffi::Joint>,
+    roots: Vec<usize>,
+    tracked: Option<Tracked>,
+}
+
+/// Campos que MuJoCo copia tras cada llamada, y su versión compacta para las capas.
+struct Tracked {
+    com: *const f64,
+    rotation: *const f64,
+    velocity: *const f64,
+    subtree: *const f64,
+    bodies: BodyBatch,
+}
+
+// SAFETY: el lote coordina sus propios hilos y todo acceso pasa por `&mut self`.
+unsafe impl Send for Mujoco {}
+
+impl Drop for Mujoco {
+    fn drop(&mut self) {
+        // SAFETY: ambos punteros son propios. El modelo se libera después.
+        unsafe {
+            ffi::sb_view_free(self.scratch.as_ptr());
+            ffi::mjb_deleteBatch(self.batch.as_ptr());
+        }
+    }
+}
+
+impl Mujoco {
+    /// Crea `worlds` mundos. Con `threads` en cero usa todos los hilos disponibles.
+    pub fn new(
+        model: Model,
+        worlds: usize,
+        threads: usize,
+        keyframe: Option<&str>,
+    ) -> Result<Self> {
+        ensure!(worlds > 0, "hace falta al menos un mundo");
+        let available = std::thread::available_parallelism().map_or(1, usize::from);
+        let threads = if threads == 0 { available } else { threads }.min(worlds);
+        let sizes = model.sizes();
+        let raw = model.0.as_ptr();
+
+        let keyframe = match keyframe {
+            None => -1,
+            Some(name) => {
+                let c_name = CString::new(name)?;
+                // SAFETY: punteros válidos.
+                let id = unsafe { ffi::sb_keyframe(raw, c_name.as_ptr()) };
+                ensure!(id >= 0, "el modelo no define la pose \"{name}\"");
+                id
+            }
+        };
+
+        let mut error = [0 as c_char; 1024];
+        // SAFETY: el lote guarda su propia copia del modelo.
+        let batch = unsafe {
+            ffi::sb_batch(
+                raw,
+                c_int::try_from(worlds)?,
+                c_int::try_from(threads)?,
+                error.as_mut_ptr(),
+                error.len() as c_int,
+            )
+        };
+        let batch = NonNull::new(batch)
+            .ok_or_else(|| anyhow!("no se pudieron crear los mundos: {}", message(&error)))?;
+        // SAFETY: modelo válido.
+        let Some(scratch) = NonNull::new(unsafe { ffi::sb_view_new(raw) }) else {
+            // SAFETY: recién creado y sin otros dueños.
+            unsafe { ffi::mjb_deleteBatch(batch.as_ptr()) };
+            bail!("memoria insuficiente");
+        };
+
+        let (info, roots) = describe(&model, &sizes, worlds);
+        let joints = (0..sizes.njnt)
+            .map(|i| {
+                let mut joint = ffi::Joint::default();
+                // SAFETY: índice dentro de rango.
+                unsafe { ffi::sb_joint(raw, i, &mut joint) };
+                joint
+            })
+            .collect();
+        Ok(Self { batch, scratch, model, sizes, info, keyframe, joints, roots, tracked: None })
+    }
+
+    fn state(&self) -> &[f64] {
+        let len = self.info.worlds * self.sizes.nstate as usize;
+        // SAFETY: MuJoCo garantiza `mundos × nstate` valores, vivos mientras exista el lote.
+        unsafe { std::slice::from_raw_parts(ffi::mjb_state(self.batch.as_ptr()), len) }
+    }
+
+    /// Recorre un componente del estado, con una fila por mundo.
+    fn component(&mut self, which: Component, mut write: impl FnMut(usize, &mut [f64])) {
+        let mut size = 0;
+        // SAFETY: devuelve la primera fila. Las siguientes están a `nstate` valores.
+        let first = unsafe { ffi::sb_state_component(self.batch.as_ptr(), which, &mut size) };
+        if first.is_null() || size == 0 {
+            return;
+        }
+        for world in 0..self.info.worlds {
+            // SAFETY: dentro del bloque de estados, y con acceso exclusivo.
+            let row = unsafe {
+                std::slice::from_raw_parts_mut(
+                    first.add(world * self.sizes.nstate as usize),
+                    size as usize,
+                )
+            };
+            write(world, row);
+        }
+    }
+
+    fn stage(&self) -> c_int {
+        if self.tracked.is_some() { ffi::STAGE_VELOCITY } else { ffi::STAGE_NONE }
+    }
+
+    fn check(&self, failed: c_int) -> Result<()> {
+        if failed == 0 {
+            return Ok(());
+        }
+        // SAFETY: un estado por mundo, y mensajes terminados en cero.
+        let (world, text) = unsafe {
+            let status =
+                std::slice::from_raw_parts(ffi::mjb_status(self.batch.as_ptr()), self.info.worlds);
+            let world = status.iter().position(|&s| s != 0).unwrap_or(0);
+            (world, CStr::from_ptr(ffi::mjb_error(self.batch.as_ptr(), world as c_int)))
+        };
+        bail!("MuJoCo falló en {failed} mundos. Mundo {world}: {}", text.to_string_lossy())
+    }
+
+    /// Recalcula lo que depende del estado tras modificarlo a mano.
+    fn refresh(&mut self) -> Result<()> {
+        if self.tracked.is_some() {
+            // SAFETY: `ids` nulo significa todos los mundos.
+            let failed = unsafe {
+                ffi::mjb_forward(self.batch.as_ptr(), ptr::null(), 0, ffi::STAGE_VELOCITY)
+            };
+            self.check(failed)?;
+            self.collect();
+        }
+        Ok(())
+    }
+
+    fn collect(&mut self) {
+        let Some(tracked) = &mut self.tracked else { return };
+        let bodies = self.sizes.nbody as usize;
+        let out = &mut tracked.bodies;
+        // SAFETY: `mjb_output` reserva `mundos × cuerpos × ancho` valores por campo, y no
+        // hay ninguna llamada a MuJoCo en curso que pueda estar escribiéndolos.
+        let at = |field: *const f64, width: usize, i: usize| unsafe {
+            std::slice::from_raw_parts(field.add(i * width), width)
+        };
+        for i in 0..self.info.worlds * bodies {
+            let root = i - i % bodies + self.roots[i % bodies];
+            let com = DVec3::from_slice(at(tracked.com, 3, i));
+            // MuJoCo expresa la velocidad respecto del centro de masa del árbol completo.
+            let velocity = at(tracked.velocity, 6, i);
+            let angular = DVec3::from_slice(&velocity[..3]);
+            let arm = com - DVec3::from_slice(at(tracked.subtree, 3, root));
+            let linear = DVec3::from_slice(&velocity[3..]) + angular.cross(arm);
+            let q = at(tracked.rotation, 4, i);
+            out.com[i] = com.as_vec3().into();
+            out.linear[i] = linear.as_vec3().into();
+            out.angular[i] = angular.as_vec3().into();
+            out.rotation[i] = [q[0] as f32, q[1] as f32, q[2] as f32, q[3] as f32];
+        }
+    }
+}
+
+impl RigidBackend for Mujoco {
+    fn info(&self) -> &RigidInfo {
+        &self.info
+    }
+
+    fn reset(&mut self, seed: u64, variation: Variation) -> Result<()> {
+        let keys = vec![self.keyframe; self.info.worlds];
+        // SAFETY: una pose por mundo.
+        let failed = unsafe {
+            ffi::mjb_reset(self.batch.as_ptr(), ptr::null(), 0, keys.as_ptr(), ffi::STAGE_NONE)
+        };
+        self.check(failed)?;
+        for world in 0..self.info.worlds {
+            // SAFETY: índice dentro de rango.
+            unsafe { ffi::sb_clear_warnings(self.batch.as_ptr(), world as c_int) };
+        }
+
+        // Las articulaciones libres y esféricas usan cuaterniones: no admiten sumar ruido.
+        let joints: Vec<_> = self
+            .joints
+            .iter()
+            .copied()
+            .filter(|j| j.kind == ffi::JOINT_HINGE || j.kind == ffi::JOINT_SLIDE)
+            .collect();
+        for (component, amplitude, stream) in [
+            (Component::Position, variation.position, 0),
+            (Component::Velocity, variation.velocity, 1),
+        ] {
+            if amplitude == 0.0 {
+                continue;
+            }
+            self.component(component, |world, row| {
+                for joint in &joints {
+                    let index = if stream == 0 { joint.qpos } else { joint.dof } as usize;
+                    let key = [VARIATION_STREAM, stream, world as u64, index as u64];
+                    row[index] += amplitude * rng::symmetric(seed, &key);
+                }
+            });
+        }
+        self.refresh()
+    }
+
+    fn step(&mut self, ticks: u32) -> Result<()> {
+        // SAFETY: `ids` nulo significa todos los mundos.
+        let failed = unsafe {
+            ffi::mjb_step(
+                self.batch.as_ptr(),
+                ptr::null(),
+                0,
+                c_int::try_from(ticks)?,
+                self.stage(),
+            )
+        };
+        self.check(failed)?;
+        self.collect();
+        Ok(())
+    }
+
+    fn track_bodies(&mut self) -> Result<()> {
+        if self.tracked.is_some() {
+            return Ok(());
+        }
+        let register = |name: &CStr| {
+            let (mut size, mut element) = (0, 0);
+            // SAFETY: nombre terminado en cero.
+            let field = unsafe {
+                ffi::mjb_output(self.batch.as_ptr(), name.as_ptr(), &mut size, &mut element)
+            };
+            ensure!(!field.is_null() && element == 8, "MuJoCo no ofrece el campo {name:?}");
+            Ok(field.cast_const().cast::<f64>())
+        };
+        self.tracked = Some(Tracked {
+            com: register(c"xipos")?,
+            rotation: register(c"xquat")?,
+            velocity: register(c"cvel")?,
+            subtree: register(c"subtree_com")?,
+            bodies: BodyBatch::new(self.info.worlds, self.sizes.nbody as usize),
+        });
+        self.refresh()
+    }
+
+    fn bodies(&self) -> &BodyBatch {
+        &self.tracked.as_ref().expect("falta llamar a track_bodies").bodies
+    }
+
+    fn set_controls(&mut self, controls: &[f32]) {
+        let actuators = self.sizes.nu as usize;
+        assert_eq!(controls.len(), self.info.worlds * actuators);
+        self.component(Component::Control, |world, row| {
+            for (value, &control) in row.iter_mut().zip(&controls[world * actuators..]) {
+                *value = control as f64;
+            }
+        });
+    }
+
+    fn set_wrenches(&mut self, wrench: &WrenchBatch) {
+        let bodies = self.sizes.nbody as usize;
+        assert_eq!(wrench.values.len(), self.info.worlds * bodies);
+        self.component(Component::Wrench, |world, row| {
+            let source = wrench.values[world * bodies..].iter().flatten();
+            for (value, &force) in row.iter_mut().zip(source) {
+                *value = force as f64;
+            }
+        });
+    }
+
+    fn save(&self) -> Vec<f64> {
+        self.state().to_vec()
+    }
+
+    fn restore(&mut self, state: &[f64]) -> Result<()> {
+        ensure!(
+            state.len() == self.state().len(),
+            "el estado tiene otra cantidad de mundos o de articulaciones"
+        );
+        // SAFETY: mismo largo, comprobado arriba, y acceso exclusivo.
+        unsafe {
+            ptr::copy_nonoverlapping(
+                state.as_ptr(),
+                ffi::mjb_state(self.batch.as_ptr()),
+                state.len(),
+            );
+        }
+        for world in 0..self.info.worlds {
+            // SAFETY: índice dentro de rango.
+            unsafe { ffi::sb_clear_warnings(self.batch.as_ptr(), world as c_int) };
+        }
+        self.refresh()
+    }
+
+    fn model_blob(&self) -> Vec<u8> {
+        self.model.blob()
+    }
+
+    fn view(&mut self, world: usize, out: &mut WorldView) {
+        assert!(world < self.info.worlds);
+        let geoms = self.sizes.ngeom as usize;
+        let mut view = std::mem::MaybeUninit::uninit();
+        // SAFETY: el puente rellena todos los campos. Los punteros apuntan a `scratch` y se
+        // leen antes de volver a usarlo.
+        unsafe {
+            ffi::sb_view_update(
+                self.batch.as_ptr(),
+                world as c_int,
+                self.scratch.as_ptr(),
+                view.as_mut_ptr(),
+            );
+            let view = view.assume_init();
+            let positions = std::slice::from_raw_parts(view.geom_pos, geoms * 3);
+            let rotations = std::slice::from_raw_parts(view.geom_mat, geoms * 9);
+            out.world = world;
+            out.positions.clear();
+            out.positions.extend(
+                positions.as_chunks::<3>().0.iter().map(|p| std::array::from_fn(|i| p[i] as f32)),
+            );
+            out.rotations.clear();
+            out.rotations.extend(
+                rotations.as_chunks::<9>().0.iter().map(|r| std::array::from_fn(|i| r[i] as f32)),
+            );
+            out.com = view.com;
+            out.velocity = view.velocity;
+            out.potential_energy = view.potential;
+            out.kinetic_energy = view.kinetic;
+            out.contacts = view.contacts as usize;
+        }
+    }
+
+    fn unstable_worlds(&self) -> usize {
+        (0..self.info.worlds)
+            // SAFETY: índice dentro de rango.
+            .filter(|&w| unsafe { ffi::sb_unstable(self.batch.as_ptr(), w as c_int) } > 0)
+            .count()
+    }
+}
+
+fn init() {
+    static INIT: Once = Once::new();
+    // SAFETY: fija un manejador global una sola vez, antes de cualquier otro uso.
+    INIT.call_once(|| unsafe { ffi::sb_init() });
+}
+
+fn message(buffer: &[c_char]) -> String {
+    let bytes: Vec<u8> = buffer.iter().take_while(|&&c| c != 0).map(|&c| c as u8).collect();
+    String::from_utf8_lossy(&bytes).trim().to_owned()
+}
+
+/// Traduce el modelo a la descripción propia. Devuelve también la raíz de cada cuerpo.
+fn describe(model: &Model, sizes: &ffi::Sizes, worlds: usize) -> (RigidInfo, Vec<usize>) {
+    let raw = model.0.as_ptr();
+    let bodies: Vec<ffi::Body> = (0..sizes.nbody)
+        .map(|i| {
+            let mut body = ffi::Body::default();
+            // SAFETY: índice dentro de rango.
+            unsafe { ffi::sb_body(raw, i, &mut body) };
+            body
+        })
+        .collect();
+    let geoms = (0..sizes.ngeom)
+        .map(|i| {
+            let mut geom = ffi::Geom::default();
+            // SAFETY: índice dentro de rango.
+            unsafe { ffi::sb_geom(raw, i, &mut geom) };
+            let body = geom.body as usize;
+            let offset = DVec3::from(geom.pos) - DVec3::from(bodies[body].com);
+            let [w, x, y, z] = geom.quat;
+            let q = DQuat::from_xyzw(x, y, z, w).normalize().as_quat();
+            Geom {
+                shape: shape(geom.kind),
+                body,
+                size: DVec3::from(geom.size).as_vec3().into(),
+                color: geom.rgba,
+                offset: offset.as_vec3().into(),
+                rotation: [q.w, q.x, q.y, q.z],
+                // Convención de MuJoCo: del grupo 3 en adelante son auxiliares.
+                visible: geom.group < 3 && geom.rgba[3] > 0.0,
+            }
+        })
+        .collect();
+    let actuators = (0..sizes.nu)
+        .map(|i| {
+            let mut range = [0.0; 2];
+            // SAFETY: índice dentro de rango y nombre nulo si no tiene.
+            unsafe {
+                let limited = ffi::sb_actuator_range(raw, i, range.as_mut_ptr()) != 0;
+                let name = ffi::sb_actuator_name(raw, i);
+                Actuator {
+                    name: if name.is_null() {
+                        format!("actuador {i}")
+                    } else {
+                        CStr::from_ptr(name).to_string_lossy().into_owned()
+                    },
+                    range: limited.then_some(range),
+                }
+            }
+        })
+        .collect();
+    let info = RigidInfo {
+        worlds,
+        dt: sizes.timestep,
+        bodies: bodies.iter().map(|b| Body { mass: b.mass, movable: b.dofs > 0 }).collect(),
+        geoms,
+        actuators,
+    };
+    (info, bodies.iter().map(|b| b.root as usize).collect())
+}
+
+fn shape(kind: c_int) -> Shape {
+    match kind {
+        0 => Shape::Plane,
+        2 => Shape::Sphere,
+        3 => Shape::Capsule,
+        4 => Shape::Ellipsoid,
+        5 => Shape::Cylinder,
+        6 => Shape::Box,
+        _ => Shape::Other,
+    }
+}

@@ -1,0 +1,15 @@
+[package]
+name = "sim-rigid"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+links = "mujoco"
+
+[dependencies]
+sim-core.workspace = true
+anyhow.workspace = true
+glam.workspace = true
+
+[build-dependencies]
+cc.workspace = true

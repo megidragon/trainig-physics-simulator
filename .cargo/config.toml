@@ -1,0 +1,9 @@
+# MuJoCo se instala en vendor/ con scripts/instalar-mujoco.sh. Cada ruta corresponde a
+# una carpeta donde Cargo deja binarios: target/release, target/release/examples y
+# target/release/build/<crate>/<hash>/out (pruebas).
+[target.x86_64-unknown-linux-gnu]
+rustflags = [
+  "-C", "link-arg=-Wl,-rpath,$ORIGIN/../../vendor/mujoco/lib",
+  "-C", "link-arg=-Wl,-rpath,$ORIGIN/../../../vendor/mujoco/lib",
+  "-C", "link-arg=-Wl,-rpath,$ORIGIN/../../../../../../vendor/mujoco/lib",
+]

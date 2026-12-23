@@ -1,0 +1,19 @@
+<!-- Péndulo doble sin rozamiento: su energía debe conservarse. -->
+<mujoco model="pendulo">
+  <option timestep="0.001" integrator="RK4"/>
+  <worldbody>
+    <light pos="0 0 6"/>
+    <geom name="suelo" type="plane" size="0 0 0.1" rgba="0.55 0.60 0.58 1" contype="0" conaffinity="0"/>
+    <geom type="capsule" fromto="0 0.15 0 0 0.15 2.3" size="0.03" rgba="0.45 0.47 0.50 1" contype="0" conaffinity="0"/>
+    <body name="brazo" pos="0 0 2.2">
+      <joint type="hinge" axis="0 1 0"/>
+      <geom type="capsule" fromto="0 0 0 0 0 -0.8" size="0.03" mass="0.5" rgba="0.24 0.52 0.72 1" contype="0" conaffinity="0"/>
+      <body name="antebrazo" pos="0 0 -0.8">
+        <joint type="hinge" axis="0 1 0"/>
+        <geom type="capsule" fromto="0 0 0 0 0 -0.7" size="0.025" mass="0.4" rgba="0.90 0.68 0.25 1" contype="0" conaffinity="0"/>
+        <geom type="sphere" pos="0 0 -0.7" size="0.09" mass="1" rgba="0.85 0.36 0.28 1" contype="0" conaffinity="0"/>
+      </body>
+    </body>
+  </worldbody>
+  <keyframe><key name="extendido" qpos="2.0 0.6"/></keyframe>
+</mujoco>

@@ -1,0 +1,6 @@
+nombre = "Pelotas en el viento"
+descripcion = "Tres esferas iguales de distinta masa. Sin la capa de viento caerían a la vez."
+modelo = "../modelos/pelotas.xml"
+
+[capas.viento]
+velocidad = [3.0, 0.0, 0.0]

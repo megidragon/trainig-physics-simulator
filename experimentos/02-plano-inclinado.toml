@@ -1,0 +1,3 @@
+nombre = "Plano inclinado"
+descripcion = "Tres bloques en una rampa de 25°. El hielo y la madera resbalan; la goma queda quieta."
+modelo = "../modelos/plano_inclinado.xml"

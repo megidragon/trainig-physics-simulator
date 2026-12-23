@@ -1,0 +1,10 @@
+nombre = "Humanoide sin entrenar"
+descripcion = "Mueve los músculos al azar y se cae. Es el punto de partida del aprendizaje."
+modelo = "../modelos/humanoide.xml"
+mundos = 64
+variacion = { posicion = 0.05, velocidad = 0.1 }
+
+[control]
+tipo = "azar"
+amplitud = 0.8
+periodo = 0.1

@@ -1,0 +1,6 @@
+nombre = "Péndulo doble"
+descripcion = "Movimiento caótico: mundos que empiezan casi iguales terminan muy distintos. La energía se conserva."
+modelo = "../modelos/pendulo.xml"
+pose = "extendido"
+mundos = 16
+variacion = { posicion = 0.002 }

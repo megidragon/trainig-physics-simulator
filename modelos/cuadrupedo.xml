@@ -1,0 +1,100 @@
+<!-- Cuadrúpedo genérico del tamaño de un perro mediano: 12 kg, 3 articulaciones por pata. -->
+<mujoco model="cuadrupedo">
+  <option timestep="0.004" integrator="implicitfast"/>
+
+  <default>
+    <joint type="hinge" damping="1" armature="0.02"/>
+    <position kp="80" kv="2" forcerange="-40 40"/>
+    <geom type="capsule" friction="0.9 0.01 0.001" rgba="0.80 0.62 0.42 1" density="800"/>
+    <default class="abduccion">
+      <joint axis="1 0 0" range="-40 40"/>
+      <position ctrlrange="-0.7 0.7"/>
+    </default>
+    <default class="cadera">
+      <joint axis="0 1 0" range="-60 100"/>
+      <position ctrlrange="-1 1.7"/>
+    </default>
+    <default class="rodilla">
+      <joint axis="0 1 0" range="-150 -20"/>
+      <position ctrlrange="-2.6 -0.35"/>
+    </default>
+    <default class="pie">
+      <geom type="sphere" size="0.024" rgba="0.25 0.22 0.20 1" condim="4" friction="1.1 0.02 0.001"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light pos="0 0 4"/>
+    <geom name="suelo" type="plane" size="0 0 0.1" rgba="0.55 0.60 0.58 1"/>
+    <body name="tronco" pos="0 0 0.36">
+      <freejoint/>
+      <geom type="capsule" fromto="-0.19 0 0 0.19 0 0" size="0.085" mass="7"/>
+      <geom type="capsule" fromto="0.22 0 0.05 0.32 0 0.13" size="0.05" mass="0.5"/>
+      <geom type="ellipsoid" pos="0.37 0 0.15" size="0.09 0.055 0.055" mass="0.7"/>
+      <geom type="capsule" fromto="-0.26 0 0.04 -0.40 0 0.14" size="0.018" mass="0.1"/>
+
+      <body name="muslo_di" pos="0.19 0.10 0">
+        <joint name="abduccion_di" class="abduccion"/>
+        <joint name="cadera_di" class="cadera"/>
+        <geom fromto="0 0 0 0 0 -0.19" size="0.026"/>
+        <body name="pierna_di" pos="0 0 -0.19">
+          <joint name="rodilla_di" class="rodilla"/>
+          <geom fromto="0 0 0 0 0 -0.18" size="0.018"/>
+          <geom class="pie" pos="0 0 -0.19"/>
+        </body>
+      </body>
+      <body name="muslo_dd" pos="0.19 -0.10 0">
+        <joint name="abduccion_dd" class="abduccion"/>
+        <joint name="cadera_dd" class="cadera"/>
+        <geom fromto="0 0 0 0 0 -0.19" size="0.026"/>
+        <body name="pierna_dd" pos="0 0 -0.19">
+          <joint name="rodilla_dd" class="rodilla"/>
+          <geom fromto="0 0 0 0 0 -0.18" size="0.018"/>
+          <geom class="pie" pos="0 0 -0.19"/>
+        </body>
+      </body>
+      <body name="muslo_ti" pos="-0.19 0.10 0">
+        <joint name="abduccion_ti" class="abduccion"/>
+        <joint name="cadera_ti" class="cadera"/>
+        <geom fromto="0 0 0 0 0 -0.19" size="0.026"/>
+        <body name="pierna_ti" pos="0 0 -0.19">
+          <joint name="rodilla_ti" class="rodilla"/>
+          <geom fromto="0 0 0 0 0 -0.18" size="0.018"/>
+          <geom class="pie" pos="0 0 -0.19"/>
+        </body>
+      </body>
+      <body name="muslo_td" pos="-0.19 -0.10 0">
+        <joint name="abduccion_td" class="abduccion"/>
+        <joint name="cadera_td" class="cadera"/>
+        <geom fromto="0 0 0 0 0 -0.19" size="0.026"/>
+        <body name="pierna_td" pos="0 0 -0.19">
+          <joint name="rodilla_td" class="rodilla"/>
+          <geom fromto="0 0 0 0 0 -0.18" size="0.018"/>
+          <geom class="pie" pos="0 0 -0.19"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <!-- Orden: delantera izquierda, delantera derecha, trasera izquierda, trasera derecha. -->
+  <actuator>
+    <position name="abduccion_di" class="abduccion" joint="abduccion_di"/>
+    <position name="cadera_di" class="cadera" joint="cadera_di"/>
+    <position name="rodilla_di" class="rodilla" joint="rodilla_di"/>
+    <position name="abduccion_dd" class="abduccion" joint="abduccion_dd"/>
+    <position name="cadera_dd" class="cadera" joint="cadera_dd"/>
+    <position name="rodilla_dd" class="rodilla" joint="rodilla_dd"/>
+    <position name="abduccion_ti" class="abduccion" joint="abduccion_ti"/>
+    <position name="cadera_ti" class="cadera" joint="cadera_ti"/>
+    <position name="rodilla_ti" class="rodilla" joint="rodilla_ti"/>
+    <position name="abduccion_td" class="abduccion" joint="abduccion_td"/>
+    <position name="cadera_td" class="cadera" joint="cadera_td"/>
+    <position name="rodilla_td" class="rodilla" joint="rodilla_td"/>
+  </actuator>
+
+  <keyframe>
+    <key name="de-pie" qpos="0 0 0.315 1 0 0 0
+      0 0.75 -1.45  0 0.75 -1.45  0 0.75 -1.45  0 0.75 -1.45"
+      ctrl="0 0.75 -1.45  0 0.75 -1.45  0 0.75 -1.45  0 0.75 -1.45"/>
+  </keyframe>
+</mujoco>

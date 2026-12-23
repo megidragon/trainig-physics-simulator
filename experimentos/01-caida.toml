@@ -1,0 +1,3 @@
+nombre = "Caída libre"
+descripcion = "Cinco formas caen desde la misma altura. La esfera rebota; las demás ruedan o se apoyan."
+modelo = "../modelos/caida.xml"

@@ -1,0 +1,136 @@
+//! Declaraciones de `csrc/bridge.c` y de la API por lotes de MuJoCo (`mjbatch.h`).
+
+use std::ffi::{c_char, c_int, c_void};
+
+macro_rules! opaque {
+    ($($name:ident),*) => {$(
+        #[repr(C)]
+        pub struct $name { _private: [u8; 0] }
+    )*};
+}
+opaque!(Model, Batch, Data);
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Sizes {
+    pub nq: c_int,
+    pub nv: c_int,
+    pub nu: c_int,
+    pub nbody: c_int,
+    pub ngeom: c_int,
+    pub njnt: c_int,
+    pub nstate: c_int,
+    pub timestep: f64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Body {
+    pub mass: f64,
+    pub com: [f64; 3],
+    pub root: c_int,
+    pub dofs: c_int,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Geom {
+    pub kind: c_int,
+    pub body: c_int,
+    pub group: c_int,
+    pub size: [f64; 3],
+    pub pos: [f64; 3],
+    pub quat: [f64; 4],
+    pub rgba: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Joint {
+    pub kind: c_int,
+    pub qpos: c_int,
+    pub dof: c_int,
+}
+
+#[repr(C)]
+pub struct View {
+    pub geom_pos: *const f64,
+    pub geom_mat: *const f64,
+    pub com: [f64; 3],
+    pub velocity: [f64; 3],
+    pub potential: f64,
+    pub kinetic: f64,
+    pub contacts: c_int,
+}
+
+/// Componentes del estado, en el orden que espera `sb_state_component`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub enum Component {
+    Position,
+    Velocity,
+    Control,
+    Wrench,
+}
+
+pub const STAGE_NONE: c_int = 0;
+pub const STAGE_VELOCITY: c_int = 2;
+pub const JOINT_SLIDE: c_int = 2;
+pub const JOINT_HINGE: c_int = 3;
+
+unsafe extern "C" {
+    pub fn sb_init();
+    pub fn sb_load_xml(path: *const c_char, error: *mut c_char, size: c_int) -> *mut Model;
+    pub fn sb_load_buffer(buffer: *const c_void, size: i64) -> *mut Model;
+    pub fn sb_model_size(m: *const Model) -> i64;
+    pub fn sb_model_save(m: *const Model, buffer: *mut c_void, size: i64);
+    pub fn sb_free_model(m: *mut Model);
+    pub fn sb_set_timestep(m: *mut Model, dt: f64);
+    pub fn sb_sizes(m: *const Model, out: *mut Sizes);
+    pub fn sb_body(m: *const Model, i: c_int, out: *mut Body);
+    pub fn sb_geom(m: *const Model, i: c_int, out: *mut Geom);
+    pub fn sb_joint(m: *const Model, i: c_int, out: *mut Joint);
+    pub fn sb_actuator_range(m: *const Model, i: c_int, range: *mut f64) -> c_int;
+    pub fn sb_actuator_name(m: *const Model, i: c_int) -> *const c_char;
+    pub fn sb_keyframe(m: *const Model, name: *const c_char) -> c_int;
+    pub fn sb_batch(
+        m: *const Model,
+        worlds: c_int,
+        threads: c_int,
+        error: *mut c_char,
+        size: c_int,
+    ) -> *mut Batch;
+    pub fn sb_state_component(b: *mut Batch, which: Component, size: *mut c_int) -> *mut f64;
+    pub fn sb_unstable(b: *mut Batch, world: c_int) -> c_int;
+    pub fn sb_clear_warnings(b: *mut Batch, world: c_int);
+    pub fn sb_view_new(m: *const Model) -> *mut Data;
+    pub fn sb_view_free(d: *mut Data);
+    pub fn sb_view_update(b: *mut Batch, world: c_int, d: *mut Data, out: *mut View);
+
+    pub fn mjb_deleteBatch(b: *mut Batch);
+    pub fn mjb_state(b: *mut Batch) -> *mut f64;
+    pub fn mjb_step(
+        b: *mut Batch,
+        ids: *const c_int,
+        nid: c_int,
+        nstep: c_int,
+        stage: c_int,
+    ) -> c_int;
+    pub fn mjb_forward(b: *mut Batch, ids: *const c_int, nid: c_int, stage: c_int) -> c_int;
+    pub fn mjb_reset(
+        b: *mut Batch,
+        ids: *const c_int,
+        nid: c_int,
+        key: *const c_int,
+        stage: c_int,
+    ) -> c_int;
+    pub fn mjb_status(b: *const Batch) -> *const c_int;
+    pub fn mjb_error(b: *const Batch, sim: c_int) -> *const c_char;
+    pub fn mjb_output(
+        b: *mut Batch,
+        name: *const c_char,
+        size: *mut c_int,
+        elemsize: *mut c_int,
+    ) -> *mut c_void;
+    pub fn mj_versionString() -> *const c_char;
+}

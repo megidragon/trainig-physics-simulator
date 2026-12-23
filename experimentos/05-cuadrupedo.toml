@@ -1,0 +1,14 @@
+nombre = "Cuadrúpedo al trote"
+descripcion = "Patas en diagonal con un ritmo fijo, sin red neuronal. Cada mundo arranca con una postura algo distinta."
+modelo = "../modelos/cuadrupedo.xml"
+pose = "de-pie"
+mundos = 16
+variacion = { posicion = 0.05, velocidad = 0.2 }
+
+# Por pata: abducción, cadera y rodilla.
+[control]
+tipo = "senoidal"
+frecuencia = 3.0
+centro = [0.0, 0.8, -1.45]
+amplitud = [0.0, 0.2, 0.3]
+fase = [0.0, 0.0, 0.25, 0.0, 0.5, 0.75, 0.0, 0.5, 0.75, 0.0, 0.0, 0.25]
