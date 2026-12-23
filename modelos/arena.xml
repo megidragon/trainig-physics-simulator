@@ -1,0 +1,28 @@
+<!-- Un arenero: lo que se hunde y lo que se arrastra. La arena la pone la capa del experimento. -->
+<mujoco model="arena">
+  <option timestep="0.002" integrator="implicitfast"/>
+  <worldbody>
+    <light pos="0 0 6"/>
+    <!-- La superficie solo se dibuja: no choca con nada. El fondo del arenero está un metro abajo. -->
+    <geom name="superficie" type="plane" size="0 0 0.1" rgba="0.80 0.70 0.50 1" contype="0" conaffinity="0"/>
+    <geom name="fondo" type="plane" pos="0 0 -1" size="0 0 0.1" rgba="0.45 0.40 0.34 1"/>
+
+    <!-- Del mismo tamaño y distinta densidad. -->
+    <body name="piedra" pos="0 0 1"><freejoint/><geom type="sphere" size="0.1" density="2500" rgba="0.48 0.46 0.46 1"/></body>
+    <body name="madera" pos="0 0.5 1"><freejoint/><geom type="sphere" size="0.1" density="600" rgba="0.66 0.46 0.28 1"/></body>
+    <body name="acero" pos="0 -0.5 1"><freejoint/><geom type="sphere" size="0.1" density="7800" rgba="0.62 0.68 0.74 1"/></body>
+
+    <!-- Tres placas iguales que caen de plano, inclinada y de canto. -->
+    <body name="de-plano" pos="0.8 0.5 1"><freejoint/><geom type="box" size="0.12 0.12 0.02" density="1500" rgba="0.36 0.62 0.42 1"/></body>
+    <body name="inclinada" pos="0.8 0 1" euler="0 45 0"><freejoint/><geom type="box" size="0.12 0.12 0.02" density="1500" rgba="0.90 0.68 0.25 1"/></body>
+    <body name="de-canto" pos="0.8 -0.5 1" euler="0 90 0"><freejoint/><geom type="box" size="0.12 0.12 0.02" density="1500" rgba="0.78 0.36 0.30 1"/></body>
+
+    <!-- Empieza enterrada. El motor la lleva y la trae, y nada le impide subir. -->
+    <body name="arrastrada" pos="-0.8 0 -0.3">
+      <joint name="lado" type="slide" axis="0 1 0"/>
+      <joint name="alto" type="slide" axis="0 0 1"/>
+      <geom type="sphere" size="0.08" density="2500" rgba="0.36 0.50 0.72 1"/>
+    </body>
+  </worldbody>
+  <actuator><velocity name="arrastre" joint="lado" kv="20000" ctrlrange="-1 1"/></actuator>
+</mujoco>
