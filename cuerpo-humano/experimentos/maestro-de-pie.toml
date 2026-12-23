@@ -1,0 +1,37 @@
+# Lo escribe generar.py: los cambios van ahí, no aquí.
+nombre = "De pie, con maestro"
+descripcion = "De pie y suelto, con un andador que puede sostenerlo: aguantar, dar pasos y caminar. Antes de iniciar, ponga en marcha el entrenador: python -m entrenamiento.fisica"
+modelo = "../modelos/habitacion.xml"
+pose = "de_pie"
+
+[control]
+tipo = "cerebro"
+direccion = "127.0.0.1:8765"
+nervios = "../nervios/maestro-habitacion.toml"
+cada_ms = 20
+grabar = true
+
+[medidas.de-pie]
+usa = "erguido"
+cuerpo = "torax"
+altura = 1.1
+inclinacion = 25
+
+[medidas.cabeza]
+usa = "erguido"
+cuerpo = "cabeza"
+altura = 1.35
+inclinacion = 30
+
+[medidas.meta]
+usa = "llegar"
+cuerpo = "pelvis"
+destino = "meta"
+radio = 0.4
+plano = true
+
+[medidas.rumbo]
+usa = "mirar"
+cuerpo = "pelvis"
+objeto = "meta"
+margen = 15

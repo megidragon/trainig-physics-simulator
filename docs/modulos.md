@@ -204,6 +204,8 @@ cargo run --release --bin simulador-cli -- modulo comprobar ejemplos/modulo
 
 Eso revisa la descripción, compila cada cuerpo y prepara cada experimento. Para compartirlo alcanza con subir la carpeta a GitHub.
 
+[`cuerpo-humano`](../cuerpo-humano/README.md) es un ejemplo grande, con varias escenas, nervios y medidas. Sus archivos los escribe un programa de Python, lo que conviene cuando un mismo cuerpo aparece en muchos de ellos.
+
 Más adelante, junto con los módulos con código:
 
 | Comando | Qué hará |
@@ -237,21 +239,22 @@ Un cerebro puede ser otro programa, en cualquier lenguaje y con su propio ritmo 
 
 ```toml
 nombre = "Primeros movimientos"
-modelo = "megidragon/cuerpo-humano:adulto"
+modelo = "megidragon/cuerpo-humano:sentado"
+pose = "sentado"
 
 [control]
 tipo = "cerebro"
 direccion = "127.0.0.1:8765"
-nervios = "megidragon/cuerpo-humano:nervios"
+nervios = "megidragon/cuerpo-humano:sentado"
 cada_ms = 20
 grabar = true
 ```
 
 **Ya funciona**, con los nervios como un archivo suelto o como una pieza de un módulo. Cómo usarlo, el archivo de nervios, el ritmo, las grabaciones y el protocolo están en [Conectar un cerebro](cerebros.md).
 
-Lo que añaden los módulos es poder compartir un cuerpo junto con sus nervios, como en el ejemplo. Un modelo anatómico tiene varios cientos de músculos y la red, 40 en el cuerpo: escribir esa correspondencia una sola vez es lo que vale la pena repartir.
+Lo que añaden los módulos es poder compartir un cuerpo junto con sus nervios, como en el ejemplo. El de ahí existe: [`cuerpo-humano`](../cuerpo-humano/README.md) es una persona con los mismos 40 músculos que esa red, sus sentidos y varias escenas para enseñarle.
 
-Como cuerpo de partida existe [MyoFullBody](https://github.com/MyoHub/myo_sim), un modelo anatómico para MuJoCo con 123 articulaciones y 416 músculos, con licencia Apache 2.0.
+Para un cuerpo con más detalle existe [MyoFullBody](https://github.com/MyoHub/myo_sim), un modelo anatómico para MuJoCo con 123 articulaciones y 416 músculos, con licencia Apache 2.0. Habría que escribir la correspondencia entre esos músculos y los 40 de la red.
 
 ## Interfaz en el panel
 

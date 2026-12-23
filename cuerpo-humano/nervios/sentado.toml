@@ -1,0 +1,258 @@
+# Une el cuerpo de modelos/sentado.xml con human-brain-little, sin maestro.
+#
+# Lo escribe generar.py: los cambios van en nervios.py, no aquí.
+
+formato = 1
+
+[siente]
+"cabeza.giro" = ["cuerpo/cabeza/giro_propio/z", { de = "cuerpo/cabeza/giro_propio/y", escala = -1 }, "cuerpo/cabeza/giro_propio/x"]
+"cabeza.aceleracion" = "cuerpo/cabeza/aceleracion_propia"
+"vista.I" = { ojo = "ojo_I", campo = [210, 160], pixeles = [70, 53], no_ve = ["cabeza", "mandibula", "ojo_I", "ojo_D"] }
+"vista.D" = { ojo = "ojo_D", campo = [210, 160], pixeles = [70, 53], no_ve = ["cabeza", "mandibula", "ojo_I", "ojo_D"] }
+"vista.campo" = { valor = [210, 160] }
+"vista.proyeccion" = { valor = "angular" }
+"vista.mirada" = { valor = "recorte" }
+"articulaciones.dedos_pie_I.angulo" = { de = "articulacion/dedos_pie_I/angulo", rango = [-0.523599, 0, 0.523599], a = [-1, 0, 1] }
+"articulaciones.dedos_pie_I.velocidad" = { de = "articulacion/dedos_pie_I/velocidad", escala = 1.90986 }
+"articulaciones.tobillo_I.angulo" = { de = "articulacion/tobillo_I/angulo", rango = [-0.436332, 0, 0.698132], a = [-1, 0, 1] }
+"articulaciones.tobillo_I.velocidad" = { de = "articulacion/tobillo_I/velocidad", escala = 1.76295 }
+"articulaciones.rodilla_I.angulo" = { de = "articulacion/rodilla_I/angulo", rango = [0, 0.698132, 2.44346], a = [-1, 0, 1] }
+"articulaciones.rodilla_I.velocidad" = { de = "articulacion/rodilla_I/velocidad", escala = 0.818511 }
+"articulaciones.cadera_I.angulo" = { de = "articulacion/cadera_I/angulo", rango = [-0.349066, 0.523599, 2.0944], a = [-1, 0, 1] }
+"articulaciones.cadera_I.velocidad" = { de = "articulacion/cadera_I/velocidad", escala = 0.818511 }
+"articulaciones.hombro_I.angulo" = { de = "articulacion/hombro_I/angulo", rango = [-0.872665, 0.349066, 2.96706], a = [-1, 0, 1] }
+"articulaciones.hombro_I.velocidad" = { de = "articulacion/hombro_I/velocidad", escala = 0.520871 }
+"articulaciones.codo_I.angulo" = { de = "articulacion/codo_I/angulo", rango = [0, 1.0472, 2.53073], a = [-1, 0, 1] }
+"articulaciones.codo_I.velocidad" = { de = "articulacion/codo_I/velocidad", escala = 0.790287 }
+"articulaciones.muneca_I.angulo" = { de = "articulacion/muneca_I/angulo", rango = [-1.0472, 0, 1.22173], a = [-1, 0, 1] }
+"articulaciones.muneca_I.velocidad" = { de = "articulacion/muneca_I/velocidad", escala = 0.881474 }
+"articulaciones.tronco_I.angulo" = { de = "musculo/tronco_I_flexor/largo", rango = [-0.436332, 0, 1.39626], a = [-1, 0, 1] }
+"articulaciones.tronco_I.velocidad" = { de = "musculo/tronco_I_flexor/velocidad", escala = 1.09135 }
+"articulaciones.cuello_I.angulo" = { de = "articulacion/cuello/angulo", rango = [-0.698132, 0, 0.872665], a = [-1, 0, 1] }
+"articulaciones.cuello_I.velocidad" = { de = "articulacion/cuello/velocidad", escala = 1.27324 }
+"articulaciones.dedos_mano_I.angulo" = { de = "musculo/dedos_mano_I_flexor/largo", rango = [-1.7, 0.1, 1.9], a = [-1, 0, 1] }
+"articulaciones.dedos_mano_I.velocidad" = { de = "musculo/dedos_mano_I_flexor/velocidad", escala = 0.555556 }
+"articulaciones.dedos_pie_D.angulo" = { de = "articulacion/dedos_pie_D/angulo", rango = [-0.523599, 0, 0.523599], a = [-1, 0, 1] }
+"articulaciones.dedos_pie_D.velocidad" = { de = "articulacion/dedos_pie_D/velocidad", escala = 1.90986 }
+"articulaciones.tobillo_D.angulo" = { de = "articulacion/tobillo_D/angulo", rango = [-0.436332, 0, 0.698132], a = [-1, 0, 1] }
+"articulaciones.tobillo_D.velocidad" = { de = "articulacion/tobillo_D/velocidad", escala = 1.76295 }
+"articulaciones.rodilla_D.angulo" = { de = "articulacion/rodilla_D/angulo", rango = [0, 0.698132, 2.44346], a = [-1, 0, 1] }
+"articulaciones.rodilla_D.velocidad" = { de = "articulacion/rodilla_D/velocidad", escala = 0.818511 }
+"articulaciones.cadera_D.angulo" = { de = "articulacion/cadera_D/angulo", rango = [-0.349066, 0.523599, 2.0944], a = [-1, 0, 1] }
+"articulaciones.cadera_D.velocidad" = { de = "articulacion/cadera_D/velocidad", escala = 0.818511 }
+"articulaciones.hombro_D.angulo" = { de = "articulacion/hombro_D/angulo", rango = [-0.872665, 0.349066, 2.96706], a = [-1, 0, 1] }
+"articulaciones.hombro_D.velocidad" = { de = "articulacion/hombro_D/velocidad", escala = 0.520871 }
+"articulaciones.codo_D.angulo" = { de = "articulacion/codo_D/angulo", rango = [0, 1.0472, 2.53073], a = [-1, 0, 1] }
+"articulaciones.codo_D.velocidad" = { de = "articulacion/codo_D/velocidad", escala = 0.790287 }
+"articulaciones.muneca_D.angulo" = { de = "articulacion/muneca_D/angulo", rango = [-1.0472, 0, 1.22173], a = [-1, 0, 1] }
+"articulaciones.muneca_D.velocidad" = { de = "articulacion/muneca_D/velocidad", escala = 0.881474 }
+"articulaciones.tronco_D.angulo" = { de = "musculo/tronco_D_flexor/largo", rango = [-0.436332, 0, 1.39626], a = [-1, 0, 1] }
+"articulaciones.tronco_D.velocidad" = { de = "musculo/tronco_D_flexor/velocidad", escala = 1.09135 }
+"articulaciones.cuello_D.angulo" = { de = "articulacion/cuello/angulo", rango = [-0.698132, 0, 0.872665], a = [-1, 0, 1] }
+"articulaciones.cuello_D.velocidad" = { de = "articulacion/cuello/velocidad", escala = 1.27324 }
+"articulaciones.dedos_mano_D.angulo" = { de = "musculo/dedos_mano_D_flexor/largo", rango = [-1.7, 0.1, 1.9], a = [-1, 0, 1] }
+"articulaciones.dedos_mano_D.velocidad" = { de = "musculo/dedos_mano_D_flexor/velocidad", escala = 0.555556 }
+"tacto.0.parte" = { valor = "mano" }
+"tacto.0.lado" = { valor = "I" }
+"tacto.0.u" = { valor = 0.35 }
+"tacto.0.v" = { valor = 0 }
+"tacto.0.radio" = { valor = 0.3 }
+"tacto.0.presion" = { de = ["cuerpo/mano_I/contacto", "cuerpo/dedos_I/contacto"], escala = 0.05 }
+"tacto.1.parte" = { valor = "mano" }
+"tacto.1.lado" = { valor = "I" }
+"tacto.1.u" = { valor = 0.8 }
+"tacto.1.v" = { valor = 0.15 }
+"tacto.1.radio" = { valor = 0.25 }
+"tacto.1.presion" = { de = ["cuerpo/indice_1_I/contacto", "cuerpo/indice_2_I/contacto", "cuerpo/medio_1_I/contacto", "cuerpo/medio_2_I/contacto", "cuerpo/anular_1_I/contacto", "cuerpo/anular_2_I/contacto"], escala = 0.2 }
+"tacto.2.parte" = { valor = "mano" }
+"tacto.2.lado" = { valor = "I" }
+"tacto.2.u" = { valor = 0.6 }
+"tacto.2.v" = { valor = 0.85 }
+"tacto.2.radio" = { valor = 0.2 }
+"tacto.2.presion" = { de = ["cuerpo/pulgar_1_I/contacto", "cuerpo/pulgar_2_I/contacto"], escala = 0.1 }
+"tacto.3.parte" = { valor = "brazo" }
+"tacto.3.lado" = { valor = "I" }
+"tacto.3.u" = { valor = 0.75 }
+"tacto.3.v" = { valor = 0 }
+"tacto.3.radio" = { valor = 0.3 }
+"tacto.3.presion" = { de = "cuerpo/antebrazo_I/contacto", escala = 0.00666667 }
+"tacto.4.parte" = { valor = "brazo" }
+"tacto.4.lado" = { valor = "I" }
+"tacto.4.u" = { valor = 0.25 }
+"tacto.4.v" = { valor = 0.5 }
+"tacto.4.radio" = { valor = 0.3 }
+"tacto.4.presion" = { de = "cuerpo/brazo_I/contacto", escala = 0.00666667 }
+"tacto.5.parte" = { valor = "pie" }
+"tacto.5.lado" = { valor = "I" }
+"tacto.5.u" = { valor = 0.15 }
+"tacto.5.v" = { valor = 0.5 }
+"tacto.5.radio" = { valor = 0.25 }
+"tacto.5.presion" = { de = "sensor/talon_I", escala = 0.001 }
+"tacto.6.parte" = { valor = "pie" }
+"tacto.6.lado" = { valor = "I" }
+"tacto.6.u" = { valor = 0.6 }
+"tacto.6.v" = { valor = 0.5 }
+"tacto.6.radio" = { valor = 0.3 }
+"tacto.6.presion" = { de = "sensor/planta_I", escala = 0.001 }
+"tacto.7.parte" = { valor = "pie" }
+"tacto.7.lado" = { valor = "I" }
+"tacto.7.u" = { valor = 0.9 }
+"tacto.7.v" = { valor = 0.5 }
+"tacto.7.radio" = { valor = 0.2 }
+"tacto.7.presion" = { de = "cuerpo/dedos_pie_I/contacto", escala = 0.002 }
+"tacto.8.parte" = { valor = "pierna" }
+"tacto.8.lado" = { valor = "I" }
+"tacto.8.u" = { valor = 0.2 }
+"tacto.8.v" = { valor = 0.5 }
+"tacto.8.radio" = { valor = 0.3 }
+"tacto.8.presion" = { de = "cuerpo/pierna_I/contacto", escala = 0.00333333 }
+"tacto.9.parte" = { valor = "pierna" }
+"tacto.9.lado" = { valor = "I" }
+"tacto.9.u" = { valor = 0.8 }
+"tacto.9.v" = { valor = 0.5 }
+"tacto.9.radio" = { valor = 0.35 }
+"tacto.9.presion" = { de = "cuerpo/muslo_I/contacto", escala = 0.00166667 }
+"tacto.10.parte" = { valor = "mano" }
+"tacto.10.lado" = { valor = "D" }
+"tacto.10.u" = { valor = 0.35 }
+"tacto.10.v" = { valor = 0 }
+"tacto.10.radio" = { valor = 0.3 }
+"tacto.10.presion" = { de = ["cuerpo/mano_D/contacto", "cuerpo/dedos_D/contacto"], escala = 0.05 }
+"tacto.11.parte" = { valor = "mano" }
+"tacto.11.lado" = { valor = "D" }
+"tacto.11.u" = { valor = 0.8 }
+"tacto.11.v" = { valor = 0.15 }
+"tacto.11.radio" = { valor = 0.25 }
+"tacto.11.presion" = { de = ["cuerpo/indice_1_D/contacto", "cuerpo/indice_2_D/contacto", "cuerpo/medio_1_D/contacto", "cuerpo/medio_2_D/contacto", "cuerpo/anular_1_D/contacto", "cuerpo/anular_2_D/contacto"], escala = 0.2 }
+"tacto.12.parte" = { valor = "mano" }
+"tacto.12.lado" = { valor = "D" }
+"tacto.12.u" = { valor = 0.6 }
+"tacto.12.v" = { valor = 0.85 }
+"tacto.12.radio" = { valor = 0.2 }
+"tacto.12.presion" = { de = ["cuerpo/pulgar_1_D/contacto", "cuerpo/pulgar_2_D/contacto"], escala = 0.1 }
+"tacto.13.parte" = { valor = "brazo" }
+"tacto.13.lado" = { valor = "D" }
+"tacto.13.u" = { valor = 0.75 }
+"tacto.13.v" = { valor = 0 }
+"tacto.13.radio" = { valor = 0.3 }
+"tacto.13.presion" = { de = "cuerpo/antebrazo_D/contacto", escala = 0.00666667 }
+"tacto.14.parte" = { valor = "brazo" }
+"tacto.14.lado" = { valor = "D" }
+"tacto.14.u" = { valor = 0.25 }
+"tacto.14.v" = { valor = 0.5 }
+"tacto.14.radio" = { valor = 0.3 }
+"tacto.14.presion" = { de = "cuerpo/brazo_D/contacto", escala = 0.00666667 }
+"tacto.15.parte" = { valor = "pie" }
+"tacto.15.lado" = { valor = "D" }
+"tacto.15.u" = { valor = 0.15 }
+"tacto.15.v" = { valor = 0.5 }
+"tacto.15.radio" = { valor = 0.25 }
+"tacto.15.presion" = { de = "sensor/talon_D", escala = 0.001 }
+"tacto.16.parte" = { valor = "pie" }
+"tacto.16.lado" = { valor = "D" }
+"tacto.16.u" = { valor = 0.6 }
+"tacto.16.v" = { valor = 0.5 }
+"tacto.16.radio" = { valor = 0.3 }
+"tacto.16.presion" = { de = "sensor/planta_D", escala = 0.001 }
+"tacto.17.parte" = { valor = "pie" }
+"tacto.17.lado" = { valor = "D" }
+"tacto.17.u" = { valor = 0.9 }
+"tacto.17.v" = { valor = 0.5 }
+"tacto.17.radio" = { valor = 0.2 }
+"tacto.17.presion" = { de = "cuerpo/dedos_pie_D/contacto", escala = 0.002 }
+"tacto.18.parte" = { valor = "pierna" }
+"tacto.18.lado" = { valor = "D" }
+"tacto.18.u" = { valor = 0.2 }
+"tacto.18.v" = { valor = 0.5 }
+"tacto.18.radio" = { valor = 0.3 }
+"tacto.18.presion" = { de = "cuerpo/pierna_D/contacto", escala = 0.00333333 }
+"tacto.19.parte" = { valor = "pierna" }
+"tacto.19.lado" = { valor = "D" }
+"tacto.19.u" = { valor = 0.8 }
+"tacto.19.v" = { valor = 0.5 }
+"tacto.19.radio" = { valor = 0.35 }
+"tacto.19.presion" = { de = "cuerpo/muslo_D/contacto", escala = 0.00166667 }
+"tacto.20.parte" = { valor = "tronco" }
+"tacto.20.lado" = { valor = "ambos" }
+"tacto.20.u" = { valor = 0.05 }
+"tacto.20.v" = { valor = 0.5 }
+"tacto.20.radio" = { valor = 0.3 }
+"tacto.20.presion" = { valor = 0.35 }
+"tacto.21.parte" = { valor = "tronco" }
+"tacto.21.lado" = { valor = "ambos" }
+"tacto.21.u" = { valor = 0.4 }
+"tacto.21.v" = { valor = 0.5 }
+"tacto.21.radio" = { valor = 0.4 }
+"tacto.21.presion" = { de = "cuerpo/torax/contacto", escala = 0.00125 }
+"tacto.22.parte" = { valor = "tronco" }
+"tacto.22.lado" = { valor = "ambos" }
+"tacto.22.u" = { valor = 1 }
+"tacto.22.v" = { valor = 0.5 }
+"tacto.22.radio" = { valor = 0.3 }
+"tacto.22.presion" = { de = "cuerpo/cabeza/contacto", escala = 0.00606061 }
+"tacto.23.parte" = { valor = "V2" }
+"tacto.23.lado" = { valor = "ambos" }
+"tacto.23.u" = { valor = 0.5 }
+"tacto.23.v" = { valor = 0.5 }
+"tacto.23.radio" = { valor = 0.4 }
+"tacto.23.presion" = { de = "sensor/cara", escala = 0.05 }
+"tacto.24.parte" = { valor = "V3" }
+"tacto.24.lado" = { valor = "ambos" }
+"tacto.24.u" = { valor = 0.5 }
+"tacto.24.v" = { valor = 0.5 }
+"tacto.24.radio" = { valor = 0.4 }
+"tacto.24.presion" = { de = "cuerpo/mandibula/contacto", escala = 0.05 }
+"postura.tipo" = { valor = "sentado" }
+
+[mueve]
+"motor/dedos_pie_I_flexor" = "articulaciones.dedos_pie_I.flexor"
+"motor/dedos_pie_I_extensor" = "articulaciones.dedos_pie_I.extensor"
+"motor/tobillo_I_flexor" = "articulaciones.tobillo_I.flexor"
+"motor/tobillo_I_extensor" = "articulaciones.tobillo_I.extensor"
+"motor/rodilla_I_flexor" = "articulaciones.rodilla_I.flexor"
+"motor/rodilla_I_extensor" = "articulaciones.rodilla_I.extensor"
+"motor/cadera_I_flexor" = "articulaciones.cadera_I.flexor"
+"motor/cadera_I_extensor" = "articulaciones.cadera_I.extensor"
+"motor/hombro_I_flexor" = "articulaciones.hombro_I.flexor"
+"motor/hombro_I_extensor" = "articulaciones.hombro_I.extensor"
+"motor/codo_I_flexor" = "articulaciones.codo_I.flexor"
+"motor/codo_I_extensor" = "articulaciones.codo_I.extensor"
+"motor/muneca_I_flexor" = "articulaciones.muneca_I.flexor"
+"motor/muneca_I_extensor" = "articulaciones.muneca_I.extensor"
+"motor/tronco_I_flexor" = "articulaciones.tronco_I.flexor"
+"motor/tronco_I_extensor" = "articulaciones.tronco_I.extensor"
+"motor/cuello_I_flexor" = "articulaciones.cuello_I.flexor"
+"motor/cuello_I_extensor" = "articulaciones.cuello_I.extensor"
+"motor/dedos_mano_I_flexor" = "articulaciones.dedos_mano_I.flexor"
+"motor/dedos_mano_I_extensor" = "articulaciones.dedos_mano_I.extensor"
+"motor/dedos_pie_D_flexor" = "articulaciones.dedos_pie_D.flexor"
+"motor/dedos_pie_D_extensor" = "articulaciones.dedos_pie_D.extensor"
+"motor/tobillo_D_flexor" = "articulaciones.tobillo_D.flexor"
+"motor/tobillo_D_extensor" = "articulaciones.tobillo_D.extensor"
+"motor/rodilla_D_flexor" = "articulaciones.rodilla_D.flexor"
+"motor/rodilla_D_extensor" = "articulaciones.rodilla_D.extensor"
+"motor/cadera_D_flexor" = "articulaciones.cadera_D.flexor"
+"motor/cadera_D_extensor" = "articulaciones.cadera_D.extensor"
+"motor/hombro_D_flexor" = "articulaciones.hombro_D.flexor"
+"motor/hombro_D_extensor" = "articulaciones.hombro_D.extensor"
+"motor/codo_D_flexor" = "articulaciones.codo_D.flexor"
+"motor/codo_D_extensor" = "articulaciones.codo_D.extensor"
+"motor/muneca_D_flexor" = "articulaciones.muneca_D.flexor"
+"motor/muneca_D_extensor" = "articulaciones.muneca_D.extensor"
+"motor/tronco_D_flexor" = "articulaciones.tronco_D.flexor"
+"motor/tronco_D_extensor" = "articulaciones.tronco_D.extensor"
+"motor/cuello_D_flexor" = "articulaciones.cuello_D.flexor"
+"motor/cuello_D_extensor" = "articulaciones.cuello_D.extensor"
+"motor/dedos_mano_D_flexor" = "articulaciones.dedos_mano_D.flexor"
+"motor/dedos_mano_D_extensor" = "articulaciones.dedos_mano_D.extensor"
+"motor/cabeza_giro" = "cabeza.giro"
+"motor/cabeza_lado" = "cabeza.ladeo"
+"motor/mandibula" = "boca.mandibula"
+"motor/iman_x" = { valor = 1 }
+"motor/iman_y" = { valor = 1 }
+"motor/iman_z" = { valor = 1 }
+"motor/iman_giro_x" = { valor = 1 }
+"motor/iman_giro_y" = { valor = 1 }
+"motor/iman_giro_z" = { valor = 1 }
+"motor/freno_tronco" = { valor = 1 }
+"motor/freno_tronco_lado" = { valor = 1 }

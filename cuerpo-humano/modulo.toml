@@ -1,0 +1,130 @@
+formato = 1
+
+[modulo]
+id = "megidragon/cuerpo-humano"
+nombre = "Cuerpo humano"
+version = "1.0.0"
+descripcion = "Una persona de 1,74 m con 40 músculos, manos que agarran, piel, oído interno y dos ojos, para que la mueva human-brain-little."
+licencia = "Apache-2.0"
+autores = ["megidragon"]
+pagina = "https://github.com/megidragon/trainig-physics-simulator/tree/main/cuerpo-humano"
+
+[[modelo]]
+id = "sentado"
+nombre = "Sentado, con alguien que le ofrece una cosa"
+clase = "criatura"
+archivo = "modelos/sentado.xml"
+
+[[modelo]]
+id = "mesa"
+nombre = "Sentado ante una mesa"
+clase = "criatura"
+archivo = "modelos/mesa.xml"
+
+[[modelo]]
+id = "habitacion"
+nombre = "Suelto en una habitación, con un andador"
+clase = "criatura"
+archivo = "modelos/habitacion.xml"
+
+[[nervios]]
+id = "sentado"
+nombre = "Sentado"
+modelo = "sentado"
+archivo = "nervios/sentado.toml"
+
+[[nervios]]
+id = "maestro-sentado"
+nombre = "Sentado, con maestro"
+modelo = "sentado"
+archivo = "nervios/maestro-sentado.toml"
+
+[[nervios]]
+id = "mesa"
+nombre = "Ante la mesa"
+modelo = "mesa"
+archivo = "nervios/mesa.toml"
+
+[[nervios]]
+id = "maestro-mesa"
+nombre = "Ante la mesa, con maestro"
+modelo = "mesa"
+archivo = "nervios/maestro-mesa.toml"
+
+[[nervios]]
+id = "habitacion"
+nombre = "En la habitación"
+modelo = "habitacion"
+archivo = "nervios/habitacion.toml"
+
+[[nervios]]
+id = "acostado"
+nombre = "Acostado"
+modelo = "habitacion"
+archivo = "nervios/acostado.toml"
+
+[[nervios]]
+id = "maestro-habitacion"
+nombre = "En la habitación, con maestro"
+modelo = "habitacion"
+archivo = "nervios/maestro-habitacion.toml"
+
+[[experimento]]
+id = "sentado"
+nombre = "Sentado"
+archivo = "experimentos/sentado.toml"
+
+[[experimento]]
+id = "maestro-sentado"
+nombre = "Sentado, con maestro"
+archivo = "experimentos/maestro-sentado.toml"
+
+[[experimento]]
+id = "mover"
+nombre = "Mover un cubo"
+archivo = "experimentos/mover.toml"
+
+[[experimento]]
+id = "maestro-mover"
+nombre = "Mover un cubo, con maestro"
+archivo = "experimentos/maestro-mover.toml"
+
+[[experimento]]
+id = "comer"
+nombre = "Comer de la mesa"
+archivo = "experimentos/comer.toml"
+
+[[experimento]]
+id = "maestro-comer"
+nombre = "Comer de la mesa, con maestro"
+archivo = "experimentos/maestro-comer.toml"
+
+[[experimento]]
+id = "de-pie"
+nombre = "De pie"
+archivo = "experimentos/de-pie.toml"
+
+[[experimento]]
+id = "maestro-de-pie"
+nombre = "De pie, con maestro"
+archivo = "experimentos/maestro-de-pie.toml"
+
+[[experimento]]
+id = "ir"
+nombre = "Ir hasta la meta"
+archivo = "experimentos/ir.toml"
+
+[[experimento]]
+id = "maestro-ir"
+nombre = "Ir hasta la meta, con maestro"
+archivo = "experimentos/maestro-ir.toml"
+
+[[experimento]]
+id = "acostado"
+nombre = "Acostado"
+archivo = "experimentos/acostado.toml"
+
+[[experimento]]
+id = "maestro-acostado"
+nombre = "Acostado, con maestro"
+archivo = "experimentos/maestro-acostado.toml"

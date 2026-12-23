@@ -66,6 +66,8 @@ Después se inicia «Cerebro externo», igual que con el ejemplo. Usa [`nervios/
 
 El humanoide incluido es sencillo: no tiene cuello, muñecas ni dedos, y usa motores en lugar de músculos. Lo que el cerebro ordene a las partes que faltan se ignora.
 
+**Para enseñarle, conviene el [cuerpo humano](../cuerpo-humano/README.md).** Es un módulo con los 40 músculos de ese cerebro, manos que agarran, piel y ojos, y escenas para aprender a sostener la cabeza, agarrar, comer o caminar. Tiene también una versión de cada una para un maestro, que lleva el cuerpo mientras el cerebro aprende.
+
 **Qué esperar.** Ese cerebro empieza sin saber moverse, y aprende de lo que siente. No recibe premios ni castigos del simulador: su protocolo no los tiene, así que lo bueno y lo malo tienen que llegarle por los sentidos, como el gusto o el dolor.
 
 ## Una tarea: llevar un cubo
@@ -306,6 +308,6 @@ Es una conexión TCP con un objeto JSON por línea, en UTF-8, y una respuesta po
 | Volver atrás | El protocolo permite guardar un cerebro en marcha, pero no cargarlo |
 | Colores | [La vista](#la-vista) es en grises, y tampoco distingue la forma exacta de una malla |
 | Tacto en toda la piel | Hoy se siente la fuerza total sobre cada parte del cuerpo, no el punto exacto |
-| Un cuerpo con músculos | Los canales ya funcionan con músculos. Falta un modelo humano completo, en la etapa M3 |
+| Un cuerpo con músculos | El [cuerpo humano](../cuerpo-humano/README.md) tiene los 40 de human-brain-little. Uno anatómico, con cientos, queda para la etapa M3 |
 | Varios mundos | Haría falta un cerebro por mundo |
 | Entrenar con miles de mundos | Es otro camino, directo y sin mensajes. Ver la fase 2 del [plan](plan.md) |

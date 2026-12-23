@@ -57,6 +57,7 @@ Cada crate depende solo de los anteriores en la tabla. `sim-lab` es el único qu
 | `nervios` | Traducción entre un cuerpo y un cerebro | Sí |
 | `ejemplos` | Dos cerebros en Python: uno mínimo y otro que resuelve una tarea | Sí |
 | `docs` | Documentación | Sí |
+| `cuerpo-humano` | Módulo con una persona y sus escenas, para enseñar a un cerebro | Sí |
 | `scripts` | Instalación de MuJoCo | Sí |
 | `vendor` | MuJoCo descargado | No |
 | `estados` | Estados guardados | No |
