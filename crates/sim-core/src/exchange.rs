@@ -14,6 +14,9 @@ pub struct BodyBatch {
     pub linear: Vec<[f32; 3]>,
     /// Velocidad angular, en rad/s.
     pub angular: Vec<[f32; 3]>,
+    /// Uno por mundo: por cuánto se multiplican ahí la masa de cada cuerpo de
+    /// [`RigidInfo`](crate::RigidInfo) y su inercia. Es 1 salvo al variarlas entre mundos.
+    pub mass: Vec<f32>,
 }
 
 impl BodyBatch {
@@ -25,6 +28,7 @@ impl BodyBatch {
             rotation: vec![[1.0, 0.0, 0.0, 0.0]; n],
             linear: vec![[0.0; 3]; n],
             angular: vec![[0.0; 3]; n],
+            mass: vec![1.0; worlds],
         }
     }
 }

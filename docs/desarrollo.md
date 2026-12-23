@@ -168,6 +168,7 @@ Lo que habrá que resolver:
 | `sim-lab/tests/catalogo.rs` | Mensajes de error de capas, medidores y controles, la misma capa dos veces, capas agregadas desde fuera y con memoria, configuración de los estados antiguos |
 | `sim-lab/tests/combinar.rs` | Una criatura y un escenario de dos módulos en la misma escena, y su estado sin ninguno. Una pieza agregada se mueve igual que sola, y lo que nombra es siempre suyo |
 | `sim-lab/tests/equipo.rs` | Límite de CPU. Solo en Linux |
+| `sim-env/tests/masas.rs` | El viento, el agua y la arena tratan a cada mundo según lo que pesa en él |
 | `sim-env/tests/igual.rs` | El entrenador mueve todos los experimentos igual que el simulador, también al volver a empezar |
 | `sim-py/tests/python.rs` | Episodios que terminan por separado en 2048 mundos, y qué pasa si falla quien evalúa. Desde Python se llega al mismo resultado, bit a bit, y los datos no se copian. Solo en Linux, y con NumPy: si falta, avisa y no comprueba nada |
 | `sim-panel`, dentro del código | Cámara, mallas, sombras y formato de números |

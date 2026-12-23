@@ -113,6 +113,8 @@ pub struct Mujoco {
     keyframe: c_int,
     joints: Vec<ffi::Joint>,
     roots: Vec<usize>,
+    /// Por mundo, cuánto se multiplicó la masa del modelo.
+    mass: Vec<f32>,
     tracked: Option<Tracked>,
 }
 
@@ -140,8 +142,9 @@ impl Drop for Mujoco {
 
 impl Mujoco {
     /// Escala masa e inercia juntas y los coeficientes de fricción por mundo.
-    /// Se usa al crear el lote. La descripción y el modelo guardado siguen siendo nominales.
-    pub fn with_physics(self, mass: &[f64], friction: &[f64]) -> Result<Self> {
+    /// Se usa al crear el lote. La descripción y el modelo guardado siguen siendo nominales, y
+    /// las capas reciben el factor de cada mundo en [`BodyBatch::mass`].
+    pub fn with_physics(mut self, mass: &[f64], friction: &[f64]) -> Result<Self> {
         let worlds = self.info.worlds;
         for factors in [mass, friction] {
             ensure!(
@@ -177,6 +180,10 @@ impl Mujoco {
         }
         // SAFETY: índice nulo selecciona todos los mundos del lote.
         self.check(unsafe { ffi::mjb_setConst(batch, ptr::null(), 0) })?;
+        self.mass = mass.iter().map(|&factor| factor as f32).collect();
+        if let Some(tracked) = &mut self.tracked {
+            tracked.bodies.mass.clone_from(&self.mass);
+        }
         Ok(self)
     }
 
@@ -233,7 +240,9 @@ impl Mujoco {
                 joint
             })
             .collect();
-        Ok(Self { batch, scratch, model, sizes, info, keyframe, joints, roots, tracked: None })
+        let mass = vec![1.0; worlds];
+        let tracked = None;
+        Ok(Self { batch, scratch, model, sizes, info, keyframe, joints, roots, mass, tracked })
     }
 
     fn state(&self) -> &[f64] {
@@ -427,7 +436,10 @@ impl RigidBackend for Mujoco {
             rotation: register(c"xquat")?,
             velocity: register(c"cvel")?,
             subtree: register(c"subtree_com")?,
-            bodies: BodyBatch::new(self.info.worlds, self.sizes.nbody as usize),
+            bodies: BodyBatch {
+                mass: self.mass.clone(),
+                ..BodyBatch::new(self.info.worlds, self.sizes.nbody as usize)
+            },
         });
         self.refresh(&self.all())
     }

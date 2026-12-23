@@ -146,7 +146,7 @@ El simulador llama a `evaluar` una vez por lote, antes de reiniciar. Debe devolv
 
 Los factores positivos `mass` y `friction` se fijan al crear el lote y se conservan entre episodios. Multiplican respectivamente masas e inercias y los tres coeficientes de fricción del modelo. MuJoCo recalcula sus constantes, y cada mundo se mueve bit a bit como un modelo con esos valores.
 
-- **Las capas usan la masa del modelo,** no la variada. Con las esferas del experimento del agua no hubo problemas hasta un décimo de la masa. Con 0,03 el agua las lanzó a velocidades absurdas.
+- **Las capas también usan la masa variada.** El viento, el agua y la arena mueven a cada mundo [igual que a un modelo con esa masa](../../crates/sim-env/tests/masas.rs), aun con la trigésima parte.
 - **Se leen los canales del motor, no las medidas.** Lo que haga falta de ellas se calcula en `evaluar`. Para leerlas está `Simulator`.
 - **Un mundo con valores inválidos detiene a todos:** `step` da un error, y hay que llamar a `reset()`.
 - **Sirven los experimentos de los módulos instalados** y las escenas que unen varios modelos.

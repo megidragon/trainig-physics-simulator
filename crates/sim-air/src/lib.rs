@@ -148,6 +148,7 @@ impl Layer for Wind {
         wrench.values.par_chunks_mut(wrench.bodies).with_min_len(64).enumerate().for_each(
             |(world, row)| {
                 let extra = weather.disturbance(world);
+                let heavier = bodies.mass[world];
                 for s in surfaces {
                     let i = world * bodies.bodies + s.body;
                     let [w, x, y, z] = bodies.rotation[i];
@@ -162,7 +163,7 @@ impl Layer for Wind {
                     }
                     let direction = (rotation * s.rotation).conjugate() * (relative / speed);
                     let area = (s.area * direction).length();
-                    let force = relative * (pressure * area * speed).min(s.limit);
+                    let force = relative * (pressure * area * speed).min(s.limit * heavier);
                     let torque = arm.cross(force);
                     for k in 0..3 {
                         row[s.body][k] += force[k];

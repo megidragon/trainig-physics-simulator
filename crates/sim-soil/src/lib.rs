@@ -212,8 +212,8 @@ impl Layer for Sand {
                         continue;
                     }
                     let [w, x, y, z] = state.rotation[i];
-                    let pose =
-                        Pose { rotation: Mat3::from_quat(Quat::from_xyzw(x, y, z, w)), depth };
+                    let rotation = Mat3::from_quat(Quat::from_xyzw(x, y, z, w));
+                    let pose = Pose { rotation, depth, heavier: state.mass[world] };
                     let load = if expected.linear.is_nan() {
                         Twist::ZERO
                     } else {
@@ -265,6 +265,8 @@ struct Pose {
     rotation: Mat3,
     /// Del centro de masa, bajo la superficie.
     depth: f32,
+    /// Cuánto se multiplica su masa en este mundo.
+    heavier: f32,
 }
 
 impl Buried {
@@ -289,7 +291,7 @@ impl Buried {
         let flow = resistance(grains, plates, &self.shapes, pose, toward);
         if -stop.dot(toward) <= -flow.dot(toward) {
             // La arena no devuelve lo que la hundió: afloja en cuanto el cuerpo se separa.
-            let size = (stop.dot(self.accelerate(pose, stop)) * self.mass).sqrt();
+            let size = (stop.dot(self.accelerate(pose, stop)) * self.mass * pose.heavier).sqrt();
             let away = if size > 0.0 { stop.dot(twist) / size } else { 0.0 };
             return stop.times(1.0 - (away / (RELEASE * dt)).clamp(0.0, 1.0));
         }
@@ -302,11 +304,13 @@ impl Buried {
     fn momentum(&self, pose: &Pose, twist: Twist) -> Twist {
         let local = pose.rotation.transpose() * twist.angular;
         Twist { linear: self.mass * twist.linear, angular: pose.rotation * (self.inertia * local) }
+            .times(pose.heavier)
     }
 
     fn accelerate(&self, pose: &Pose, force: Twist) -> Twist {
         let local = pose.rotation.transpose() * force.angular;
         Twist { linear: force.linear / self.mass, angular: pose.rotation * (self.inverse * local) }
+            .times(1.0 / pose.heavier)
     }
 }
 
@@ -398,7 +402,8 @@ mod tests {
             let mut error = 0.0;
             for i in 0..100 {
                 let axis = vector(3 * i).normalize();
-                let pose = Pose { rotation: Mat3::from_axis_angle(axis, i as f32), depth: 0.3 };
+                let rotation = Mat3::from_axis_angle(axis, i as f32);
+                let pose = Pose { rotation, depth: 0.3, heavier: 1.0 };
                 let twist = Twist { linear: vector(3 * i + 1), angular: 5.0 * vector(3 * i + 2) };
                 let [a, b] = [&used, &fine].map(|p| {
                     let whole = [Extent::new(Vec3::ZERO, 0..p.len(), p)];

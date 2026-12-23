@@ -98,6 +98,7 @@ impl Water {
     fn apply(&self, part: &Part, ctx: &LayerContext, world: usize, wrench: &mut [f32; 6]) {
         let bodies = ctx.bodies;
         let i = world * bodies.bodies + part.body;
+        let mass = part.mass * f64::from(bodies.mass[world]);
         let frame = rotation(bodies.rotation[i]);
         let arm = frame * part.offset;
         let orientation = frame * part.rotation;
@@ -113,7 +114,7 @@ impl Water {
         let area = part.solid.area(up);
         let displaced = self.density * part.solid.volume * fraction;
         let max_accel = self.gravity + part.solid.volume / (4.0 * area * ctx.dt * ctx.dt);
-        let lift = (self.gravity * displaced).min(part.mass * max_accel);
+        let lift = (self.gravity * displaced).min(mass * max_accel);
         let buoyancy = DVec3::Z * lift;
         let mut force = buoyancy;
         // El empuje actúa en el centro del volumen mojado, y puede hacer girar la forma.
@@ -124,29 +125,29 @@ impl Water {
             let angular = DVec3::from(bodies.angular[i].map(f64::from));
             // Velocidad relativa predicha después del peso y del empuje.
             let relative = self.current - linear - angular.cross(arm);
-            let predicted = relative - DVec3::Z * ((lift / part.mass - self.gravity) * ctx.dt);
+            let predicted = relative - DVec3::Z * ((lift / mass - self.gravity) * ctx.dt);
             let direction = orientation.conjugate() * predicted.normalize_or_zero();
             let cross = part.solid.area(direction);
             let k = 0.5 * self.density * self.drag * cross * fraction;
             // Arrastre implícito: u + k·dt/m·u² = velocidad predicha.
             // La raíz positiva nunca invierte el movimiento relativo.
-            let ratio = 1.0 / (0.5 + (0.25 + k * ctx.dt * predicted.length() / part.mass).sqrt());
+            let ratio = 1.0 / (0.5 + (0.25 + k * ctx.dt * predicted.length() / mass).sqrt());
             let mut after = predicted * ratio;
             if fraction < 1.0 {
                 // El empuje se comporta como un resorte vertical. Acotamos su
                 // rigidez con el área proyectada y usamos amortiguación crítica
                 // para la pieza más el agua que sostiene su peso. Ambas
                 // correcciones se anulan al salir del agua.
-                let supported = displaced.min(part.mass);
-                let stiffness = self.density * self.gravity * area * (supported / part.mass);
-                let damping = 2.0 * (stiffness * (part.mass + supported)).sqrt();
-                after.z /= 1.0 + ctx.dt * (damping + ctx.dt * stiffness) / part.mass;
+                let supported = displaced.min(mass);
+                let stiffness = self.density * self.gravity * area * (supported / mass);
+                let damping = 2.0 * (stiffness * (mass + supported)).sqrt();
+                after.z /= 1.0 + ctx.dt * (damping + ctx.dt * stiffness) / mass;
             }
-            force += (predicted - after) * (part.mass / ctx.dt);
+            force += (predicted - after) * (mass / ctx.dt);
 
             // Lo de arriba no ve el giro de la forma sobre su propio centro. Se frena igual,
             // con la inercia en lugar de la masa. Sin esto, lo que flota se balancea siempre.
-            let inertia = part.solid.inertia * part.mass;
+            let inertia = part.solid.inertia * mass;
             let local = orientation.conjugate();
             let predicted = local * angular + local * turn * ctx.dt / inertia;
             let k = 0.5 * self.density * self.drag * fraction * part.solid.paddle;

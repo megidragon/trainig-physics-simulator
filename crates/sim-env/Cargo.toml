@@ -12,3 +12,6 @@ sim-core.workspace = true
 sim-rigid.workspace = true
 sim-lab.workspace = true
 anyhow.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

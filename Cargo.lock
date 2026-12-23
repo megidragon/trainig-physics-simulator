@@ -2933,6 +2933,7 @@ dependencies = [
  "sim-core",
  "sim-lab",
  "sim-rigid",
+ "tempfile",
 ]
 
 [[package]]
