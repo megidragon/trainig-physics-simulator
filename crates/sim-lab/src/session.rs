@@ -12,7 +12,7 @@ use std::{
 use anyhow::Result;
 use sim_core::{Current, RigidInfo, Simulation, Tally, WorldView};
 
-use crate::{Experiment, Saved, StateStore, states};
+use crate::{Catalog, Experiment, Live, Saved, StateStore, live::Frame, states};
 
 /// Cada cuánto se publica el estado para quien mira.
 const PUBLISH: Duration = Duration::from_millis(16);
@@ -93,6 +93,8 @@ pub struct Progress {
 /// Lo último que se sabe de una sesión.
 #[derive(Clone, Debug)]
 pub struct Status {
+    /// La escena a la que pertenece lo demás.
+    pub info: Arc<RigidInfo>,
     pub running: bool,
     pub pace: Pace,
     pub tick: u64,
@@ -122,30 +124,14 @@ pub struct Status {
     pub notice_count: u64,
     /// Crece con cada estado guardado.
     pub saves: u64,
+    /// Crece cuando otro programa pasa a una escena con otras cosas.
+    pub places: u64,
 }
 
-/// Un experimento en marcha, en su propio hilo.
-///
-/// Se controla con [`Command`] y se observa con [`status`](Self::status). Al soltarla,
-/// el hilo termina.
-pub struct Session {
-    pub experiment: Experiment,
-    pub info: Arc<RigidInfo>,
-    commands: Option<Sender<Command>>,
-    status: Arc<Mutex<Status>>,
-    thread: Option<JoinHandle<()>>,
-}
-
-impl Session {
-    /// Lanza la sesión en pausa. `wake` se llama cada vez que hay algo nuevo para mostrar.
-    pub fn start(
-        experiment: Experiment,
-        simulation: Simulation,
-        store: StateStore,
-        wake: impl Fn() + Send + 'static,
-    ) -> Result<Self> {
-        let info = Arc::new(simulation.info().clone());
-        let status = Arc::new(Mutex::new(Status {
+impl Status {
+    fn new(info: RigidInfo) -> Self {
+        Self {
+            info: Arc::new(info),
             running: false,
             pace: Pace::Speed(1.0),
             tick: 0,
@@ -162,7 +148,58 @@ impl Session {
             notices: VecDeque::new(),
             notice_count: 0,
             saves: 0,
-        }));
+            places: 0,
+        }
+    }
+
+    /// Apunta en la historia lo que se ve ahora.
+    fn remember(&mut self) {
+        let Some(view) = self.views.first() else { return };
+        let sample = Sample {
+            time: self.time,
+            height: view.com[2],
+            speed: view.velocity.iter().map(|v| v * v).sum::<f64>().sqrt(),
+            energy: view.potential_energy + view.kinetic_energy,
+        };
+        if self.history.back().is_none_or(|last| last.time < self.time) {
+            if self.history.len() == HISTORY {
+                self.history.pop_front();
+            }
+            self.history.push_back(sample);
+        }
+    }
+
+    fn notify(&mut self, text: String, error: bool) {
+        if self.notices.len() == NOTICES {
+            self.notices.pop_front();
+        }
+        self.notices.push_back(Notice { text, error });
+        self.notice_count += 1;
+    }
+}
+
+/// Un experimento en marcha, en su propio hilo.
+///
+/// Se controla con [`Command`] y se observa con [`status`](Self::status). Al soltarla,
+/// el hilo termina.
+pub struct Session {
+    pub experiment: Experiment,
+    /// La mueve otro programa: solo se puede mirar, y las órdenes no hacen nada.
+    pub live: bool,
+    commands: Option<Sender<Command>>,
+    status: Arc<Mutex<Status>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Session {
+    /// Lanza la sesión en pausa. `wake` se llama cada vez que hay algo nuevo para mostrar.
+    pub fn start(
+        experiment: Experiment,
+        simulation: Simulation,
+        store: StateStore,
+        wake: impl Fn() + Send + 'static,
+    ) -> Result<Self> {
+        let status = Arc::new(Mutex::new(Status::new(simulation.info().clone())));
         let (commands, receiver) = mpsc::channel();
         let mut runner = Runner {
             experiment: experiment.clone(),
@@ -187,7 +224,30 @@ impl Session {
         let thread = std::thread::Builder::new()
             .name(format!("sesión {}", experiment.nombre))
             .spawn(move || runner.run(receiver))?;
-        Ok(Self { experiment, info, commands: Some(commands), status, thread: Some(thread) })
+        Ok(Self { experiment, live: false, commands: Some(commands), status, thread: Some(thread) })
+    }
+
+    /// Mira una simulación que mueve otro programa. Si ese programa sigue con otro
+    /// experimento, se ve el nuevo.
+    pub fn watch(live: Live, catalog: Catalog, wake: impl Fn() + Send + 'static) -> Result<Self> {
+        let status = Arc::new(Mutex::new(Status::new(RigidInfo::default())));
+        let (commands, receiver) = mpsc::channel();
+        let mut watcher = Watcher {
+            path: live.path,
+            catalog,
+            wake: Box::new(wake),
+            status: status.clone(),
+            experiment: None,
+            last: 0,
+            seen: Instant::now(),
+            tick: 0,
+            meter: Meter::new(0),
+        };
+        let thread = std::thread::Builder::new()
+            .name(format!("en vivo {}", live.name))
+            .spawn(move || watcher.run(receiver))?;
+        let commands = Some(commands);
+        Ok(Self { experiment: live.experiment, live: true, commands, status, thread: Some(thread) })
     }
 
     /// Envía una orden sin esperar a que se cumpla.
@@ -403,12 +463,7 @@ impl Runner {
     }
 
     fn notify(&mut self, text: String, error: bool) {
-        let mut status = lock(&self.status);
-        if status.notices.len() == NOTICES {
-            status.notices.pop_front();
-        }
-        status.notices.push_back(Notice { text, error });
-        status.notice_count += 1;
+        lock(&self.status).notify(text, error);
     }
 
     /// Con muchos mundos medir lleva su tiempo: se espacia para que casi no frene.
@@ -469,24 +524,97 @@ impl Runner {
         status.readings.clone_from(&self.readings);
         // Se intercambian los búferes en vez de copiarlos.
         std::mem::swap(&mut status.views, &mut self.views);
-        if let Some(view) = status.views.first() {
-            let speed = view.velocity.iter().map(|v| v * v).sum::<f64>().sqrt();
-            let sample = Sample {
-                time,
-                height: view.com[2],
-                speed,
-                energy: view.potential_energy + view.kinetic_energy,
-            };
-            if status.history.back().is_none_or(|last| last.time < time) {
-                if status.history.len() == HISTORY {
-                    status.history.pop_front();
-                }
-                status.history.push_back(sample);
-            }
-        }
+        status.remember();
         drop(status);
         (self.wake)();
     }
+}
+
+/// Sin un cuadro nuevo durante este tiempo, se ve en pausa.
+const STILL: Duration = Duration::from_secs(1);
+
+/// Publica lo que muestra otro programa.
+struct Watcher {
+    path: PathBuf,
+    catalog: Catalog,
+    wake: Box<dyn Fn() + Send>,
+    status: Arc<Mutex<Status>>,
+    /// El de la escena preparada.
+    experiment: Option<Experiment>,
+    /// La hora del último cuadro, y cuándo se leyó.
+    last: u64,
+    seen: Instant,
+    tick: u64,
+    meter: Meter,
+}
+
+impl Watcher {
+    fn run(&mut self, commands: Receiver<Command>) {
+        // Nadie obedece las órdenes: solo dicen si todavía hay quien mire.
+        while !matches!(commands.recv_timeout(PUBLISH), Err(RecvTimeoutError::Disconnected)) {
+            self.look();
+        }
+    }
+
+    fn look(&mut self) {
+        let Some(frame) = Frame::read(&self.path).filter(|frame| frame.hora != self.last) else {
+            let mut status = lock(&self.status);
+            if status.running && self.seen.elapsed() > STILL {
+                status.running = false;
+                drop(status);
+                (self.wake)();
+            }
+            return;
+        };
+        (self.last, self.seen) = (frame.hora, Instant::now());
+        // Se prepara fuera del candado, para no frenar a quien dibuja.
+        let other = self.experiment.as_ref() != Some(&frame.experimento);
+        let moved = self.experiment.as_ref().is_some_and(|before| {
+            (&before.modelo, &before.agrega)
+                != (&frame.experimento.modelo, &frame.experimento.agrega)
+        });
+        let scene = other.then(|| scene(&frame.experimento, &self.catalog));
+        self.experiment = Some(frame.experimento.clone());
+        let again = other || frame.tick < self.tick;
+        if again {
+            self.meter = Meter::new(frame.tick);
+        }
+        self.tick = frame.tick;
+        let rate = self.meter.update(frame.tick, true);
+
+        let mut status = lock(&self.status);
+        if again {
+            status.history.clear();
+        }
+        status.places += moved as u64;
+        match scene {
+            Some(Ok(info)) => status.info = Arc::new(info),
+            Some(Err(error)) => {
+                status.notify(format!("No se puede dibujar esta escena: {error:#}"), true);
+            }
+            None => {}
+        }
+        let info = status.info.clone();
+        status.running = true;
+        (status.tick, status.time) = (frame.tick, frame.tiempo);
+        status.speed = rate * info.dt;
+        status.world_ticks = rate * info.worlds as f64;
+        status.unstable_worlds = frame.inestables;
+        status.control.clone_from(&frame.control);
+        status.attempts = frame.attempts();
+        let reading = |&(value, worlds): &(f32, usize)| Reading { value, worlds };
+        status.readings = frame.medidas.iter().map(reading).collect();
+        status.views = vec![frame.into_view()];
+        status.remember();
+        drop(status);
+        (self.wake)();
+    }
+}
+
+/// La escena de un experimento, sin quien lo mueve.
+fn scene(experiment: &Experiment, catalog: &Catalog) -> Result<RigidInfo> {
+    let still = Experiment { control: Default::default(), ..experiment.clone() };
+    Ok(still.build(catalog)?.info().clone())
 }
 
 /// Mide ticks por segundo en ventanas de medio segundo.

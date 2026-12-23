@@ -1,6 +1,7 @@
 /target/
 /vendor/
 /estados/
+/en-vivo/
 /modulos/
 /runs/
 # Ajustes propios de cada equipo

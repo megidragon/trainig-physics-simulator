@@ -13,7 +13,7 @@ use egui::accesskit::Role;
 use egui_kittest::{Harness, kittest::Queryable};
 use serde_json::{Value as Json, json};
 use sim_core::{Kind, Layer, LayerContext, Param, ParamKind, Spec, Value, WrenchBatch};
-use sim_lab::{Catalog, StateStore, machine::CpuBudget};
+use sim_lab::{Broadcast, Catalog, Experiment, StateStore, machine::CpuBudget};
 use sim_panel::{Folders, Panel};
 
 type Window = Harness<'static, Panel>;
@@ -44,6 +44,7 @@ fn open_folder(experiments: &Path, states: &Path, size: [f32; 2], catalog: Catal
         experiments: experiments.to_owned(),
         states: states.to_owned(),
         modules: states.join("modulos"),
+        live: states.join("en-vivo"),
     };
     let budget = CpuBudget { allowed: 2, total: 16 };
     Harness::builder()
@@ -545,4 +546,58 @@ fn an_arm_with_muscles() {
     let muscle = |p: &&[u8; 4]| p[0] > 70 && p[0] as u32 > p[1] as u32 * 2;
     let count = image.as_chunks::<4>().0.iter().filter(muscle).count();
     assert!(count > 500, "los músculos ocupan {count} puntos");
+}
+
+/// Lo que simula otro programa aparece solo, se puede mirar, y se sigue viendo cuando ese
+/// programa pasa a otro experimento.
+#[test]
+fn watch_another_program() {
+    let states = tempfile::tempdir().unwrap();
+    let mut window = open(states.path());
+    window.run_steps(3);
+    assert!(window.query_by_label("En marcha").is_none());
+
+    let (stop, stopped) = std::sync::mpsc::channel::<()>();
+    let folder = states.path().join("en-vivo");
+    let other = std::thread::spawn(move || {
+        let catalog = Catalog::builtin();
+        for file in ["05-cuadrupedo.toml", "03-pendulo.toml"].iter().cycle() {
+            let experiment = Experiment::load(&experiments().join(file), &catalog).unwrap();
+            let mut simulation = experiment.build(&catalog).unwrap();
+            let mut live = Broadcast::new(&folder, "alumno_1", &experiment).unwrap();
+            while simulation.time() < 3.0 {
+                simulation.advance(5).unwrap();
+                live.show(&mut simulation).unwrap();
+                match stopped.recv_timeout(Duration::from_millis(10)) {
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+                    _ => return,
+                }
+            }
+        }
+    });
+    wait_label(&mut window, "En marcha");
+    window.get_by_label_contains("alumno_1").click();
+    wait_label(&mut window, "En vivo");
+    run_for(&mut window, 0.5);
+    let before = capture(&mut window, "en-vivo");
+    run_for(&mut window, 0.3);
+    assert!(capture(&mut window, "en-vivo") != before, "la imagen no cambia");
+    // Solo se mira: no hay con qué moverla ni guardarla.
+    for control in ["⏸ Pausar", "Avanzar", "Guardar"] {
+        assert!(window.query_by_label(control).is_none(), "ofrece {control}");
+    }
+
+    // El péndulo nunca toca nada. Está en otra parte, y la cámara lo busca.
+    wait(&mut window, "el otro experimento", |w| w.query_by_label("0").is_some());
+    run_for(&mut window, 0.3);
+    let image = capture(&mut window, "en-vivo-otro");
+    let scene = image.chunks(1440 * 4).skip(60).take(740).flat_map(|row| &row[310 * 4..1110 * 4]);
+    let scene: Vec<u8> = scene.copied().collect();
+    let colorful = |p: &&[u8; 4]| p[..3].iter().max().unwrap() - p[..3].iter().min().unwrap() > 60;
+    let count = scene.as_chunks::<4>().0.iter().filter(colorful).count();
+    assert!(count > 300, "el péndulo ocupa {count} puntos");
+
+    stop.send(()).unwrap();
+    other.join().unwrap();
+    wait_label(&mut window, "Esperando a que siga…");
 }

@@ -16,9 +16,9 @@ use egui::{
 use egui_plot::{HoverPosition, Line, Plot, PlotPoints};
 use sim_core::{NamedMeasure, RigidInfo, Simulation};
 use sim_lab::{
-    Catalog, Command, Experiment, Library, Pace, Progress, Sample, SavedState, Session, StateStore,
-    Status, list_experiments, list_module_experiments, machine::CpuBudget, open_recording,
-    open_state,
+    Catalog, Command, Experiment, Library, Live, Pace, Progress, Sample, SavedState, Session,
+    StateStore, Status, list_experiments, list_live, list_module_experiments, machine::CpuBudget,
+    open_recording, open_state,
 };
 
 use crate::{
@@ -37,6 +37,8 @@ pub struct Folders {
     pub states: PathBuf,
     /// Donde se instalan los módulos.
     pub modules: PathBuf,
+    /// Donde otros programas dejan ver lo que simulan.
+    pub live: PathBuf,
 }
 
 /// Un experimento de la carpeta, y la copia que se edita antes de iniciarlo.
@@ -59,7 +61,11 @@ struct Tab {
     ticks: u32,
     notices: u64,
     saves: u64,
+    places: u64,
 }
+
+/// Cada cuánto se busca qué simulan otros programas.
+const LOOK: Duration = Duration::from_secs(1);
 
 struct Message {
     text: String,
@@ -90,6 +96,11 @@ pub struct Panel {
     messages: VecDeque<Message>,
     /// La ventana de módulos, si está abierta.
     modules: Option<Dialog>,
+    /// Lo que simulan otros programas, y cuándo se buscó.
+    live: Vec<Live>,
+    looked: Option<Instant>,
+    /// La que hay que abrir apenas aparezca.
+    awaited: Option<String>,
 }
 
 impl Panel {
@@ -121,10 +132,48 @@ impl Panel {
             removing: None,
             messages: VecDeque::new(),
             modules: None,
+            live: Vec::new(),
+            looked: None,
+            awaited: None,
         };
         panel.load_experiments();
         panel.load_states();
         Ok(panel)
+    }
+
+    /// Abre la simulación que otro programa muestra con ese nombre, en cuanto haya algo que ver.
+    pub fn await_live(&mut self, name: String) {
+        self.awaited = Some(name);
+    }
+
+    /// Busca qué simulan otros programas.
+    fn look_for_live(&mut self) {
+        self.ctx.request_repaint_after(LOOK);
+        if self.looked.is_some_and(|last| last.elapsed() < LOOK) {
+            return;
+        }
+        self.looked = Some(Instant::now());
+        self.live = list_live(&self.folders.live);
+        let found = self.live.iter().find(|live| self.awaited.as_ref() == Some(&live.name));
+        if let Some(live) = found.cloned() {
+            self.awaited = None;
+            self.watch(live);
+        }
+    }
+
+    /// Abre una pestaña para mirarla, o va a la que ya la mira.
+    fn watch(&mut self, live: Live) {
+        let open = |tab: &Tab| tab.session.live && tab.title == live.name;
+        if let Some(i) = self.tabs.iter().position(open) {
+            self.active = i;
+            return;
+        }
+        let (title, ctx) = (live.name.clone(), self.ctx.clone());
+        let catalog = Catalog::clone(&self.catalog);
+        match Session::watch(live, catalog, move || ctx.request_repaint()) {
+            Ok(session) => self.show(title, session),
+            Err(e) => self.report(format!("No se pudo abrir: {e:#}"), true),
+        }
     }
 
     /// Relee los módulos y los experimentos. Conserva los cambios hechos en el panel si el
@@ -225,7 +274,19 @@ impl Panel {
         let session = Session::start(experiment, simulation, self.store.clone(), move || {
             ctx.request_repaint()
         })?;
-        let mut tab = Tab {
+        let worlds = session.status().info.worlds;
+        if play {
+            session.send(Command::Play);
+        }
+        self.show(title, session);
+        let tab = &mut self.tabs[self.active];
+        tab.shown = worlds.min(16);
+        tab.watch();
+        Ok(())
+    }
+
+    fn show(&mut self, title: String, session: Session) {
+        self.tabs.push(Tab {
             title,
             shown: 1,
             viewpoint: Viewpoint::default(),
@@ -235,16 +296,10 @@ impl Panel {
             ticks: 10,
             notices: 0,
             saves: 0,
+            places: 0,
             session,
-        };
-        tab.shown = tab.session.info.worlds.min(16);
-        tab.watch();
-        if play {
-            tab.session.send(Command::Play);
-        }
-        self.tabs.push(tab);
+        });
         self.active = self.tabs.len() - 1;
-        Ok(())
     }
 
     /// Trae los avisos de las sesiones, también de las que no están a la vista.
@@ -264,6 +319,11 @@ impl Panel {
             );
             saved |= status.saves != tab.saves;
             (tab.notices, tab.saves) = (status.notice_count, status.saves);
+            // En otra escena, las cosas están en otra parte.
+            if status.places != tab.places {
+                tab.places = status.places;
+                tab.viewpoint.reframe();
+            }
         }
         for (text, error) in new {
             self.report(text, error);
@@ -297,6 +357,7 @@ impl Panel {
             });
         CentralPanel::default().frame(Frame::new()).show(ui, |ui| {
             ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                self.live_section(ui);
                 ui.horizontal(|ui| {
                     ui.heading("Experimentos");
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -364,6 +425,32 @@ impl Panel {
                 }
             });
         });
+    }
+
+    /// Lo que se puede mirar, si hay algo.
+    fn live_section(&mut self, ui: &mut Ui) {
+        if self.live.is_empty() {
+            return;
+        }
+        ui.heading("En marcha");
+        ui.small(
+            RichText::new("Las mueve otro programa. Mirarlas no cambia nada.").color(theme::MUTED),
+        );
+        ui.add_space(4.0);
+        let mut chosen = None;
+        for live in &self.live {
+            let button = Button::new(&live.name)
+                .right_text(RichText::new(&live.experiment.nombre).small().color(theme::MUTED))
+                .truncate()
+                .min_size(vec2(ui.available_width(), 28.0));
+            if ui.add(button).on_hover_text(&live.experiment.descripcion).clicked() {
+                chosen = Some(live.clone());
+            }
+        }
+        ui.add_space(12.0);
+        if let Some(live) = chosen {
+            self.watch(live);
+        }
     }
 
     fn modules_window(&mut self, ctx: &egui::Context) {
@@ -610,6 +697,7 @@ impl eframe::App for Panel {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.receive_pending();
         self.collect_notices();
+        self.look_for_live();
         self.modules_window(ui.ctx());
 
         let side = Frame::new().fill(theme::PANEL).inner_margin(Margin {
@@ -631,10 +719,13 @@ impl eframe::App for Panel {
             |ui| {
                 ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                     if let Some(status) = &status {
-                        measurements(ui, status, &self.tabs[self.active].session.info);
+                        measurements(ui, status);
                         ui.add_space(10.0);
                     }
-                    self.states_section(ui, status.as_ref());
+                    // Quien la mueve decide qué guarda.
+                    if self.tabs.get(self.active).is_none_or(|tab| !tab.session.live) {
+                        self.states_section(ui, status.as_ref());
+                    }
                     ui.add_space(14.0);
                 });
             },
@@ -656,12 +747,9 @@ impl eframe::App for Panel {
                         .show(ui, |ui| tab.controls(ui, status));
                     let renderer = &mut self.renderer;
                     CentralPanel::default().frame(Frame::new()).show(ui, |ui| {
-                        if status
-                            .views
-                            .iter()
-                            .all(|v| v.positions.len() == tab.session.info.geoms.len())
-                        {
-                            tab.viewpoint.show(ui, renderer, &tab.session.info, &status.views);
+                        let geoms = status.info.geoms.len();
+                        if status.views.iter().all(|v| v.positions.len() == geoms) {
+                            tab.viewpoint.show(ui, renderer, &status.info, &status.views);
                         }
                     });
                 }
@@ -683,7 +771,7 @@ fn welcome(ui: &mut Ui) {
 impl Tab {
     /// Pide los mundos que se muestran, empezando por el elegido.
     fn watch(&mut self) {
-        let worlds = self.session.info.worlds;
+        let worlds = self.session.status().info.worlds;
         self.shown = self.shown.min(worlds);
         self.world = self.world.min(worlds - 1);
         let list = (0..self.shown).map(|i| (self.world + i) % worlds).collect();
@@ -692,6 +780,19 @@ impl Tab {
     }
 
     fn controls(&mut self, ui: &mut Ui, status: &Status) {
+        if self.session.live {
+            ui.horizontal(|ui| {
+                ui.set_min_height(30.0);
+                ui.strong(if status.running { "En vivo" } else { "Esperando a que siga…" });
+                ui.label("La mueve otro programa: cerrar esta pestaña no la detiene.");
+            });
+        } else {
+            self.commands(ui, status);
+        }
+        ui.horizontal_wrapped(|ui| self.view_controls(ui, status));
+    }
+
+    fn commands(&mut self, ui: &mut Ui, status: &Status) {
         // Atajos, salvo que se esté escribiendo.
         let typing = ui.ctx().egui_wants_keyboard_input();
         let pressed = |ui: &Ui, key| !typing && ui.input(|i| i.key_pressed(key));
@@ -755,40 +856,42 @@ impl Tab {
                 self.session.send(Command::Pace(pace));
             }
         });
+    }
 
-        ui.horizontal_wrapped(|ui| {
-            let worlds = self.session.info.worlds;
-            if worlds > 1 {
-                let label = ui.label("Mundo");
-                let mut changed = ui
-                    .add(number(&mut self.world, 0..=worlds - 1).speed(0.1))
-                    .labelled_by(label.id)
-                    .on_hover_text("El que se mide y se sigue con la cámara")
-                    .changed();
-                ui.label("Mostrar");
-                for count in [1, 4, 16, 64] {
-                    if count == 1 || count / 4 < worlds {
-                        let count = count.min(worlds);
-                        changed |= ui.selectable_value(&mut self.shown, count, count.to_string()).changed();
-                    }
+    fn view_controls(&mut self, ui: &mut Ui, status: &Status) {
+        let worlds = status.info.worlds;
+        if worlds > 1 && !self.session.live {
+            let label = ui.label("Mundo");
+            let mut changed = ui
+                .add(number(&mut self.world, 0..=worlds - 1).speed(0.1))
+                .labelled_by(label.id)
+                .on_hover_text("El que se mide y se sigue con la cámara")
+                .changed();
+            ui.label("Mostrar");
+            for count in [1, 4, 16, 64] {
+                if count == 1 || count / 4 < worlds {
+                    let count = count.min(worlds);
+                    let choice = ui.selectable_value(&mut self.shown, count, count.to_string());
+                    changed |= choice.changed();
                 }
-                if changed {
-                    self.watch();
-                }
-                ui.separator();
             }
-            ui.checkbox(&mut self.viewpoint.follow, "Seguir con la cámara");
-            if ui.button("Encuadrar").clicked() {
-                self.viewpoint.reframe();
+            if changed {
+                self.watch();
             }
-            ui.label(RichText::new("¿Cómo mover la vista?").color(theme::MUTED)).on_hover_text(
-                "Arrastrar: girar\nMayús + arrastrar: desplazar\nRueda: acercar o alejar\nDoble clic: encuadrar",
-            );
-        });
+            ui.separator();
+        }
+        ui.checkbox(&mut self.viewpoint.follow, "Seguir con la cámara");
+        if ui.button("Encuadrar").clicked() {
+            self.viewpoint.reframe();
+        }
+        ui.label(RichText::new("¿Cómo mover la vista?").color(theme::MUTED)).on_hover_text(
+            "Arrastrar: girar\nMayús + arrastrar: desplazar\nRueda: acercar o alejar\nDoble clic: encuadrar",
+        );
     }
 }
 
-fn measurements(ui: &mut Ui, status: &Status, info: &RigidInfo) {
+fn measurements(ui: &mut Ui, status: &Status) {
+    let info: &RigidInfo = &status.info;
     ui.heading("Mediciones")
         .on_hover_text("Del mundo elegido. Altura y rapidez, de su primer cuerpo");
     Grid::new("medidas").num_columns(2).spacing([12.0, 5.0]).min_col_width(130.0).show(ui, |ui| {
