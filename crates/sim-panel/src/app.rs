@@ -14,7 +14,7 @@ use egui::{
     Stroke, TextEdit, Ui, vec2,
 };
 use egui_plot::{HoverPosition, Line, Plot, PlotPoints};
-use sim_core::Simulation;
+use sim_core::{NamedMeasure, RigidInfo, Simulation};
 use sim_lab::{
     Catalog, Command, Experiment, Pace, Sample, SavedState, Session, StateStore, Status,
     list_experiments, machine::CpuBudget, open_recording, open_state,
@@ -561,7 +561,7 @@ impl eframe::App for Panel {
             |ui| {
                 ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                     if let Some(status) = &status {
-                        measurements(ui, status);
+                        measurements(ui, status, &self.tabs[self.active].session.info);
                         ui.add_space(10.0);
                     }
                     self.states_section(ui, status.as_ref());
@@ -718,7 +718,7 @@ impl Tab {
     }
 }
 
-fn measurements(ui: &mut Ui, status: &Status) {
+fn measurements(ui: &mut Ui, status: &Status, info: &RigidInfo) {
     ui.heading("Mediciones")
         .on_hover_text("Del mundo elegido. Altura y rapidez, de su primer cuerpo");
     Grid::new("medidas").num_columns(2).spacing([12.0, 5.0]).min_col_width(130.0).show(ui, |ui| {
@@ -743,6 +743,23 @@ fn measurements(ui: &mut Ui, status: &Status) {
         );
         if let Some(view) = status.views.first() {
             row("Contactos", view.contacts.to_string());
+        }
+        for (NamedMeasure { channel, measure }, reading) in
+            info.measures.iter().zip(&status.readings)
+        {
+            let hint = format!("Canal {channel}");
+            ui.label(RichText::new(&measure.name).color(theme::MUTED)).on_hover_text(&hint);
+            let value = match (measure.flag, info.worlds) {
+                (false, _) => format!("{} {}", decimal(reading.value as f64, 3), measure.unit),
+                (true, 1) => (if reading.value > 0.0 { "sí" } else { "no" }).to_owned(),
+                (true, worlds) => format!("en {} de {worlds} mundos", reading.worlds),
+            };
+            let mut text = RichText::new(value);
+            if measure.flag && reading.value > 0.0 {
+                text = text.strong().color(theme::ACCENT);
+            }
+            ui.label(text).on_hover_text(hint);
+            ui.end_row();
         }
     });
     if let Some(control) = &status.control {

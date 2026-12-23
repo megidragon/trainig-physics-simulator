@@ -60,6 +60,9 @@ fn wait_label(window: &mut Window, text: &str) {
 }
 
 fn click(window: &mut Window, label: &str) {
+    // Puede estar más abajo de lo que se ve.
+    window.get_by_label(label).scroll_to_me();
+    window.run_steps(3);
     window.get_by_label(label).click();
     window.run_steps(3);
 }
@@ -343,6 +346,43 @@ fn a_brain_moves_the_body_and_its_session_is_repeated() {
     wait_label(&mut window, "▶ Continuar");
     wait_label(&mut window, "Repite una grabación");
     capture(&mut window, "10-repeticion");
+}
+
+/// La escena del brazo con su cerebro de ejemplo, de principio a fin.
+#[test]
+fn a_task_shows_when_it_is_done() {
+    let root = experiments().join("..").canonicalize().unwrap();
+    let sample = std::process::Command::new("python3")
+        .arg(root.join("ejemplos/cerebro_brazo.py"))
+        .args(["--puerto", "0"])
+        .stdout(std::process::Stdio::piped())
+        .spawn();
+    let Ok(mut sample) = sample else { return eprintln!("sin Python: no se prueba la tarea") };
+    let mut output = BufReader::new(sample.stdout.take().unwrap());
+    let mut first = String::new();
+    output.read_line(&mut first).unwrap();
+    let address = first.trim().rsplit(' ').next().unwrap();
+
+    let folder = tempfile::tempdir().unwrap();
+    let text = std::fs::read_to_string(root.join("experimentos/08-llevar.toml")).unwrap();
+    let text = text.replace("..", root.to_str().unwrap()).replace("127.0.0.1:8765", address);
+    std::fs::write(folder.path().join("llevar.toml"), text).unwrap();
+    let states = tempfile::tempdir().unwrap();
+    let mut window = open_folder(folder.path(), states.path(), [1440.0, 900.0], Catalog::builtin());
+    window.run_steps(3);
+    wait_label(&mut window, "Llevar un objeto: tarea");
+    start(&mut window);
+    wait_label(&mut window, "Logrado");
+    let is = |w: &Window, text: &str| w.query_all_by_label(text).next().is_some();
+    assert!(is(&window, "no") && !is(&window, "sí"));
+    run_for(&mut window, 2.2);
+    capture(&mut window, "11-llevando");
+    wait(&mut window, "que se logre", |w| is(w, "sí"));
+    run_for(&mut window, 0.5);
+    capture(&mut window, "12-logrado");
+    drop(window);
+    sample.kill().unwrap();
+    sample.wait().unwrap();
 }
 
 #[test]

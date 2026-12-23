@@ -10,5 +10,5 @@ mod states;
 
 pub use catalog::Catalog;
 pub use experiment::{ControlConfig, Experiment, LayerConfig, VariationConfig, list_experiments};
-pub use session::{Command, Notice, Pace, Sample, Session, Status};
+pub use session::{Command, Notice, Pace, Reading, Sample, Session, Status};
 pub use states::{Saved, SavedState, StateStore, open_recording, open_state};

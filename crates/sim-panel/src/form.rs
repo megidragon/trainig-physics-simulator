@@ -18,7 +18,7 @@ pub fn number<N: Numeric>(value: &mut N, range: RangeInclusive<N>) -> DragValue<
 
 /// `original` es el experimento tal como está en su archivo.
 ///
-/// Las capas y los controles salen del catálogo: uno nuevo aparece sin tocar este código.
+/// Las capas, los controles y los medidores salen del catálogo: uno nuevo aparece sin tocar este código.
 pub fn show(
     ui: &mut Ui,
     experiment: &mut Experiment,
@@ -85,6 +85,18 @@ pub fn show(
     for kind in catalog.layers() {
         layers(ui, kind.spec(), &mut experiment.capas, &original.capas);
     }
+
+    // Los que dependen de cada escena solo se ofrecen si el experimento los define.
+    let mut meters = catalog.meters().iter().map(|kind| kind.spec()).filter(|spec| {
+        spec.defaults().is_some() || original.medidas.iter().any(|(n, m)| m.kind(n) == spec.id)
+    });
+    if let Some(first) = meters.next() {
+        ui.add_space(8.0);
+        ui.strong("Medidas");
+        for spec in std::iter::once(first).chain(meters) {
+            layers(ui, spec, &mut experiment.medidas, &original.medidas);
+        }
+    }
 }
 
 fn control(ui: &mut Ui, catalog: &Catalog, control: &mut ControlConfig, original: &ControlConfig) {
@@ -118,7 +130,7 @@ fn control(ui: &mut Ui, catalog: &Catalog, control: &mut ControlConfig, original
 
 type Layers = BTreeMap<String, LayerConfig>;
 
-/// Las capas de un tipo: las del experimento, las agregadas aquí o, si no hay ninguna,
+/// Las capas o los medidores de un tipo: los del experimento, los agregados aquí o, si no hay ninguno,
 /// una casilla para activarla.
 fn layers(ui: &mut Ui, spec: &Spec, active: &mut Layers, original: &Layers) {
     let own = |layers: &Layers| -> Vec<String> {
@@ -176,7 +188,7 @@ fn layers(ui: &mut Ui, spec: &Spec, active: &mut Layers, original: &Layers) {
             again = last == Some(i)
                 && ui
                     .add(Button::new("Añadir otra igual").small().min_size(vec2(0.0, 24.0)))
-                    .on_hover_text("Suma la misma capa, con sus propios valores")
+                    .on_hover_text("Suma la misma pieza, con sus propios valores")
                     .clicked();
         });
         if again {

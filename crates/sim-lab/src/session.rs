@@ -72,6 +72,15 @@ pub struct Sample {
     pub energy: f64,
 }
 
+/// Lo que dice un medidor.
+#[derive(Clone, Copy, Debug)]
+pub struct Reading {
+    /// En el primer mundo observado.
+    pub value: f32,
+    /// En cuántos mundos es mayor que cero. Sirve para las que se cumplen o no.
+    pub worlds: usize,
+}
+
 /// Lo último que se sabe de una sesión.
 #[derive(Clone, Debug)]
 pub struct Status {
@@ -88,6 +97,8 @@ pub struct Status {
     pub lagging: bool,
     /// Cómo va el control, si tiene algo que contar.
     pub control: Option<String>,
+    /// Una por cada medida de [`RigidInfo::measures`]. Vacío si no se pudo medir.
+    pub readings: Vec<Reading>,
     /// Mundos que en algún momento dieron valores inválidos.
     pub unstable_worlds: usize,
     /// Los mundos pedidos con [`Command::Watch`].
@@ -132,6 +143,7 @@ impl Session {
             world_ticks: 0.0,
             lagging: false,
             control: None,
+            readings: Vec::new(),
             unstable_worlds: 0,
             views: Vec::new(),
             history: VecDeque::new(),
@@ -152,6 +164,8 @@ impl Session {
             anchor: (Instant::now(), 0),
             watch: vec![0],
             views: Vec::new(),
+            readings: Vec::new(),
+            measured: (Instant::now(), Duration::ZERO),
             tick_cost: 1e-4,
             meter: Meter::new(0),
             lagged: None,
@@ -202,6 +216,9 @@ struct Runner {
     anchor: (Instant, u64),
     watch: Vec<usize>,
     views: Vec<WorldView>,
+    readings: Vec<Reading>,
+    /// Cuándo se midió por última vez, y cuánto tardó.
+    measured: (Instant, Duration),
     /// Segundos reales que cuesta un tick, estimados sobre la marcha.
     tick_cost: f64,
     meter: Meter,
@@ -382,6 +399,27 @@ impl Runner {
         status.notice_count += 1;
     }
 
+    /// Con muchos mundos medir lleva su tiempo: se espacia para que casi no frene.
+    fn measure(&mut self, force: bool) {
+        let (last, cost) = self.measured;
+        let count = self.simulation.info().measures.len();
+        if count == 0 || !force && last.elapsed() < 20 * cost {
+            return;
+        }
+        let start = Instant::now();
+        let world = self.watch.first().copied().unwrap_or(0);
+        // Si falla, la simulación también va a fallar al avanzar, y ahí se avisa.
+        let values = self.simulation.measure().unwrap_or_default();
+        self.readings.clear();
+        if !values.is_empty() {
+            self.readings.extend((0..count).map(|i| Reading {
+                value: values[world * count + i],
+                worlds: values.iter().skip(i).step_by(count).filter(|v| **v > 0.0).count(),
+            }));
+        }
+        self.measured = (Instant::now(), start.elapsed());
+    }
+
     fn publish(&mut self, force: bool) {
         if !force && self.published.elapsed() < PUBLISH {
             return;
@@ -392,6 +430,7 @@ impl Runner {
         for (view, &world) in self.views.iter_mut().zip(&self.watch) {
             self.simulation.view(world, view);
         }
+        self.measure(force);
         let (tick, time) = (self.simulation.tick(), self.simulation.time());
         let ticks_per_second = self.meter.update(tick, self.running);
         let info = self.simulation.info();
@@ -409,6 +448,7 @@ impl Runner {
         status.lagging = self.lagged.is_some_and(|t| t.elapsed() < Duration::from_secs(1));
         status.unstable_worlds = unstable;
         status.control = control;
+        status.readings.clone_from(&self.readings);
         // Se intercambian los búferes en vez de copiarlos.
         std::mem::swap(&mut status.views, &mut self.views);
         if let Some(view) = status.views.first() {
