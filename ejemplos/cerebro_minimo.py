@@ -71,14 +71,15 @@ class Conexion(socketserver.StreamRequestHandler):
         print("Cuerpo desconectado", flush=True)
 
 
-def main():
-    opciones = argparse.ArgumentParser(description="Un cerebro mínimo para el simulador")
+def servir(cerebro, descripcion):
+    """Pone a escuchar a un cerebro, con las opciones de la línea de comandos."""
+    opciones = argparse.ArgumentParser(description=descripcion)
     opciones.add_argument("--puerto", type=int, default=8765)
     opciones.add_argument("--demora-ms", type=float, default=0, help="simula un cerebro lento")
     opciones = opciones.parse_args()
     socketserver.TCPServer.allow_reuse_address = True
     with socketserver.TCPServer(("127.0.0.1", opciones.puerto), Conexion) as servidor:
-        servidor.cerebro = Cerebro()
+        servidor.cerebro = cerebro
         servidor.demora = opciones.demora_ms / 1000
         print(f"Cerebro en 127.0.0.1:{servidor.server_address[1]}", flush=True)
         try:
@@ -88,4 +89,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    servir(Cerebro(), "Un cerebro mínimo para el simulador")

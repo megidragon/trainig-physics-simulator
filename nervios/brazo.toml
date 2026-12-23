@@ -1,0 +1,60 @@
+# Une el cuerpo de modelos/brazo.xml con un cerebro que usa los nombres de human-brain-little.
+# Los ángulos van de -1 a 1, y positivo es flexión.
+#
+# Referencia: docs/cerebros.md
+
+formato = 1
+
+[siente]
+# El torso y la cabeza están fijos: el oído interno solo nota la gravedad.
+"cabeza.giro" = [
+    "cuerpo/cabeza/giro_propio/z",
+    { de = "cuerpo/cabeza/giro_propio/y", escala = -1 },
+    "cuerpo/cabeza/giro_propio/x",
+]
+"cabeza.aceleracion" = "cuerpo/cabeza/aceleracion_propia"
+
+"articulaciones.hombro_D.angulo" = { de = "articulacion/hombro/angulo", rango = [-0.785, 2.618], a = [-1, 1] }
+"articulaciones.hombro_D.velocidad" = { de = "articulacion/hombro/velocidad", escala = 0.588 }
+"articulaciones.codo_D.angulo" = { de = "articulacion/codo/angulo", rango = [0.0, 2.531], a = [-1, 1] }
+"articulaciones.codo_D.velocidad" = { de = "articulacion/codo/velocidad", escala = 0.790 }
+"articulaciones.muneca_D.angulo" = { de = "articulacion/muneca/angulo", rango = [-1.047, 1.658], a = [-1, 1] }
+"articulaciones.muneca_D.velocidad" = { de = "articulacion/muneca/velocidad", escala = 0.739 }
+"articulaciones.dedos_mano_D.angulo" = { de = "articulacion/medio_1/angulo", rango = [-0.611, 1.396], a = [-1, 1] }
+"articulaciones.dedos_mano_D.velocidad" = { de = "articulacion/medio_1/velocidad", escala = 0.996 }
+
+# Piel de la mano derecha: palma, yemas y pulgar. Con 1, unos 60 N, empieza a doler.
+"tacto.0.parte" = { valor = "mano" }
+"tacto.0.lado" = { valor = "D" }
+"tacto.0.u" = { valor = 0.3 }
+"tacto.0.v" = { valor = 0.0 }
+"tacto.0.radio" = { valor = 0.15 }
+"tacto.0.presion" = { de = "cuerpo/mano/contacto", escala = 0.0167 }
+"tacto.1.parte" = { valor = "mano" }
+"tacto.1.lado" = { valor = "D" }
+"tacto.1.u" = { valor = 0.7 }
+"tacto.1.v" = { valor = 0.0 }
+"tacto.1.radio" = { valor = 0.15 }
+"tacto.1.presion" = { de = ["cuerpo/indice_2/contacto", "cuerpo/medio_2/contacto", "cuerpo/anular_2/contacto"], escala = 0.05 }
+"tacto.2.parte" = { valor = "mano" }
+"tacto.2.lado" = { valor = "D" }
+"tacto.2.u" = { valor = 0.9 }
+"tacto.2.v" = { valor = 0.0 }
+"tacto.2.radio" = { valor = 0.15 }
+"tacto.2.presion" = { de = "cuerpo/pulgar_2/contacto", escala = 0.0167 }
+
+# El premio. Este cerebro no tiene un canal para eso: lo bueno le llega por los sentidos.
+"gusto.dulce" = "medida/tarea/logrado"
+
+[mueve]
+"motor/hombro" = "articulaciones.hombro_D.par"
+"motor/codo" = "articulaciones.codo_D.par"
+"motor/muneca" = "articulaciones.muneca_D.par"
+"motor/indice_1" = "articulaciones.dedos_mano_D.par"
+"motor/indice_2" = "articulaciones.dedos_mano_D.par"
+"motor/medio_1" = "articulaciones.dedos_mano_D.par"
+"motor/medio_2" = "articulaciones.dedos_mano_D.par"
+"motor/anular_1" = "articulaciones.dedos_mano_D.par"
+"motor/anular_2" = "articulaciones.dedos_mano_D.par"
+"motor/pulgar_1" = "articulaciones.dedos_mano_D.par"
+"motor/pulgar_2" = "articulaciones.dedos_mano_D.par"

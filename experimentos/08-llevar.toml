@@ -1,0 +1,17 @@
+nombre = "Llevar un cubo"
+descripcion = "Un brazo tiene que tomar el cubo y dejarlo sobre la bandeja. Antes de iniciar, ponga en marcha un cerebro: python3 ejemplos/cerebro_brazo.py"
+modelo = "../modelos/brazo.xml"
+pose = "listo"
+
+[control]
+tipo = "cerebro"
+direccion = "127.0.0.1:8765"
+nervios = "../nervios/brazo.toml"
+cada_ms = 20
+grabar = true
+
+[medidas.tarea]
+usa = "llevar"
+objeto = "cubo"
+destino = "destino"
+mano = "agarre"

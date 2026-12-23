@@ -4,6 +4,7 @@ use std::{
     io::{BufRead, BufReader, Write},
     net::TcpListener,
     path::{Path, PathBuf},
+    process::{Child, ChildStdout, Stdio},
     sync::{
         Arc,
         atomic::{AtomicU32, Ordering::SeqCst},
@@ -322,21 +323,142 @@ fn a_recording_ends_in_pause() {
     assert!(session.status().notices.back().unwrap().text.contains("terminó"));
 }
 
+/// Un cerebro de `ejemplos/`, en marcha en un puerto libre.
+struct Sample {
+    process: Child,
+    address: String,
+    /// Si se suelta, el ejemplo no puede escribir más y termina.
+    _output: BufReader<ChildStdout>,
+}
+
+impl Sample {
+    fn start(file: &str) -> Option<Self> {
+        let process = std::process::Command::new("python3")
+            .arg(root().join("ejemplos").join(file))
+            .args(["--puerto", "0"])
+            .stdout(Stdio::piped())
+            .spawn();
+        let Ok(mut process) = process else {
+            eprintln!("sin Python: no se prueba {file}");
+            return None;
+        };
+        let mut output = BufReader::new(process.stdout.take().unwrap());
+        let mut first = String::new();
+        output.read_line(&mut first).unwrap();
+        let address = first.trim().rsplit(' ').next().unwrap().to_owned();
+        Some(Self { process, address, _output: output })
+    }
+}
+
+impl Drop for Sample {
+    fn drop(&mut self) {
+        let _ = self.process.kill();
+        let _ = self.process.wait();
+    }
+}
+
 /// El ejemplo que se ofrece a quien quiera escribir su propio cerebro.
 #[test]
 fn the_sample_brain_works() {
-    let sample = std::process::Command::new("python3")
-        .arg(root().join("ejemplos/cerebro_minimo.py"))
-        .args(["--puerto", "0"])
-        .stdout(std::process::Stdio::piped())
-        .spawn();
-    let Ok(mut sample) = sample else { return eprintln!("sin Python: no se prueba el ejemplo") };
-    // Si se suelta, el ejemplo no puede escribir más y termina.
-    let mut output = BufReader::new(sample.stdout.take().unwrap());
-    let mut first = String::new();
-    output.read_line(&mut first).unwrap();
-    let result = build(first.trim().rsplit(' ').next().unwrap()).advance(1000);
-    sample.kill().unwrap();
-    sample.wait().unwrap();
-    result.unwrap();
+    let Some(sample) = Sample::start("cerebro_minimo.py") else { return };
+    build(&sample.address).advance(1000).unwrap();
+}
+
+/// «Llevar un cubo», con ese cerebro.
+fn carry(address: &str) -> Experiment {
+    let path = root().join("experimentos/08-llevar.toml");
+    let mut e = Experiment::load(&path, &Catalog::builtin()).unwrap();
+    e.control.valores.set("direccion", address);
+    e
+}
+
+/// Distancia del cubo a su destino, y si se logró.
+fn outcome(s: &mut Simulation) -> (f32, bool) {
+    let [_, distance, _, done] = s.measure().unwrap()[..] else { panic!("faltan medidas") };
+    (distance, done == 1.0)
+}
+
+/// La tarea se puede hacer con lo que ese cuerpo siente y mueve.
+#[test]
+fn the_arm_can_carry_the_cube() {
+    let Some(sample) = Sample::start("cerebro_brazo.py") else { return };
+    let e = carry(&sample.address);
+    let mut s = e.build(&Catalog::builtin()).unwrap();
+    let (far, done) = outcome(&mut s);
+    assert!(far > 0.1 && !done);
+    // En el aire, sobre la bandeja: todavía no vale.
+    s.advance(1500).unwrap();
+    assert!(!outcome(&mut s).1);
+    s.advance(2500).unwrap();
+    let expected = outcome(&mut s);
+    assert!(expected.0 < 0.04 && expected.1, "{expected:?}");
+    assert_eq!(s.unstable_worlds(), 0);
+
+    let folder = tempfile::tempdir().unwrap();
+    let saved = StateStore::new(folder.path()).save("logrado", &e, &mut s).unwrap();
+    let (_, mut again) = open_recording(&saved.path, &Catalog::builtin()).unwrap();
+    again.advance(4000).unwrap();
+    assert_eq!(outcome(&mut again), expected);
+
+    // Otro intento, con el mismo cerebro.
+    s.reset().unwrap();
+    assert!(!outcome(&mut s).1);
+    s.advance(4000).unwrap();
+    assert_eq!(outcome(&mut s), expected);
+}
+
+/// Medir es mirar: no cambia nada. Y moviéndose al azar no aparece un éxito falso.
+#[test]
+fn measuring_does_not_change_the_scene() {
+    let mut e = carry("");
+    e.mundos = 16;
+    e.control = sim_lab::ControlConfig { tipo: "azar".into(), valores: Default::default() };
+    e.complete(&Catalog::builtin()).unwrap();
+    let [mut looked, mut alone] = [0, 1].map(|_| e.build(&Catalog::builtin()).unwrap());
+    alone.advance(1000).unwrap();
+    for _ in 0..100 {
+        looked.advance(10).unwrap();
+        let measured = looked.measure().unwrap();
+        assert_eq!(measured.len(), 16 * 4);
+        assert!(measured.iter().all(|v| v.is_finite()));
+        assert!(measured.chunks(4).all(|world| world[3] == 0.0));
+    }
+    assert!(body(&looked) == body(&alone));
+    assert_eq!(looked.measure().unwrap(), alone.measure().unwrap());
+}
+
+/// Sin moverse no se logra, y lo que mide la escena se puede sentir.
+#[test]
+fn a_measure_reaches_the_brain() {
+    let sweet = |radius: f64, clearance: f64| {
+        let tasted = Arc::new(AtomicU32::new(0));
+        let taste = tasted.clone();
+        let mind = Mind::new(0);
+        let address = serve(move |m| {
+            if m["tipo"] != "paso" {
+                return Some(mind.answer(m));
+            }
+            taste.fetch_add((m["obs"]["gusto"]["dulce"] == 1.0) as u32, SeqCst);
+            assert!(m["obs"]["tacto"][2]["presion"].is_number());
+            // Los dedos abiertos y el brazo quieto en el aire.
+            let still = |par: f64| json!({ "par": par });
+            Some(json!({ "tipo": "accion", "articulaciones": {
+                "hombro_D": still(0.13), "codo_D": still(0.11),
+                "muneca_D": still(0.0), "dedos_mano_D": still(-0.5),
+            } }))
+        });
+        let mut e = carry(&address);
+        let task = e.medidas.get_mut("tarea").unwrap();
+        task.valores.set("radio", radius);
+        task.valores.set("separacion", clearance);
+        let mut s = e.build(&Catalog::builtin()).unwrap();
+        s.advance(500).unwrap();
+        assert_eq!(outcome(&mut s).1, radius > 0.5);
+        drop(s);
+        tasted.load(SeqCst)
+    };
+    assert_eq!(sweet(0.04, 0.08), 0);
+    // Con un radio enorme ya está logrado desde que el cubo se apoya.
+    let turns = sweet(1.0, 0.0);
+    assert!(turns > 40, "{turns} de 50 turnos");
 }
