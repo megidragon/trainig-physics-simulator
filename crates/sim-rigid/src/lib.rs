@@ -48,7 +48,10 @@ impl Model {
     pub fn from_file(path: &Path) -> Result<Self> {
         init();
         ensure!(path.is_file(), "no existe el modelo {}", path.display());
-        let c_path = CString::new(path.to_str().context("la ruta del modelo no es UTF-8")?)?;
+        let text = path.to_str().context("la ruta del modelo no es UTF-8")?;
+        // Windows antepone \\?\ a las rutas completas, y MuJoCo no lo entiende.
+        let text = text.strip_prefix(r"\\?\").unwrap_or(text);
+        let c_path = CString::new(text)?;
         let mut error = [0 as c_char; 1024];
         // SAFETY: la ruta termina en cero y el búfer de error tiene el tamaño indicado.
         let model =

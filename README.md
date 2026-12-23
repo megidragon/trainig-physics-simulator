@@ -20,7 +20,7 @@ Cada fenómeno físico (suelo, agua, clima, química) es una capa independiente.
 
 ## Inicio rápido
 
-Hace falta Linux de 64 bits (x86_64), Git, `curl`, un compilador de C y [Rust](https://rustup.rs) 1.95 o posterior. El panel necesita además una tarjeta gráfica con Vulkan; sirve una integrada.
+Hace falta Linux o Windows de 64 bits (x86_64), Git, `curl`, un compilador de C y [Rust](https://rustup.rs) 1.95 o posterior. El panel necesita además una tarjeta gráfica con Vulkan; sirve una integrada. En Windows, los comandos se escriben en Git Bash: ver la [instalación](docs/uso.md#instalación).
 
 1. Descargar el proyecto:
 

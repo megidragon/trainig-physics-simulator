@@ -30,6 +30,11 @@ fn open_with(states: &Path, size: [f32; 2], catalog: Catalog) -> Window {
     open_folder(&experiments(), states, size, catalog)
 }
 
+/// Una ruta que se puede escribir dentro de un archivo, también en Windows.
+fn plain(path: &Path) -> String {
+    path.to_str().unwrap().replace('\\', "/")
+}
+
 fn experiments() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../experimentos")
 }
@@ -312,10 +317,10 @@ fn serve_brain(delay: Duration) -> String {
 fn a_brain_moves_the_body_and_its_session_is_repeated() {
     let states = tempfile::tempdir().unwrap();
     let folder = tempfile::tempdir().unwrap();
-    let root = experiments().join("..").canonicalize().unwrap();
+    let root = experiments().join("..");
     let text = std::fs::read_to_string(root.join("experimentos/07-cerebro.toml")).unwrap();
     let write = |address: &str| {
-        let text = text.replace("..", root.to_str().unwrap()).replace("127.0.0.1:8765", address);
+        let text = text.replace("..", &plain(&root)).replace("127.0.0.1:8765", address);
         std::fs::write(folder.path().join("cerebro.toml"), text).unwrap();
     };
     // El puerto queda libre: nadie escucha.
@@ -365,8 +370,10 @@ impl Drop for Running {
 /// La escena del brazo con su cerebro de ejemplo, de principio a fin.
 #[test]
 fn a_task_shows_when_it_is_done() {
-    let root = experiments().join("..").canonicalize().unwrap();
-    let sample = std::process::Command::new("python3")
+    let root = experiments().join("..");
+    // En Windows, `python3` es un acceso a la tienda aunque Python esté instalado.
+    let python = if cfg!(windows) { "python" } else { "python3" };
+    let sample = std::process::Command::new(python)
         .arg(root.join("ejemplos/cerebro_brazo.py"))
         .args(["--puerto", "0"])
         .stdout(std::process::Stdio::piped())
@@ -380,7 +387,7 @@ fn a_task_shows_when_it_is_done() {
 
     let folder = tempfile::tempdir().unwrap();
     let text = std::fs::read_to_string(root.join("experimentos/08-llevar.toml")).unwrap();
-    let text = text.replace("..", root.to_str().unwrap()).replace("127.0.0.1:8765", address);
+    let text = text.replace("..", &plain(&root)).replace("127.0.0.1:8765", address);
     // En un equipo cargado, un segundo no alcanza para que el panel llegue a mostrarlo.
     let text = text.replace("tras_lograrlo = 1", "tras_lograrlo = 4");
     std::fs::write(folder.path().join("llevar.toml"), text).unwrap();
