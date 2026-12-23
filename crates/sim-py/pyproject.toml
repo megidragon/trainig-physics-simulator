@@ -1,0 +1,10 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "sim-py"
+description = "El simulador, desde Python"
+requires-python = ">=3.12"
+dependencies = ["numpy>=2"]
+dynamic = ["version"]
