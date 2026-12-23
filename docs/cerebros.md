@@ -48,13 +48,13 @@ cargo run --release --bin simulador-cli -- estados/cerebro-externo/minuto.simest
 
 ## Con human-brain-little
 
-> **Sin probar con el cerebro real.** El protocolo y los nombres salen de la documentación y del código de [human-brain-little](https://github.com/megidragon/human-brain-little), y todo se comprobó con un cerebro de ensayo que habla igual. Falta conectar los dos programas de verdad.
-
-Desde la carpeta de ese proyecto, con la red al 5 %:
+Probado con el cerebro real: el [informe](investigacion/09-cerebro-real.md) cuenta qué se midió. Desde la carpeta de [human-brain-little](https://github.com/megidragon/human-brain-little), con la red al 5 %:
 
 ```bash
 python -m cerebro.interfaz --escala 0.05 --puerto 8765 --guardar-en sesiones
 ```
+
+Con una tarjeta NVIDIA conviene `--escala 0.1 --dispositivo gpu`: es una red del doble de tamaño y va tres veces más rápido.
 
 Después se inicia «Cerebro externo», igual que con el ejemplo. Usa [`nervios/humanoide.toml`](../nervios/humanoide.toml), que conecta esto:
 
