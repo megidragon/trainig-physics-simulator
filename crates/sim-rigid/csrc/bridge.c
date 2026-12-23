@@ -6,7 +6,7 @@
 #include <mujoco/mujoco.h>
 
 typedef struct {
-  int nq, nv, nu, nbody, ngeom, njnt, nstate;
+  int nq, nv, nu, nbody, ngeom, njnt, nsensor, nstate;
   double timestep;
 } SbSizes;
 
@@ -24,8 +24,13 @@ typedef struct {
 } SbGeom;
 
 typedef struct {
-  int type, qpos, dof;
+  int type, qpos, dof, limited;
+  double range[2];
 } SbJoint;
+
+typedef struct {
+  int quantity, index, first, len;  // en el orden de Quantity, en sim-core
+} SbChannel;
 
 typedef struct {
   const double* geom_pos;  // ngeom x 3
@@ -66,6 +71,7 @@ void sb_sizes(const mjModel* m, SbSizes* out) {
   out->nbody = (int)m->nbody;
   out->ngeom = (int)m->ngeom;
   out->njnt = (int)m->njnt;
+  out->nsensor = (int)m->nsensor;
   out->nstate = mj_stateSize(m, mjSTATE_INTEGRATION);
   out->timestep = m->opt.timestep;
 }
@@ -96,6 +102,9 @@ void sb_joint(const mjModel* m, int i, SbJoint* out) {
   out->type = m->jnt_type[i];
   out->qpos = m->jnt_qposadr[i];
   out->dof = m->jnt_dofadr[i];
+  out->limited = m->jnt_limited[i];
+  out->range[0] = m->jnt_range[2 * i];
+  out->range[1] = m->jnt_range[2 * i + 1];
 }
 
 // Devuelve 1 y el rango si el actuador tiene límites de control.
@@ -105,7 +114,13 @@ int sb_actuator_range(const mjModel* m, int i, double range[2]) {
   return m->actuator_ctrllimited[i];
 }
 
-const char* sb_actuator_name(const mjModel* m, int i) { return mj_id2name(m, mjOBJ_ACTUATOR, i); }
+int sb_sensor_len(const mjModel* m, int i) { return m->sensor_dim[i]; }
+
+// Tipos de objeto: 0 cuerpo, 1 articulación, 2 sensor, 3 motor. Nulo si no tiene nombre.
+const char* sb_name(const mjModel* m, int kind, int i) {
+  static const int type[] = {mjOBJ_BODY, mjOBJ_JOINT, mjOBJ_SENSOR, mjOBJ_ACTUATOR};
+  return mj_id2name(m, type[kind], i);
+}
 
 int sb_keyframe(const mjModel* m, const char* name) { return mj_name2id(m, mjOBJ_KEY, name); }
 
@@ -130,6 +145,72 @@ int sb_unstable(mjBatch* b, int world) {
 void sb_clear_warnings(mjBatch* b, int world) {
   mjWarningStat* w = mjb_warning(b) + (size_t)world * mjNWARNING;
   for (int i = 0; i < mjNWARNING; i++) w[i] = (mjWarningStat){0, 0};
+}
+
+typedef struct {
+  const SbChannel* channels;
+  int count, width;
+  float* out;  // mundos x width
+} SbRead;
+
+// Suma de las fuerzas normales de los contactos de un cuerpo.
+static mjtNum contact_force(const mjModel* m, const mjData* d, int body) {
+  mjtNum total = 0;
+  for (int i = 0; i < d->ncon; i++) {
+    const int* geom = d->contact[i].geom;
+    int touches = 0;
+    for (int k = 0; k < 2; k++) touches |= geom[k] >= 0 && m->geom_bodyid[geom[k]] == body;
+    if (!touches) continue;
+    mjtNum force[6];
+    mj_contactForce(m, d, i, force);
+    total += force[0];
+  }
+  return total;
+}
+
+static void read_world(const mjModel* m, mjData* d, int world, void* arg) {
+  const SbRead* read = arg;
+  float* out = read->out + (size_t)world * read->width;
+  mj_forward(m, d);
+  int accelerations = 0;
+  for (int c = 0; c < read->count; c++) {
+    const SbChannel* ch = read->channels + c;
+    int i = ch->index;
+    mjtNum buffer[6];
+    const mjtNum* source = buffer;
+    switch (ch->quantity) {
+      case 0: source = d->qpos + m->jnt_qposadr[i]; break;
+      case 1: source = d->qvel + m->jnt_dofadr[i]; break;
+      case 2: source = d->xipos + 3 * i; break;
+      case 3: source = d->xquat + 4 * i; break;
+      case 4:
+      case 5:
+        // MuJoCo entrega primero el giro y después la velocidad.
+        mj_objectVelocity(m, d, mjOBJ_BODY, i, buffer, 0);
+        if (ch->quantity == 4) source = buffer + 3;
+        break;
+      case 6: mj_objectVelocity(m, d, mjOBJ_XBODY, i, buffer, 1); break;
+      case 7:
+        if (!accelerations) mj_rnePostConstraint(m, d);
+        accelerations = 1;
+        mj_objectAcceleration(m, d, mjOBJ_XBODY, i, buffer, 1);
+        source = buffer + 3;
+        break;
+      case 8: buffer[0] = contact_force(m, d, i); break;
+      case 9: source = d->sensordata + m->sensor_adr[i]; break;
+      case 10: source = d->actuator_length + m->actuator_outadr[i]; break;
+      case 11: source = d->actuator_velocity + m->actuator_outadr[i]; break;
+      case 12: source = d->actuator_force + m->actuator_outadr[i]; break;
+    }
+    for (int k = 0; k < ch->len; k++) *out++ = (float)source[ch->first + k];
+  }
+}
+
+// Lee canales de todos los mundos sin guardar nada en ellos: calcular fuerzas modifica el
+// punto de partida del próximo paso, y leer no debe cambiar el resultado.
+int sb_read(mjBatch* b, const SbChannel* channels, int count, int width, float* out) {
+  SbRead read = {channels, count, width, out};
+  return mjb_apply(b, NULL, 0, read_world, &read, 0);
 }
 
 mjData* sb_view_new(const mjModel* m) { return mj_makeData(m); }

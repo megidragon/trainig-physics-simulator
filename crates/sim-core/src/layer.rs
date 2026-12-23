@@ -50,7 +50,7 @@ pub struct LayerContext<'a> {
 ///     }
 /// }
 /// # use sim_core::{Body, BodyBatch, RigidInfo};
-/// # let bodies = vec![Body { mass: 0.0, movable: false }, Body { mass: 2.0, movable: true }];
+/// # let bodies = vec![Body::default(), Body { mass: 2.0, movable: true, ..Default::default() }];
 /// # let info = RigidInfo { worlds: 3, dt: 0.01, bodies, ..Default::default() };
 /// # let state = BodyBatch::new(3, 2);
 /// # let ctx = LayerContext { tick: 0, dt: 0.01, seed: 0, info: &info, bodies: &state };

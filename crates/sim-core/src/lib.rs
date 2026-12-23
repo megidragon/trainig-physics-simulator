@@ -6,6 +6,7 @@
 //! esas fronteras son arreglos contiguos de todos los mundos, sin punteros ni
 //! objetos por cuerpo, para que un backend de GPU pueda implementarlas después.
 
+mod channel;
 mod control;
 mod exchange;
 mod layer;
@@ -15,10 +16,14 @@ mod simulation;
 mod snapshot;
 mod spec;
 
+pub use channel::{Channel, ChannelInfo, Quantity, similar};
 pub use control::{ControlContext, Controller, builtin_controls};
 pub use exchange::{BodyBatch, WrenchBatch};
 pub use layer::{Layer, LayerContext};
-pub use rigid::{Actuator, Body, Geom, RigidBackend, RigidInfo, Shape, Variation, WorldView};
+pub use rigid::{
+    Actuator, Body, Geom, Joint, JointKind, RigidBackend, RigidInfo, Sensor, Shape, Variation,
+    WorldView,
+};
 pub use simulation::Simulation;
 pub use snapshot::{Snapshot, SnapshotHeader};
 pub use spec::{Kind, Param, ParamKind, Params, Spec, Value};

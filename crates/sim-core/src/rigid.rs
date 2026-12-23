@@ -1,6 +1,6 @@
 use anyhow::Result;
 
-use crate::{BodyBatch, WrenchBatch};
+use crate::{BodyBatch, Channel, WrenchBatch};
 
 /// Motor de cuerpos rígidos: la capa base, siempre activa.
 ///
@@ -22,6 +22,10 @@ pub trait RigidBackend: Send {
 
     /// Cuerpos en el instante actual. Exige haber llamado a [`track_bodies`](Self::track_bodies).
     fn bodies(&self) -> &BodyBatch;
+
+    /// Lee `channels` en todos los mundos: una fila por mundo, con los canales seguidos.
+    /// Se calcula sobre una copia, así que leer no altera la simulación.
+    fn read(&mut self, channels: &[Channel], out: &mut [f32]) -> Result<()>;
 
     /// Fija los controles: `mundos × actuadores`.
     fn set_controls(&mut self, controls: &[f32]);
@@ -55,13 +59,17 @@ pub struct RigidInfo {
     pub bodies: Vec<Body>,
     /// Formas que componen los cuerpos: sirven para chocar, dibujar y calcular fuerzas.
     pub geoms: Vec<Geom>,
+    pub joints: Vec<Joint>,
+    /// Sensores que define el modelo.
+    pub sensors: Vec<Sensor>,
     /// Motores o músculos, en el orden de los controles.
     pub actuators: Vec<Actuator>,
 }
 
 /// Cuerpo rígido.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Body {
+    pub name: String,
     /// En kilogramos.
     pub mass: f64,
     /// Si es falso, está fijo al mundo.
@@ -97,6 +105,56 @@ pub struct Geom {
     pub rotation: [f32; 4],
     /// Las invisibles son auxiliares: el visor y el viento las ignoran.
     pub visible: bool,
+}
+
+/// Articulación.
+#[derive(Clone, Debug)]
+pub struct Joint {
+    pub name: String,
+    pub kind: JointKind,
+    /// En radianes o metros, si está limitada.
+    pub range: Option<[f64; 2]>,
+}
+
+/// Qué movimiento permite una articulación.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JointKind {
+    /// Suelto en el espacio: posición y cuaternión.
+    Free,
+    /// Rótula: cuaternión.
+    Ball,
+    /// Se desliza, en metros.
+    Slide,
+    /// Gira, en radianes.
+    Hinge,
+}
+
+impl JointKind {
+    /// Cantidad de valores de su posición y de su velocidad.
+    pub(crate) fn sizes(self) -> [usize; 2] {
+        match self {
+            JointKind::Free => [7, 6],
+            JointKind::Ball => [4, 3],
+            JointKind::Slide | JointKind::Hinge => [1, 1],
+        }
+    }
+
+    pub(crate) fn units(self) -> [&'static str; 2] {
+        match self {
+            JointKind::Free => ["m y cuaternión", "m/s y rad/s"],
+            JointKind::Ball => ["cuaternión", "rad/s"],
+            JointKind::Slide => ["m", "m/s"],
+            JointKind::Hinge => ["rad", "rad/s"],
+        }
+    }
+}
+
+/// Sensor definido en el modelo.
+#[derive(Clone, Debug)]
+pub struct Sensor {
+    pub name: String,
+    /// Cantidad de valores que entrega.
+    pub len: usize,
 }
 
 /// Motor o músculo que mueve una articulación.

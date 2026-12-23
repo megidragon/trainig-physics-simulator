@@ -15,11 +15,11 @@ use std::{
 };
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use ffi::Component;
+use ffi::{Component, Named};
 use glam::{DQuat, DVec3};
 use sim_core::{
-    Actuator, Body, BodyBatch, Geom, RigidBackend, RigidInfo, Shape, Variation, WorldView,
-    WrenchBatch, rng,
+    Actuator, Body, BodyBatch, Channel, Geom, Joint, JointKind, RigidBackend, RigidInfo, Sensor,
+    Shape, Variation, WorldView, WrenchBatch, rng,
 };
 
 const VARIATION_STREAM: u64 = 0x7661_7269_6163;
@@ -360,6 +360,32 @@ impl RigidBackend for Mujoco {
         &self.tracked.as_ref().expect("falta llamar a track_bodies").bodies
     }
 
+    fn read(&mut self, channels: &[Channel], out: &mut [f32]) -> Result<()> {
+        let width: usize = channels.iter().map(|c| c.len).sum();
+        assert_eq!(out.len(), self.info.worlds * width);
+        let channels: Vec<_> = channels
+            .iter()
+            .map(|c| ffi::Channel {
+                quantity: c.quantity as c_int,
+                index: c.index as c_int,
+                first: c.first as c_int,
+                len: c.len as c_int,
+            })
+            .collect();
+        // SAFETY: `out` tiene `mundos × width` valores y cada mundo escribe solo en su fila.
+        // Los canales salen de la descripción de este mismo modelo.
+        let failed = unsafe {
+            ffi::sb_read(
+                self.batch.as_ptr(),
+                channels.as_ptr(),
+                c_int::try_from(channels.len())?,
+                c_int::try_from(width)?,
+                out.as_mut_ptr(),
+            )
+        };
+        self.check(failed)
+    }
+
     fn set_controls(&mut self, controls: &[f32]) {
         let actuators = self.sizes.nu as usize;
         assert_eq!(controls.len(), self.info.worlds * actuators);
@@ -464,6 +490,16 @@ fn message(buffer: &[c_char]) -> String {
 /// Traduce el modelo a la descripción propia. Devuelve también la raíz de cada cuerpo.
 fn describe(model: &Model, sizes: &ffi::Sizes, worlds: usize) -> (RigidInfo, Vec<usize>) {
     let raw = model.0.as_ptr();
+    // Los nombres son opcionales en el modelo. Sin nombre se usa el número de orden.
+    let name = |kind: Named, i: c_int| {
+        // SAFETY: índice dentro de rango. Es nulo si no tiene nombre.
+        let name = unsafe { ffi::sb_name(raw, kind, i) };
+        match name.is_null() {
+            true => i.to_string(),
+            // SAFETY: cadena del modelo, terminada en cero.
+            false => unsafe { CStr::from_ptr(name) }.to_string_lossy().into_owned(),
+        }
+    };
     let bodies: Vec<ffi::Body> = (0..sizes.nbody)
         .map(|i| {
             let mut body = ffi::Body::default();
@@ -496,26 +532,45 @@ fn describe(model: &Model, sizes: &ffi::Sizes, worlds: usize) -> (RigidInfo, Vec
     let actuators = (0..sizes.nu)
         .map(|i| {
             let mut range = [0.0; 2];
-            // SAFETY: índice dentro de rango y nombre nulo si no tiene.
-            unsafe {
-                let limited = ffi::sb_actuator_range(raw, i, range.as_mut_ptr()) != 0;
-                let name = ffi::sb_actuator_name(raw, i);
-                Actuator {
-                    name: if name.is_null() {
-                        format!("actuador {i}")
-                    } else {
-                        CStr::from_ptr(name).to_string_lossy().into_owned()
-                    },
-                    range: limited.then_some(range),
-                }
+            // SAFETY: índice dentro de rango.
+            let limited = unsafe { ffi::sb_actuator_range(raw, i, range.as_mut_ptr()) } != 0;
+            Actuator { name: name(Named::Actuator, i), range: limited.then_some(range) }
+        })
+        .collect();
+    let joints = (0..sizes.njnt)
+        .map(|i| {
+            let mut joint = ffi::Joint::default();
+            // SAFETY: índice dentro de rango.
+            unsafe { ffi::sb_joint(raw, i, &mut joint) };
+            Joint {
+                name: name(Named::Joint, i),
+                kind: match joint.kind {
+                    ffi::JOINT_FREE => JointKind::Free,
+                    ffi::JOINT_BALL => JointKind::Ball,
+                    ffi::JOINT_SLIDE => JointKind::Slide,
+                    _ => JointKind::Hinge,
+                },
+                range: (joint.limited != 0).then_some(joint.range),
             }
+        })
+        .collect();
+    let sensors = (0..sizes.nsensor)
+        .map(|i| Sensor {
+            name: name(Named::Sensor, i),
+            // SAFETY: índice dentro de rango.
+            len: unsafe { ffi::sb_sensor_len(raw, i) } as usize,
         })
         .collect();
     let info = RigidInfo {
         worlds,
         dt: sizes.timestep,
-        bodies: bodies.iter().map(|b| Body { mass: b.mass, movable: b.dofs > 0 }).collect(),
+        bodies: (0..)
+            .zip(&bodies)
+            .map(|(i, b)| Body { name: name(Named::Body, i), mass: b.mass, movable: b.dofs > 0 })
+            .collect(),
         geoms,
+        joints,
+        sensors,
         actuators,
     };
     (info, bodies.iter().map(|b| b.root as usize).collect())

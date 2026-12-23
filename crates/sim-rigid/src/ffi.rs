@@ -19,6 +19,7 @@ pub struct Sizes {
     pub nbody: c_int,
     pub ngeom: c_int,
     pub njnt: c_int,
+    pub nsensor: c_int,
     pub nstate: c_int,
     pub timestep: f64,
 }
@@ -50,6 +51,27 @@ pub struct Joint {
     pub kind: c_int,
     pub qpos: c_int,
     pub dof: c_int,
+    pub limited: c_int,
+    pub range: [f64; 2],
+}
+
+/// Los campos de [`sim_core::Channel`], con la magnitud como número.
+#[repr(C)]
+pub struct Channel {
+    pub quantity: c_int,
+    pub index: c_int,
+    pub first: c_int,
+    pub len: c_int,
+}
+
+/// Tipos de objeto con nombre, en el orden que espera `sb_name`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub enum Named {
+    Body,
+    Joint,
+    Sensor,
+    Actuator,
 }
 
 #[repr(C)]
@@ -75,6 +97,8 @@ pub enum Component {
 
 pub const STAGE_NONE: c_int = 0;
 pub const STAGE_VELOCITY: c_int = 2;
+pub const JOINT_FREE: c_int = 0;
+pub const JOINT_BALL: c_int = 1;
 pub const JOINT_SLIDE: c_int = 2;
 pub const JOINT_HINGE: c_int = 3;
 
@@ -91,7 +115,8 @@ unsafe extern "C" {
     pub fn sb_geom(m: *const Model, i: c_int, out: *mut Geom);
     pub fn sb_joint(m: *const Model, i: c_int, out: *mut Joint);
     pub fn sb_actuator_range(m: *const Model, i: c_int, range: *mut f64) -> c_int;
-    pub fn sb_actuator_name(m: *const Model, i: c_int) -> *const c_char;
+    pub fn sb_sensor_len(m: *const Model, i: c_int) -> c_int;
+    pub fn sb_name(m: *const Model, kind: Named, i: c_int) -> *const c_char;
     pub fn sb_keyframe(m: *const Model, name: *const c_char) -> c_int;
     pub fn sb_batch(
         m: *const Model,
@@ -103,6 +128,13 @@ unsafe extern "C" {
     pub fn sb_state_component(b: *mut Batch, which: Component, size: *mut c_int) -> *mut f64;
     pub fn sb_unstable(b: *mut Batch, world: c_int) -> c_int;
     pub fn sb_clear_warnings(b: *mut Batch, world: c_int);
+    pub fn sb_read(
+        b: *mut Batch,
+        channels: *const Channel,
+        count: c_int,
+        width: c_int,
+        out: *mut f32,
+    ) -> c_int;
     pub fn sb_view_new(m: *const Model) -> *mut Data;
     pub fn sb_view_free(d: *mut Data);
     pub fn sb_view_update(b: *mut Batch, world: c_int, d: *mut Data, out: *mut View);
