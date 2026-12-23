@@ -121,7 +121,7 @@ El suelo está cuadriculado para dar la escala: las líneas finas están cada 10
 
 ### Derecha: medir
 
-Muestra el tiempo simulado, los ticks, la velocidad lograda, los pasos por segundo sumando todos los mundos y los contactos activos. Debajo hay tres gráficos con la historia reciente:
+Muestra el tiempo simulado, los ticks, la velocidad lograda, los pasos por segundo sumando todos los mundos y los contactos activos. Si el experimento define [medidas](experimentos.md#medidasnombre), también aparecen, como si una tarea se logró. Debajo hay tres gráficos con la historia reciente:
 
 - **Altura del centro de masa** y **rapidez**, del primer cuerpo del mundo elegido.
 - **Energía del mundo**, cinética más potencial. Sirve para detectar problemas: sin motores ni viento, no debería aumentar nunca.

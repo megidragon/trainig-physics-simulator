@@ -203,6 +203,7 @@ Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una
 - [x] M1. Agregar una capa incluida requiere tocar un solo lugar además de su crate, y todos los experimentos y estados anteriores se abren igual. Comprobado bit a bit con los seis experimentos.
 - [x] M2. Un cerebro externo mueve un cuerpo durante 60 segundos, y repetir la grabación sin él da el mismo resultado bit a bit. Comprobado con un cerebro de ensayo.
 - [x] M2. Una respuesta lenta del cerebro no cambia el resultado.
+- [x] M2. Un cerebro lleva un objeto a su destino usando solo los nervios, y la escena mide que lo logró. Comprobado con un cerebro de ejemplo que no aprende.
 - [ ] M2. Lo mismo, conectado a human-brain-little.
 - [ ] M3. Un repositorio con un `modulo.toml` se importa desde el panel y su experimento se inicia sin tocar archivos.
 - [ ] M3. Un cuerpo humano con músculos se simula y se ve.
@@ -227,7 +228,7 @@ Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una
 ## Próximos pasos
 
 1. Conectar [human-brain-little](cerebros.md#con-human-brain-little) de verdad, y ajustar los nervios a lo que se observe.
-2. Una escena con un brazo, un objeto y un lugar de destino, con una medida de éxito. Es la base para enseñar a agarrar y mover cosas.
+2. Intentos repetidos en [«Llevar un cubo»](cerebros.md#una-tarea-llevar-un-cubo): empezar otro solo al lograrlo o al agotarse el tiempo, con el cubo en un lugar algo distinto cada vez, y contar los aciertos.
 3. Liberar espacio en disco: PyTorch ocupa varios GB.
 4. Prueba P4: controlar una simulación desde Python.
 5. `sim-env` y el péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.

@@ -16,6 +16,7 @@ Cada decisión indica su estado y **qué la haría cambiar**. Las marcadas como 
 | [D10](#d10-módulos-de-terceros-en-webassembly) | Módulos de terceros en WebAssembly | Aceptada, sin construir |
 | [D11](#d11-los-módulos-describen-su-interfaz) | Los módulos describen su interfaz, no la programan | Aceptada, construida en parte |
 | [D12](#d12-cerebros-externos-por-conexión) | Cerebros externos por conexión, con el simulador como cliente | Aceptada y construida |
+| [D13](#d13-el-éxito-es-una-medida-no-un-premio) | El éxito es una medida, no un premio | Aceptada y construida |
 
 ## D1. Rust como lenguaje del motor
 
@@ -170,3 +171,19 @@ Cada decisión indica su estado y **qué la haría cambiar**. Las marcadas como 
 **No reemplaza a [D7](#d7-entrenamiento-en-python-motor-en-rust).** Para entrenar con miles de mundos, Python usa el motor directamente y sin mensajes.
 
 **Cambiaría si** el texto en JSON fuera el cuello de botella, por ejemplo al enviar imágenes. Alternativa: el mismo protocolo con memoria compartida.
+
+## D13. El éxito es una medida, no un premio
+
+**Decisión.** Un experimento puede declarar **medidores**, que calculan si una tarea se logró y cuánto falta. No premian a nadie: publican canales, y cada quien decide qué hacer con ellos.
+
+**Por qué:**
+
+- Un cerebro como human-brain-little no recibe premios. El archivo de nervios convierte la medida en un sabor, y otro cerebro puede usarla de otra forma.
+- La misma medida sirve para el panel, la ejecución sin visor y, en la fase 2, como recompensa al entrenar en Python.
+- Cambiar el premio no obliga a cambiar la escena.
+
+**Regla.** Una medida depende solo del instante actual. Así no hay nada que guardar en los estados, y medir más o menos veces no cambia el resultado.
+
+**Costo asumido.** No se puede medir lo que exige memoria, como el tiempo que tardó o si alguna vez se logró. Eso queda para quien lee la medida.
+
+**Cambiaría si** varias tareas necesitaran memoria. Entonces los medidores guardarían su estado, como las capas.

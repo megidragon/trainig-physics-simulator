@@ -196,7 +196,7 @@ Hay tres formas de extender el simulador, según qué se quiera añadir:
 | **Código aislado** | Capas, controles, medidores y herramientas de otras personas | Dentro del simulador, en WebAssembly |
 | **Conexión** | Cerebros y programas propios | En otro proceso, por turnos |
 
-Las tres usan los mismos **canales**: nombres estables para cada articulación, sensor, músculo y motor. Las capas y los controles incluidos ya pasan por el **catálogo** de `sim-lab`, el mismo que usarán los módulos, para que no haya dos mecanismos que mantener. Cada pieza se describe a sí misma, y el lector de experimentos y el panel trabajan solo con esa descripción. La conexión con [cerebros](cerebros.md) ya está construida, como un control más.
+Las tres usan los mismos **canales**: nombres estables para cada articulación, sensor, músculo, motor y medida. Las capas, los controles y los medidores incluidos ya pasan por el **catálogo** de `sim-lab`, el mismo que usarán los módulos, para que no haya dos mecanismos que mantener. Cada pieza se describe a sí misma, y el lector de experimentos y el panel trabajan solo con esa descripción. La conexión con [cerebros](cerebros.md) ya está construida, como un control más.
 
 ```mermaid
 graph LR

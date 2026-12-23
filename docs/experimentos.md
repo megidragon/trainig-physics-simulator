@@ -4,7 +4,7 @@ Un experimento son dos archivos de texto:
 
 | Archivo | Carpeta | Qué define |
 |---|---|---|
-| Experimento, `.toml` | `experimentos/` | Cuántos mundos, cómo empiezan, quién mueve el cuerpo y qué capas hay |
+| Experimento, `.toml` | `experimentos/` | Cuántos mundos, cómo empiezan, quién mueve el cuerpo, qué capas hay y qué se mide |
 | Modelo, `.xml` | `modelos/` | El cuerpo y el entorno: formas, masas, articulaciones y motores |
 
 Varios experimentos pueden compartir un modelo. No hay que compilar nada: al guardar el archivo, alcanza con pulsar **Recargar** en el panel.
@@ -131,6 +131,41 @@ Sin `usa`, es la capa que se llama igual que la sección. Las fuerzas de todas s
 
 Con velocidad cero, el aire igual frena lo que se mueve. Para simular en el vacío hay que quitar la sección.
 
+### `[medidas.<nombre>]`
+
+Un **medidor** calcula algo sobre lo que ocurre, sin tocar la física. Se ve en el panel y al terminar sin visor, y un [cerebro](cerebros.md) lo puede sentir como el canal `medida/<nombre>/…`.
+
+El nombre es a elección y `usa` dice qué medidor es, igual que en las capas:
+
+```toml
+[medidas.tarea]
+usa = "llevar"
+objeto = "cubo"
+destino = "destino"
+mano = "agarre"
+```
+
+### Medidor `llevar`
+
+Dice cuánto falta para dejar un objeto en su lugar, y si ya se logró.
+
+| Clave | Si falta | Significado |
+|---|---|---|
+| `objeto` | **obligatoria** | Cuerpo que hay que mover |
+| `destino` | **obligatoria** | Cuerpo que marca dónde tiene que quedar el centro del objeto |
+| `mano` | **obligatoria** | Cuerpo que marca el centro del agarre |
+| `radio` | 0,04 | A cuántos metros del destino se da por bueno |
+| `separacion` | 0,08 | Cuántos metros tiene que apartarse la mano para contar que lo soltó |
+
+| Medida | Qué es |
+|---|---|
+| `mano` | Distancia de la mano al objeto, en metros |
+| `distancia` | Distancia del objeto a su destino, en metros |
+| `altura` | Cuánto más alto que el destino está el objeto, en metros |
+| `logrado` | 1 si el objeto está en su lugar, quieto y sin la mano cerca. Si no, 0 |
+
+Pasar por encima o sostenerlo ahí no cuenta. Tampoco se recuerda: si después el objeto se cae, vuelve a ser 0.
+
 ## Modelos
 
 Los cuerpos usan **MJCF**, el formato de MuJoCo, [documentado en su sitio](https://mujoco.readthedocs.io/en/stable/XMLreference.html). También se pueden cargar archivos URDF. Este es un modelo completo, una pelota que cae:
@@ -183,5 +218,6 @@ El tick es parte del experimento: cambiarlo cambia los resultados. La velocidad 
 | `05-cuadrupedo.toml` | Trote con un ritmo fijo, sin red neuronal | 12 |
 | `06-humanoide.toml` | Movimientos al azar: el punto de partida del aprendizaje | 21 |
 | `07-cerebro.toml` | Un humanoide movido por otro programa. Necesita [un cerebro](cerebros.md) en marcha | 21 |
+| `08-llevar.toml` | Un brazo que tiene que tomar un cubo y dejarlo en una bandeja. También [necesita un cerebro](cerebros.md#una-tarea-llevar-un-cubo) | 11 |
 
 ![Tres pelotas de distinta masa llevadas por el viento](imagenes/viento.webp)

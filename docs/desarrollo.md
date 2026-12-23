@@ -38,7 +38,7 @@ taskset -c 0-7 cargo test --release --workspace -j 8
 
 | Crate | Responsabilidad | Archivos principales |
 |---|---|---|
-| `sim-core` | Contratos y reglas: mundos, tiempo, capas, controles, canales, estados. No conoce MuJoCo ni el panel | `simulation.rs`, `layer.rs`, `control.rs`, `channel.rs`, `rigid.rs`, `snapshot.rs` |
+| `sim-core` | Contratos y reglas: mundos, tiempo, capas, controles, canales, medidores, estados. No conoce MuJoCo ni el panel | `simulation.rs`, `layer.rs`, `control.rs`, `channel.rs`, `meter.rs`, `rigid.rs`, `snapshot.rs` |
 | `sim-rigid` | Capa base con MuJoCo, detrás del contrato `RigidBackend` | `lib.rs`, `csrc/bridge.c` |
 | `sim-air` | Capa de viento | `lib.rs` |
 | `sim-brain` | Conexión con un cerebro externo, archivo de nervios y grabaciones | `brain.rs`, `link.rs`, `nerves.rs`, `recording.rs` |
@@ -52,7 +52,7 @@ Cada crate depende solo de los anteriores en la tabla. `sim-lab` es el único qu
 |---|---|:---:|
 | `experimentos`, `modelos` | Lo que se simula | Sí |
 | `nervios` | Traducción entre un cuerpo y un cerebro | Sí |
-| `ejemplos` | Un cerebro mínimo en Python | Sí |
+| `ejemplos` | Dos cerebros en Python: uno mínimo y otro que resuelve una tarea | Sí |
 | `docs` | Documentación | Sí |
 | `scripts` | Instalación de MuJoCo | Sí |
 | `vendor` | MuJoCo descargado | No |
@@ -99,6 +99,8 @@ Esto vale para una capa que se integra en el simulador. Para que otras personas 
 
 Un **control** nuevo sigue el mismo camino con `Controller`. Los incluidos están en `sim-core/src/control.rs`, y `sim-brain` es el ejemplo de uno que siente el cuerpo.
 
+Un **medidor** nuevo, también, con `Meter`: dice qué canales lee, qué entrega y cómo lo calcula. No puede recordar nada entre ticks, y por eso no ocupa lugar en los estados. El incluido está en `sim-core/src/meter.rs`.
+
 Consejos aprendidos con el viento:
 
 - **Acotar las fuerzas.** Un arrastre fuerte sobre un cuerpo liviano puede invertir su velocidad en un solo tick y hacer explotar la simulación. El viento limita cada fuerza para que, como mucho, iguale la velocidad del aire.
@@ -126,10 +128,10 @@ Lo que habrá que resolver:
 | `sim-rigid/tests/fuerzas.rs` | Cada mundo recibe su fuerza, las velocidades coinciden con el movimiento, errores claros |
 | `sim-rigid/tests/canales.rs` | Lo que se siente coincide con el movimiento, la gravedad y el peso, y leerlo no cambia ni un bit |
 | `sim-brain`, dentro del código | Traducción de los nervios y mensajes de error |
-| `sim-lab/tests/cerebro.rs` | Con un cerebro de ensayo: un minuto repetido bit a bit, lentitud, cortes, estados a mitad de un turno, sesiones que no se traban, y el ejemplo en Python si está instalado |
+| `sim-lab/tests/cerebro.rs` | Con un cerebro de ensayo: un minuto repetido bit a bit, lentitud, cortes, estados a mitad de un turno, sesiones que no se traban. Que medir no cambia nada y llega al cerebro. Con Python instalado, los dos ejemplos: el brazo deja el cubo en su lugar, y repetir la grabación da lo mismo |
 | `sim-lab/tests/fisica.rs` | Caída libre, plano inclinado, energía del péndulo, velocidad límite en el aire, estabilidad del arrastre, equilibrio del cuadrúpedo |
 | `sim-lab/tests/estados.rs` | Mismo resultado con cualquier cantidad de hilos, velocidad o visor; continuar un estado equivale a no parar |
-| `sim-lab/tests/catalogo.rs` | Mensajes de error de capas y controles, la misma capa dos veces, capas agregadas desde fuera y con memoria, configuración de los estados antiguos |
+| `sim-lab/tests/catalogo.rs` | Mensajes de error de capas, medidores y controles, la misma capa dos veces, capas agregadas desde fuera y con memoria, configuración de los estados antiguos |
 | `sim-lab/tests/equipo.rs` | Límite de CPU |
 | `sim-panel`, dentro del código | Cámara, mallas, sombras y formato de números |
 | `sim-panel/tests/panel.rs` | El panel de punta a punta, con clics simulados y sin abrir ventanas. Necesita Vulkan |

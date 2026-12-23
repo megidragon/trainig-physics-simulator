@@ -14,6 +14,7 @@ Cada fenómeno físico (suelo, agua, clima, química) es una capa independiente.
 - Permite tener varios experimentos abiertos, cada uno a su velocidad: cámara lenta, tiempo real, sin límite o tick a tick.
 - Guarda estados completos y continúa desde ellos con resultado idéntico, bit a bit.
 - Se conecta con un cerebro que vive en otro programa, y repite sus sesiones sin él.
+- Mide si una tarea se logró, como llevar un objeto a su destino.
 - Da el mismo resultado con cualquier velocidad y cantidad de hilos, con visor o sin él.
 
 ## Inicio rápido
@@ -63,6 +64,7 @@ La [guía de uso](docs/uso.md) explica el panel, los estados guardados, cómo li
 | Cuadrúpedo al trote | Marcha con un ritmo fijo, sin red neuronal |
 | Humanoide sin entrenar | Movimientos al azar: el punto de partida del aprendizaje |
 | Cerebro externo | Un humanoide movido por otro programa. Incluye uno de ejemplo en Python |
+| Llevar un cubo | Un brazo que toma un cubo y lo deja en una bandeja, con una medida de éxito |
 
 Son archivos de texto. Para crear uno propio no hace falta programar ni compilar: ver [Crear experimentos](docs/experimentos.md).
 

@@ -4,6 +4,7 @@ Un **cerebro** es otro programa que siente un cuerpo simulado y lo mueve. Puede 
 
 - [Probarlo en un minuto](#probarlo-en-un-minuto)
 - [Con human-brain-little](#con-human-brain-little)
+- [Una tarea: llevar un cubo](#una-tarea-llevar-un-cubo)
 - [El experimento](#el-experimento)
 - [Los nervios](#los-nervios)
 - [Canales](#canales)
@@ -66,6 +67,56 @@ Después se inicia «Cerebro externo», igual que con el ejemplo. Usa [`nervios/
 El humanoide incluido es sencillo: no tiene cuello, muñecas ni dedos, y usa motores en lugar de músculos. Lo que el cerebro ordene a las partes que faltan se ignora.
 
 **Qué esperar.** Ese cerebro empieza sin saber moverse, y aprende de lo que siente. No recibe premios ni castigos del simulador: su protocolo no los tiene, así que lo bueno y lo malo tienen que llegarle por los sentidos, como el gusto o el dolor.
+
+## Una tarea: llevar un cubo
+
+«Llevar un cubo» es una escena para enseñar a agarrar y mover cosas: un brazo derecho con mano, un cubo y una bandeja donde hay que dejarlo. El panel muestra cuánto falta y si se logró.
+
+![El brazo lleva el cubo a la bandeja](imagenes/llevar.webp)
+
+**La tarea se puede hacer.** El proyecto incluye un cerebro que la resuelve en unos 5 segundos:
+
+```bash
+python3 ejemplos/cerebro_brazo.py
+```
+
+```bash
+cargo run --release --bin simulador-cli -- experimentos/08-llevar.toml --segundos 8
+```
+
+```text
+Mano al objeto: 0.181 m
+Objeto al destino: 0.010 m
+Altura sobre el destino: -0.000 m
+Logrado: en 1 de 1
+```
+
+No aprende: sigue una lista de posturas escritas a mano, y sabe de antemano dónde está el cubo. Sirve para comprobar la escena y como muestra de un intento que sale bien.
+
+**El cuerpo** está simplificado. El torso no se mueve, y el hombro, el codo, la muñeca y los dedos giran en un mismo plano, así que alcanza con cuatro movimientos: hombro, codo, muñeca y dedos. [`nervios/brazo.toml`](../nervios/brazo.toml) usa los nombres de human-brain-little:
+
+| El cerebro siente | El cerebro mueve |
+|---|---|
+| Ángulo y velocidad de `hombro_D`, `codo_D`, `muneca_D` y `dedos_mano_D` | El par de esas cuatro |
+| Presión en la palma, los dedos y el pulgar. Desde unos 60 N, duele | |
+| Giro y aceleración de la cabeza | |
+| Sabor dulce mientras el cubo está bien puesto | |
+
+**El premio es el sabor dulce.** Llega solo al terminar, y un cerebro que empieza de cero puede no encontrarlo nunca por casualidad. Se puede dar una pista cambiando una línea de los nervios, para que el sabor crezca a medida que el cubo se acerca:
+
+```toml
+"gusto.dulce" = { de = "medida/tarea/distancia", rango = [0.0, 0.15], a = [1, 0] }
+```
+
+O para enseñar primero algo más fácil, acercar la mano al cubo:
+
+```toml
+"gusto.dulce" = { de = "medida/tarea/mano", rango = [0.0, 0.12], a = [1, 0] }
+```
+
+**Para repetir intentos**, se deja el cerebro en marcha y se ejecuta otra vez el simulador, o se pulsa **Reiniciar** en el panel. El cuerpo empieza de nuevo y el cerebro conserva lo que vivió.
+
+> **Qué no se sabe.** Nadie probó todavía si human-brain-little aprende esta tarea. Agarrar es difícil de aprender para cualquier red, y ese cerebro tampoco ve: conoce el cubo solo por el tacto.
 
 ## El experimento
 
@@ -143,6 +194,7 @@ cargo run --release --bin simulador-cli -- experimentos/07-cerebro.toml --canale
 | `cuerpo/<n>/contacto` | Con cuánta fuerza lo aprieta todo lo que toca | N |
 | `sensor/<n>` | Un sensor definido en el modelo | La del sensor |
 | `musculo/<n>/largo`, `…/velocidad`, `…/fuerza` | Lo que sienten el músculo y su tendón. En un motor, el ángulo y el par | m, m/s, N |
+| `medida/<n>/<medida>` | Lo que calcula un [medidor](experimentos.md#medidasnombre) del experimento | La de la medida |
 | `motor/<n>` | Orden a un motor o músculo. El único que se escribe | La del motor |
 
 `<n>` es el nombre que tiene en el modelo o, si no tiene, su número de orden. Solo se calculan los canales que usa el archivo de nervios, y leerlos no altera la simulación.
@@ -183,7 +235,7 @@ archivo = "../estados/cerebro-externo/minuto.simestado"
 
 ## Escribir un cerebro propio
 
-[`ejemplos/cerebro_minimo.py`](../ejemplos/cerebro_minimo.py) es un punto de partida completo, en unas 100 líneas. Cualquier programa que responda a estos mensajes sirve: otra red, un control clásico o una persona con un mando.
+[`ejemplos/cerebro_minimo.py`](../ejemplos/cerebro_minimo.py) es un punto de partida completo, en unas 100 líneas. [`cerebro_brazo.py`](../ejemplos/cerebro_brazo.py) parte de él para resolver una tarea. Cualquier programa que responda a estos mensajes sirve: otra red, un control clásico o una persona con un mando.
 
 Es una conexión TCP con un objeto JSON por línea, en UTF-8, y una respuesta por cada pedido. **El cerebro es el servidor y el simulador es el cliente.**
 

@@ -186,7 +186,7 @@ Cada cosa que se puede leer o mover tiene un nombre estable, una unidad y un tam
 | `sensor/palma` | Un sensor definido en el modelo: tacto, aceleración, fuerza | La del sensor |
 | `musculo/soleo/largo`, `…/velocidad`, `…/fuerza` | Lo que sienten el huso muscular y el tendón | m, m/s, N |
 | `motor/soleo` | Orden a un motor o músculo. El único que se escribe | La del motor |
-| `medida/columna/cuerpos-dentro` | Lo que calcula una capa o un medidor. Todavía no existe | La declarada |
+| `medida/columna/cuerpos-dentro` | Lo que calcula un medidor. Las de las capas todavía no existen | La declarada |
 
 Los usan todos por igual: módulos, cerebros externos, gráficos, exportaciones y, más adelante, el entrenamiento en Python. Por eso conectar una herramienta nueva es elegir canales, no escribir un adaptador para cada caso.
 
