@@ -4,12 +4,14 @@
 //! [arXiv 2205.14920](https://arxiv.org/abs/2205.14920). El artículo no trae tablas: se midieron
 //! sobre sus figuras, que son vectoriales, o por el color en el mapa de la figura 7.
 
+mod comun;
+
 use std::{
     f32::consts::{FRAC_PI_4, PI},
     fs,
-    path::Path,
 };
 
+use comun::{experiment, folder};
 use sim_core::{
     Body, BodyBatch, Geom, Layer, LayerContext, RigidInfo, Shape, Simulation, WorldView,
     WrenchBatch,
@@ -338,10 +340,7 @@ fn a_loaded_foot_does_not_bounce() {
 /// El cuadrúpedo se para sobre la arena, y se hunde más si es más blanda.
 #[test]
 fn the_quadruped_stands_on_sand() {
-    let model = fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modelos/cuadrupedo.xml"),
-    )
-    .unwrap();
+    let model = fs::read_to_string(folder().join("../modelos/cuadrupedo.xml")).unwrap();
     // El suelo rígido, un metro más abajo: solo lo sostiene la arena.
     let (floor, deeper) = ("type=\"plane\"", "type=\"plane\" pos=\"0 0 -1\"");
     assert_eq!(model.matches(floor).count(), 1);
@@ -368,4 +367,20 @@ fn the_quadruped_stands_on_sand() {
     let (hard, soft) = (height(0.6), height(0.3));
     assert!(hard > 0.25, "se cayó: {hard}");
     assert!(soft < hard - 0.005, "la blanda lo sostiene igual: {soft} y {hard}");
+}
+
+/// Lo que promete la descripción del experimento incluido.
+#[test]
+fn the_included_sandbox() {
+    let mut s = experiment("12-arena.toml").build(&Catalog::builtin()).unwrap();
+    s.advance(2500).unwrap();
+    let height = view(&mut s, 0).positions.iter().map(|p| p[2]).collect::<Vec<_>>();
+    // Las dos primeras formas son la superficie y el fondo.
+    let [stone, wood, steel, flat, _, upright, dragged] = height[2..] else {
+        panic!("cambiaron las formas: {height:?}")
+    };
+    assert!(steel < stone - 0.03 && stone < wood - 0.03, "bolas a {steel}, {stone} y {wood}");
+    // Miden 24 cm de lado y 4 de espesor: se compara lo que entró el borde más bajo.
+    assert!(upright - 0.12 < 2.0 * (flat - 0.02), "de canto a {upright} y de plano a {flat}");
+    assert!(dragged > 0.0, "la enterrada sigue a {dragged}");
 }
