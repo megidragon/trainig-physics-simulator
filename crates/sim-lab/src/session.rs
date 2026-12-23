@@ -212,6 +212,7 @@ struct Runner {
 impl Runner {
     fn run(&mut self, commands: Receiver<Command>) {
         loop {
+            let before = self.running || self.steps > 0;
             let mut wait = None;
             if self.running {
                 wait = self.advance();
@@ -219,7 +220,12 @@ impl Runner {
                 let done = self.tick(self.steps);
                 self.steps = self.steps.saturating_sub(done);
             }
-            let command = match (self.running || self.steps > 0, wait) {
+            let busy = self.running || self.steps > 0;
+            if before && !busy {
+                // Se detuvo sola, por un error o porque terminó, y ahora va a esperar.
+                self.publish(true);
+            }
+            let command = match (busy, wait) {
                 // En pausa no se consume CPU.
                 (false, _) => match commands.recv() {
                     Ok(command) => Some(command),

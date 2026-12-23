@@ -387,8 +387,10 @@ impl Panel {
                         dismissed = Some(i);
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        ui.add(egui::Label::new(&message.text).truncate())
-                            .on_hover_text(&message.text);
+                        let label = egui::Label::new(&message.text);
+                        // Un error dice qué hacer, y tiene que leerse entero.
+                        let label = if message.error { label.wrap() } else { label.truncate() };
+                        ui.add(label).on_hover_text(&message.text);
                     });
                 });
             });
@@ -443,9 +445,12 @@ impl Panel {
                     ui.add(egui::Label::new(RichText::new(&state.name).strong()).truncate());
                     ui.small(
                         RichText::new(format!(
-                            "{} s simulados, {} mundos, {}",
+                            "{} s simulados, {}, {}",
                             decimal(state.time, 2),
-                            thousands(state.experiment.mundos as u64),
+                            match state.experiment.mundos {
+                                1 => "1 mundo".to_owned(),
+                                n => format!("{} mundos", thousands(n as u64)),
+                            },
                             ago(state.created)
                         ))
                         .color(theme::MUTED),

@@ -212,7 +212,7 @@ fn a_lost_connection_can_be_resumed() {
 #[test]
 fn problems_are_explained() {
     let nobody = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string();
-    assert!(error(&nobody).contains("¿Está en marcha?"));
+    assert!(error(&nobody).contains("¿está en marcha?"));
     assert!(error("cerebro").contains("no es una dirección"));
     assert!(error(&serve(|_| Some(json!({ "hola": 1 })))).contains("no es un cerebro"));
 
@@ -302,6 +302,24 @@ fn a_session_does_not_go_back_but_starts_again() {
     session.send(Command::Reset);
     session.send(Command::Step(40));
     until(&session, "el reinicio", |s| s.tick == 40);
+}
+
+/// Al terminar sola, la sesión publica dónde quedó y que está en pausa.
+#[test]
+fn a_recording_ends_in_pause() {
+    let folder = tempfile::tempdir().unwrap();
+    let store = StateStore::new(folder.path());
+    let mind = Mind::new(0);
+    let e = experiment(&serve(move |m| Some(mind.answer(m))));
+    let mut s = e.build(&Catalog::builtin()).unwrap();
+    s.advance(100).unwrap();
+    let saved = store.save("cien", &e, &mut s).unwrap();
+    let (e, s) = open_recording(&saved.path, &Catalog::builtin()).unwrap();
+    let session = Session::start(e, s, store, || {}).unwrap();
+    session.send(Command::Pace(Pace::Free));
+    session.send(Command::Play);
+    until(&session, "el final", |s| !s.running && s.tick == 100);
+    assert!(session.status().notices.back().unwrap().text.contains("terminó"));
 }
 
 /// El ejemplo que se ofrece a quien quiera escribir su propio cerebro.

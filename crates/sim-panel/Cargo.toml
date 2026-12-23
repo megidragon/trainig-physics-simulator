@@ -25,5 +25,6 @@ egui_plot.workspace = true
 glam.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 egui_kittest.workspace = true
 tempfile.workspace = true

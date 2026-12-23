@@ -6,7 +6,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use sim_core::WorldView;
+use sim_core::{RigidInfo, WorldView};
 use sim_lab::{Catalog, Experiment, StateStore, machine, open_recording, open_state};
 
 const HELP: &str = "\
@@ -17,6 +17,7 @@ Uso: simulador-cli <experimento.toml | estado.simestado> [opciones]
   --mundos N      reemplaza la cantidad de mundos del experimento
   --semilla N     reemplaza la semilla del experimento
   --guardar NOMBRE  guarda el estado final en la carpeta estados/
+  --canales       muestra lo que se puede sentir y mover, sin simular
   --repetir       repite la sesión de un cerebro desde el principio, sin él.
                   Sin --segundos ni --ticks, hasta el final";
 
@@ -24,7 +25,8 @@ fn main() -> Result<()> {
     let budget = machine::apply_local_settings(".".as_ref())?;
     let mut args = std::env::args().skip(1);
     let (mut source, mut seconds, mut ticks) = (None, None, None);
-    let (mut worlds, mut seed, mut save, mut repeat) = (None, None, None, false);
+    let (mut worlds, mut seed, mut save) = (None, None, None);
+    let (mut repeat, mut channels) = (false, false);
     while let Some(arg) = args.next() {
         let mut value = || args.next().with_context(|| format!("falta el valor de {arg}"));
         match arg.as_str() {
@@ -38,6 +40,7 @@ fn main() -> Result<()> {
             "--semilla" => seed = Some(value()?.parse::<u64>().context("--semilla")?),
             "--guardar" => save = Some(value()?),
             "--repetir" => repeat = true,
+            "--canales" => channels = true,
             other if other.starts_with('-') => bail!("opción desconocida: {other}\n\n{HELP}"),
             _ if source.is_none() => source = Some(PathBuf::from(&arg)),
             other => bail!("argumento de más: {other}\n\n{HELP}"),
@@ -57,9 +60,18 @@ fn main() -> Result<()> {
         let mut experiment = Experiment::load(&source, &catalog)?;
         experiment.mundos = worlds.unwrap_or(experiment.mundos);
         experiment.semilla = seed.unwrap_or(experiment.semilla);
+        if channels {
+            // Sirve para escribir los nervios, así que no puede necesitarlos.
+            experiment.control = Default::default();
+        }
         let simulation = experiment.build(&catalog)?;
         (experiment, simulation)
     };
+
+    if channels {
+        print_channels(simulation.info());
+        return Ok(());
+    }
 
     let (dt, count) = (simulation.info().dt, simulation.info().worlds);
     let total = match (ticks, seconds) {
@@ -68,8 +80,9 @@ fn main() -> Result<()> {
         (None, seconds) => (seconds.unwrap_or(10.0) / dt).round().max(0.0) as u64,
     };
     println!(
-        "{}: {count} mundos, tick de {} ms, {} de {} hilos",
+        "{}: {count} {}, tick de {} ms, {} de {} hilos",
         experiment.nombre,
+        if count == 1 { "mundo" } else { "mundos" },
         dt * 1e3,
         budget.allowed,
         budget.total
@@ -132,4 +145,18 @@ fn main() -> Result<()> {
         }
     }
     outcome
+}
+
+fn print_channels(info: &RigidInfo) {
+    println!("Se puede sentir (canal, cantidad de valores, unidad):");
+    for channel in info.channels() {
+        println!("  {}  {}  {}", channel.name, channel.channel.len, channel.unit);
+    }
+    println!("\nSe puede mover (motor, orden mínima y máxima):");
+    for actuator in &info.actuators {
+        match actuator.range {
+            Some([low, high]) => println!("  motor/{}  {low} a {high}", actuator.name),
+            None => println!("  motor/{}  sin límite", actuator.name),
+        }
+    }
 }

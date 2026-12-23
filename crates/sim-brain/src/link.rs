@@ -38,7 +38,7 @@ impl Link {
         }
         match last {
             Some(error) => Err(error).with_context(|| {
-                format!("no se pudo conectar con el cerebro en {address}. ¿Está en marcha?")
+                format!("no se pudo conectar con el cerebro en {address} (¿está en marcha?)")
             }),
             None => bail!("«{address}» no lleva a ningún equipo"),
         }

@@ -3,12 +3,15 @@
 //! Con `CAPTURAS=carpeta` guarda además una imagen de cada paso.
 
 use std::{
+    io::{BufRead, BufReader, Write},
+    net::TcpListener,
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
 use egui::accesskit::Role;
 use egui_kittest::{Harness, kittest::Queryable};
+use serde_json::{Value as Json, json};
 use sim_core::{Kind, Layer, LayerContext, Param, ParamKind, Spec, Value, WrenchBatch};
 use sim_lab::{Catalog, StateStore, machine::CpuBudget};
 use sim_panel::{Folders, Panel};
@@ -24,10 +27,15 @@ fn open_sized(states: &Path, size: [f32; 2]) -> Window {
 }
 
 fn open_with(states: &Path, size: [f32; 2], catalog: Catalog) -> Window {
-    let folders = Folders {
-        experiments: Path::new(env!("CARGO_MANIFEST_DIR")).join("../../experimentos"),
-        states: states.to_owned(),
-    };
+    open_folder(&experiments(), states, size, catalog)
+}
+
+fn experiments() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../experimentos")
+}
+
+fn open_folder(experiments: &Path, states: &Path, size: [f32; 2], catalog: Catalog) -> Window {
+    let folders = Folders { experiments: experiments.to_owned(), states: states.to_owned() };
     let budget = CpuBudget { allowed: 2, total: 16 };
     Harness::builder()
         .with_size(size)
@@ -105,7 +113,12 @@ fn run_save_and_return() {
     assert!(saved.tick > 300, "avanzó {} ticks en más de dos segundos", saved.tick);
 
     click(&mut window, "Avanzar");
-    wait_label(&mut window, &format!("{}", saved.tick + 10));
+    let tick = saved.tick + 10;
+    let shown = match tick {
+        0..1000 => tick.to_string(),
+        _ => format!("{}\u{202F}{:03}", tick / 1000, tick % 1000),
+    };
+    wait_label(&mut window, &shown);
     capture(&mut window, "3-guardado");
 
     click(&mut window, "Volver aquí");
@@ -259,6 +272,79 @@ fn a_new_layer_appears_with_its_controls() {
 }
 
 /// Con la ventana en su tamaño mínimo, los controles siguen a la vista.
+/// Un cerebro que mece el cuerpo, en un puerto libre.
+fn serve_brain(delay: Duration) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let lines = BufReader::new(stream.try_clone().unwrap()).lines();
+            for (turn, line) in lines.map_while(Result::ok).enumerate() {
+                let message: Json = serde_json::from_str(&line).unwrap();
+                let mut answer =
+                    json!({ "tipo": "manifiesto", "interfaz": "cerebro", "version": 1 });
+                if message["tipo"] == "paso" {
+                    std::thread::sleep(delay);
+                    let joints = message["obs"]["articulaciones"].as_object().unwrap().keys();
+                    let torque = json!({ "par": 0.4 * (turn as f64 * 0.1).sin() });
+                    let action: serde_json::Map<_, _> =
+                        joints.map(|joint| (joint.clone(), torque.clone())).collect();
+                    answer = json!({ "tipo": "accion", "articulaciones": action });
+                }
+                if stream.write_all(format!("{answer}\n").as_bytes()).is_err() {
+                    break;
+                }
+            }
+        }
+    });
+    address
+}
+
+#[test]
+fn a_brain_moves_the_body_and_its_session_is_repeated() {
+    let states = tempfile::tempdir().unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let root = experiments().join("..").canonicalize().unwrap();
+    let text = std::fs::read_to_string(root.join("experimentos/07-cerebro.toml")).unwrap();
+    let write = |address: &str| {
+        let text = text.replace("..", root.to_str().unwrap()).replace("127.0.0.1:8765", address);
+        std::fs::write(folder.path().join("cerebro.toml"), text).unwrap();
+    };
+    // El puerto queda libre: nadie escucha.
+    write(&TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string());
+    let mut window = open_folder(folder.path(), states.path(), [1440.0, 900.0], Catalog::builtin());
+    window.run_steps(3);
+    click(&mut window, "Iniciar simulación");
+    wait_label(&mut window, "¿está en marcha?");
+    wait_label(&mut window, "▶ Continuar");
+    wait_label(&mut window, "Cerebro sin conectar");
+    capture(&mut window, "8-sin-cerebro");
+    click(&mut window, "Cerrar aviso");
+    click(&mut window, "Cerrar Cerebro externo");
+
+    write(&serve_brain(Duration::from_millis(30)));
+    click(&mut window, "Recargar");
+    start(&mut window);
+    run_for(&mut window, 2.0);
+    wait_label(&mut window, "Se lo espera");
+    capture(&mut window, "9-cerebro");
+    click(&mut window, "⏸ Pausar");
+    click(&mut window, "Guardar");
+    wait_label(&mut window, "Estado guardado en");
+    let saved = StateStore::new(states.path()).list().0.remove(0);
+    assert!(saved.tick > 50, "{}", saved.tick);
+    // No se puede volver atrás con un cerebro en marcha.
+    assert!(window.query_by_label("Volver aquí").is_none());
+
+    click(&mut window, "Repetir");
+    wait_label(&mut window, "Cerebro externo 2");
+    wait_label(&mut window, "La grabación terminó");
+    wait_label(&mut window, "▶ Continuar");
+    wait_label(&mut window, "Repite una grabación");
+    capture(&mut window, "10-repeticion");
+}
+
 #[test]
 fn fits_in_the_smallest_window() {
     let states = tempfile::tempdir().unwrap();

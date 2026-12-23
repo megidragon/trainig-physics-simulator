@@ -2794,6 +2794,7 @@ dependencies = [
  "egui_kittest",
  "egui_plot",
  "glam",
+ "serde_json",
  "sim-core",
  "sim-lab",
  "tempfile",
