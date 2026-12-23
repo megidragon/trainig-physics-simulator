@@ -170,8 +170,15 @@ Sin `usa`, es la capa que se llama igual que la sección. Las fuerzas de todas s
 | `velocidad` | `[0, 0, 0]` | Hacia dónde sopla, en m/s: `[x, y, z]`, con z hacia arriba |
 | `densidad` | 1,204 | Densidad del aire en kg/m³. La del nivel del mar a 20 °C |
 | `arrastre` | 0,47 | Coeficiente de arrastre. El de una esfera lisa |
+| `exponente` | 0 | De 0 a 1. Cero da viento uniforme. Con 0,2 el viento medio disminuye al acercarse al suelo |
+| `altura` | 10 | Altura positiva en metros a la que se alcanza la velocidad indicada |
+| `turbulencia` | 0 | Desviación típica longitudinal en m/s. Cero desactiva la turbulencia |
+| `escala` | 10 | Longitud positiva en metros. Cuanto mayor sea, más lentas serán las fluctuaciones |
+| `rafaga` | 0 | Aumento máximo en m/s. Cero desactiva las ráfagas |
+| `frecuencia` | 0,2 | Tasa de inicio por segundo mientras no hay otra ráfaga |
+| `duracion` | 1 | Duración positiva de cada ráfaga en segundos |
 
-Con velocidad cero, el aire igual frena lo que se mueve. Para simular en el vacío hay que quitar la sección.
+La [turbulencia y las ráfagas](investigacion/06-atmosfera.md#v1-en-detalle) siguen la dirección del viento o el eje +x si está en calma. Con velocidad cero, el aire igual frena lo que se mueve. Para simular en el vacío hay que quitar la sección.
 
 ### `[capas.agua]`
 
@@ -336,6 +343,7 @@ El tick es parte del experimento: cambiarlo cambia los resultados. La velocidad 
 | `07-cerebro.toml` | Un humanoide movido por otro programa. Necesita [un cerebro](cerebros.md) en marcha | 21 |
 | `08-llevar.toml` | Un brazo que tiene que tomar un cubo y dejarlo en una bandeja, una y otra vez. También [necesita un cerebro](cerebros.md#una-tarea-llevar-un-cubo) | 11 |
 | `09-agua.toml` | Tres esferas en una corriente. Una flota, otra queda suspendida y la tercera se hunde | |
+| `10-rafagas.toml` | Pelotas a distintas alturas con turbulencia y ráfagas | |
 | `11-musculos.toml` | Un brazo con huesos y músculos que levanta una pesa con un ritmo fijo | 6 |
 | `13-carro.toml` | Un péndulo casi vertical sobre un carro que va y viene | 1 |
 | `14-saltador.toml` | Una pata que se recoge y se estira para saltar | 2 |

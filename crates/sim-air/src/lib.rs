@@ -1,4 +1,4 @@
-//! Capa de atmósfera. Nivel V0: viento constante con arrastre cuadrático.
+//! Capa de atmósfera. Viento constante o variable con arrastre cuadrático.
 //!
 //! Sobre cada forma actúa `F = ½·ρ·Cd·A·|v|·v`, donde `v` es la velocidad del aire respecto
 //! de esa forma y `A` el área que ofrece en esa dirección. Se aplica en el centro de la
@@ -8,11 +8,13 @@
 
 use std::f32::consts::PI;
 
+mod weather;
 use glam::{Quat, Vec3};
 use rayon::prelude::*;
 use sim_core::{
     Geom, Kind, Layer, LayerContext, Param, ParamKind, RigidInfo, Shape, Spec, WrenchBatch,
 };
+use weather::Weather;
 
 /// La capa de viento, como pieza elegible en un experimento.
 pub fn wind() -> Kind<dyn Layer> {
@@ -32,6 +34,23 @@ pub fn wind() -> Kind<dyn Layer> {
             Param::new("arrastre", "Arrastre", ParamKind::POSITIVE)
                 .default(0.47)
                 .help("El de una esfera lisa es 0,47"),
+            Param::new("exponente", "Exponente", ParamKind::FRACTION)
+                .default(0.)
+                .help("Cero mantiene el viento uniforme"),
+            Param::new("altura", "Altura de referencia", ParamKind::POSITIVE)
+                .default(10.)
+                .unit("m"),
+            Param::new("turbulencia", "Turbulencia", ParamKind::POSITIVE)
+                .default(0.)
+                .unit("m/s")
+                .help("Desviación típica longitudinal"),
+            Param::new("escala", "Escala", ParamKind::POSITIVE).default(10.).unit("m"),
+            Param::new("rafaga", "Ráfaga", ParamKind::POSITIVE)
+                .default(0.)
+                .unit("m/s")
+                .help("Aumento máximo de velocidad"),
+            Param::new("frecuencia", "Frecuencia", ParamKind::POSITIVE).default(0.2).unit("1/s"),
+            Param::new("duracion", "Duración", ParamKind::POSITIVE).default(1.).unit("s"),
         ],
     };
     Kind::new(spec, |params, info| -> anyhow::Result<Box<dyn Layer>> {
@@ -40,7 +59,9 @@ pub fn wind() -> Kind<dyn Layer> {
             density: params.number("densidad") as f32,
             drag: params.number("arrastre") as f32,
         };
-        Ok(Box::new(Wind::new(config, info)))
+        let mut wind = Wind::new(config, info);
+        wind.weather = Weather::new(params, config.velocity.into(), info.dt, info.worlds)?;
+        Ok(Box::new(wind))
     })
     .expect("la descripción incluida es válida")
 }
@@ -60,6 +81,7 @@ pub struct WindConfig {
 pub struct Wind {
     config: WindConfig,
     surfaces: Vec<Surface>,
+    weather: Weather,
 }
 
 struct Surface {
@@ -98,18 +120,34 @@ impl Wind {
                 }
             })
             .collect();
-        Self { config, surfaces }
+        Self { config, surfaces, weather: Weather::default() }
     }
 }
 
 impl Layer for Wind {
+    fn reset(&mut self) {
+        self.weather.reset();
+    }
+    fn restart(&mut self, world: usize) {
+        self.weather.restart(world);
+    }
+    fn save(&self) -> Vec<u8> {
+        self.weather.save()
+    }
+    fn restore(&mut self, data: &[u8]) -> anyhow::Result<()> {
+        self.weather.restore(data)
+    }
+
     fn step(&mut self, ctx: &LayerContext, wrench: &mut WrenchBatch) -> anyhow::Result<()> {
+        self.weather.advance(ctx);
+        let weather = &self.weather;
         let bodies = ctx.bodies;
         let wind = Vec3::from(self.config.velocity);
         let pressure = 0.5 * self.config.density * self.config.drag;
         let surfaces = &self.surfaces;
         wrench.values.par_chunks_mut(wrench.bodies).with_min_len(64).enumerate().for_each(
             |(world, row)| {
+                let extra = weather.disturbance(world);
                 for s in surfaces {
                     let i = world * bodies.bodies + s.body;
                     let [w, x, y, z] = bodies.rotation[i];
@@ -117,7 +155,7 @@ impl Layer for Wind {
                     let arm = rotation * s.offset;
                     let own =
                         Vec3::from(bodies.linear[i]) + Vec3::from(bodies.angular[i]).cross(arm);
-                    let relative = wind - own;
+                    let relative = weather.velocity(wind, bodies.com[i][2] + arm.z, extra) - own;
                     let speed = relative.length();
                     if speed < 1e-6 {
                         continue;
