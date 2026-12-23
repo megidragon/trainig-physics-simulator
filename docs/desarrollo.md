@@ -3,6 +3,7 @@
 Para quien vaya a modificar el simulador o agregarle capas. El porqué del diseño está en [Arquitectura](arquitectura.md) y [Decisiones](decisiones.md).
 
 - [Comandos](#comandos)
+- [Integración continua](#integración-continua)
 - [Organización del código](#organización-del-código)
 - [Qué pasa en cada tick](#qué-pasa-en-cada-tick)
 - [Reglas que no se pueden romper](#reglas-que-no-se-pueden-romper)
@@ -27,12 +28,31 @@ La instalación es la de la [guía de uso](uso.md#instalación). Todo se compila
 | Documentación del código, en el navegador | `cargo doc --release --workspace --no-deps --open` |
 | Medir el rendimiento de la base | `cargo run --release -p sim-rigid --example p1_lotes modelos/humanoide.xml` |
 | Medir cuánto cuesta una capa | `cargo run --release -p sim-lab --example costo_capas` |
+| Fotografiar una escena o una sesión grabada, sin abrir ventanas | `cargo run --release -p sim-panel --example foto -- experimentos/11-musculos.toml foto.png --en 0,0.6,1.2` |
 
 `simulador.local.toml` no limita a las pruebas ni a la compilación. Para usar solo una parte de la CPU, se antepone `taskset` con los hilos permitidos y se indica `-j`:
 
 ```bash
 taskset -c 0-7 cargo test --release --workspace -j 8
 ```
+
+## Integración continua
+
+El [flujo de GitHub Actions](../.github/workflows/ci.yml) comprueba cada envío al repositorio y las propuestas de cambio a `main`. La [insignia del README](https://github.com/megidragon/trainig-physics-simulator/actions/workflows/ci.yml) muestra el resultado de `main`. Para revisar una rama, abre su ejecución en la pestaña **Actions** y busca el primer paso que falló.
+
+Se usa Ubuntu 24.04 con Rust 1.95.0 y las versiones de `Cargo.lock`. El instalador comprueba la descarga de MuJoCo. Mesa proporciona Vulkan por software con Lavapipe para ejecutar las pruebas del panel sin una tarjeta gráfica. Las pruebas se ejecutan de una en una para que las que miden tiempo no compitan entre sí. Cada simulación sigue pudiendo usar varios hilos.
+
+Para repetir los controles en Linux, tras la [instalación](uso.md#instalación) y con Python 3.12 o posterior y NumPy 2 disponibles, ejecuta estos comandos desde la raíz del proyecto.
+
+```bash
+cargo fmt --all -- --check
+cargo clippy --release --workspace --all-targets --locked -- -D warnings
+cargo build --release --workspace --locked
+WGPU_BACKEND=vulkan cargo test --release --workspace --locked -- --test-threads=1
+RUSTDOCFLAGS="-D warnings" cargo doc --release --workspace --no-deps --locked
+```
+
+Para usar el mismo controlador en Ubuntu, selecciona Lavapipe con `export VK_DRIVER_FILES="$(dpkg -L mesa-vulkan-drivers | grep '/icd.d/lvp.*\.json$')"` antes de las pruebas.
 
 ## Organización del código
 
@@ -41,7 +61,9 @@ taskset -c 0-7 cargo test --release --workspace -j 8
 | `sim-core` | Contratos y reglas: mundos, tiempo, capas, controles, canales, medidores, estados. No conoce MuJoCo ni el panel | `simulation.rs`, `layer.rs`, `control.rs`, `channel.rs`, `meter.rs`, `rigid.rs`, `snapshot.rs` |
 | `sim-rigid` | Capa base con MuJoCo, detrás del contrato `RigidBackend` | `lib.rs`, `mesh.rs`, `scene.rs`, `csrc/bridge.c`, `csrc/scene.c` |
 | `sim-air` | Capa de viento | `lib.rs` |
-| `sim-brain` | Conexión con un cerebro externo, archivo de nervios y grabaciones | `brain.rs`, `link.rs`, `nerves.rs`, `recording.rs` |
+| `sim-water` | Capa de agua | `lib.rs`, `immersion.rs` |
+| `sim-brain` | Conexión con un cerebro externo, archivo de nervios, vista y grabaciones | `brain.rs`, `link.rs`, `nerves.rs`, `eye.rs`, `recording.rs` |
+| `sim-tasks` | Medidores de tareas: llegar, mantenerse erguido, mirar y sostener | `lib.rs` |
 | `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra módulos, estados y el límite de CPU | `experiment.rs`, `modules.rs`, `library.rs`, `session.rs`, `states.rs`, `machine.rs` |
 | `sim-panel` | Ventana, controles y visor 3D. Ejecutable `simulador` | `app.rs`, `form.rs`, `modules.rs`, `viewport.rs`, `render.rs`, `theme.rs` |
 | `sim-cli` | Ejecución sin visor. Ejecutable `simulador-cli` | `main.rs` |
@@ -55,6 +77,7 @@ Cada crate depende solo de los anteriores en la tabla. `sim-lab` es el único qu
 | `nervios` | Traducción entre un cuerpo y un cerebro | Sí |
 | `ejemplos` | Dos cerebros en Python: uno mínimo y otro que resuelve una tarea | Sí |
 | `docs` | Documentación | Sí |
+| `cuerpo-humano` | Módulo con una persona y sus escenas, para enseñar a un cerebro | Sí |
 | `scripts` | Instalación de MuJoCo | Sí |
 | `vendor` | MuJoCo descargado | No |
 | `estados` | Estados guardados | No |
@@ -128,9 +151,12 @@ Lo que habrá que resolver:
 | `sim-core`, dentro del código | Descripción y validación de los parámetros, distribución del azar, ida y vuelta de los estados, detección de cualquier byte dañado, ejemplo de capa |
 | `sim-rigid/tests/fuerzas.rs` | Cada mundo recibe su fuerza, las velocidades coinciden con el movimiento, errores claros |
 | `sim-rigid/tests/canales.rs` | Lo que se siente coincide con el movimiento, la gravedad y el peso, y leerlo no cambia ni un bit. Reiniciar un mundo no toca los demás |
-| `sim-brain`, dentro del código | Traducción de los nervios y mensajes de error |
+| `sim-brain`, dentro del código | Traducción de los nervios, dónde ve un ojo cada cosa y mensajes de error |
+| `sim-tasks`, dentro del código | Que cada medidor distinga lo logrado de lo casi logrado, y los lados |
 | `sim-lab/tests/cerebro.rs` | Con un cerebro de ensayo: un minuto repetido bit a bit, lentitud, cortes, estados a mitad de un turno, sesiones que no se traban. Que medir no cambia nada y llega al cerebro. Con Python instalado, los dos ejemplos: el brazo deja el cubo en su lugar, y repetir la grabación da lo mismo |
 | `sim-lab/tests/fisica.rs` | Caída libre, plano inclinado, energía del péndulo, velocidad límite en el aire, estabilidad del arrastre, equilibrio del cuadrúpedo |
+| `sim-water`, dentro del código | Volumen sumergido de cada forma, y cuánto frena el agua a lo que gira |
+| `sim-lab/tests/agua.rs` | Flotación según Arquímedes, velocidad límite al hundirse, que nada gane energía ni se balancee sin parar, y arrastre de la corriente |
 | `sim-lab/tests/intentos.rs` | Cada mundo repite la tarea por su cuenta, y el resultado no depende de los hilos, de las pausas ni de los demás mundos |
 | `sim-lab/tests/estados.rs` | Mismo resultado con cualquier cantidad de hilos, velocidad o visor; continuar un estado equivale a no parar |
 | `sim-lab/tests/catalogo.rs` | Mensajes de error de capas, medidores y controles, la misma capa dos veces, capas agregadas desde fuera y con memoria, configuración de los estados antiguos |
@@ -146,7 +172,7 @@ Las pruebas del panel pueden guardar una imagen de cada paso, útil para revisar
 mkdir -p /tmp/capturas && CAPTURAS=/tmp/capturas cargo test --release -p sim-panel
 ```
 
-En Windows, las pruebas del panel eligen por su cuenta el dibujante por software, que no llega a tiempo. Hay que pedirles Vulkan:
+En Windows, las pruebas del panel y el ejemplo `foto` eligen por su cuenta el dibujante por software, que no llega a tiempo. Hay que pedirles Vulkan:
 
 ```bash
 WGPU_BACKEND=vulkan cargo test --release --workspace

@@ -388,7 +388,7 @@ impl Renderer {
                 let last = first + batch.len() as u32;
                 // El suelo recibe sombras pero no las produce.
                 let floor = std::ptr::eq(shapes, &self.solids) && n == Solid::Plane as usize;
-                if !batch.is_empty() && !indices.is_empty() && !(shadows && floor) {
+                if !(batch.is_empty() || indices.is_empty() || shadows && floor) {
                     pass.draw_indexed(indices.clone(), *base, first..last);
                 }
                 first = last;

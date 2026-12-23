@@ -1,6 +1,6 @@
 # Plan de acción
 
-**Dónde estamos:** la prueba P1 y la fase 1 están terminadas en CPU, salvo la integración continua. Además se adelantaron el panel, el visor y los estados guardados, y el viento constante de la fase 6. Lo siguiente es la [fase 2](#fase-2-primeras-criaturas).
+**Dónde estamos:** la prueba P1 y la fase 1 están terminadas en CPU. Además se adelantaron el panel, el visor y los estados guardados, el viento constante de la fase 6 y el agua en calma de la fase 4. Lo siguiente es la [fase 2](#fase-2-primeras-criaturas).
 
 Las fases se cierran por **criterio de salida**, no por fecha. Los umbrales numéricos son objetivos iniciales y se ajustan con las mediciones de la fase 0.
 
@@ -65,7 +65,7 @@ Se puede hacer en cualquier equipo con NVIDIA, propio o alquilado por horas.
 
 ## Fase 1. Núcleo
 
-- Workspace de Rust. Licencia Apache 2.0. **Pendiente:** integración continua.
+- Workspace de Rust. Licencia Apache 2.0. [Integración continua](desarrollo.md#integración-continua).
 - `sim-core`: mundos en lote, planificador, semillas, guardado y restauración.
 - Tiempo: modos ritmo, libre y ticks.
 - `sim-rigid` con MuJoCo.
@@ -89,7 +89,7 @@ Se puede hacer en cualquier equipo con NVIDIA, propio o alquilado por horas.
 - `sim-py` y un entrenador PPO.
 - Entrenamiento visible desde el panel: recompensa por episodio y políticas guardadas.
 - Variación de masa y fricción entre mundos.
-- Criaturas, de menor a mayor dificultad: péndulo, saltador, cuadrúpedo, serpiente, humanoide.
+- Criaturas, de menor a mayor dificultad: péndulo, saltador, cuadrúpedo, serpiente, humanoide. **Los cuerpos ya están.** Falta que aprendan a moverse.
 
 **Criterios de salida**
 
@@ -118,15 +118,15 @@ El humanoide puede resultar lento de entrenar solo en CPU. Si es así, se usa el
 
 ## Fase 4. Agua
 
-- **A0:** fuerzas por parte del cuerpo, flotación propia, densidad y corriente según la posición.
+- **A0:** fuerzas por parte del cuerpo, flotación propia, densidad y corriente. **Hecho**, con superficie plana y corriente uniforme.
 - **A1:** superficie, flotación parcial y corrientes.
 - Superficie del agua y corrientes en el visor.
 
 **Criterios de salida**
 
-- [ ] Un cuerpo flota a la altura que predice el principio de Arquímedes.
-- [ ] La velocidad límite de una esfera que se hunde coincide con la teoría.
-- [ ] Un cuerpo menos denso que el agua no oscila ni gana energía al soltarlo sumergido.
+- [x] Un cuerpo flota a la altura que predice el principio de Arquímedes.
+- [x] La velocidad límite de una esfera que se hunde coincide con la teoría.
+- [x] Un cuerpo menos denso que el agua no oscila ni gana energía al soltarlo sumergido.
 - [ ] Un pez alcanza un objetivo en al menos el 90 % de los intentos. Referencia publicada: 93 %.
 - [ ] Se publica cuánto se ahorra entrenando al pez solo con base y agua.
 
@@ -190,7 +190,7 @@ Es la fase con **mayor incertidumbre técnica**. Conviene empezar por el modelo 
 
 ## Módulos y conexiones
 
-Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una fase más de la cadena: son cinco etapas independientes de la física que se intercalan cuando convenga. Cada una sirve por sí sola. **M1 está completa. A M2 le falta que human-brain-little aprenda a llevar el objeto, y a M3, un cuerpo humano.**
+Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una fase más de la cadena: son cinco etapas independientes de la física que se intercalan cuando convenga. Cada una sirve por sí sola. **M1 está completa. A M2 le falta que human-brain-little aprenda a llevar el objeto. M3 está completa.**
 
 | Etapa | Qué se hace | Conviene hacerla |
 |---|---|---|
@@ -210,7 +210,7 @@ Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una
 - [ ] M2. Llevar el objeto, conectado a human-brain-little.
 - [x] M3. Un repositorio con un `modulo.toml` se importa desde el panel y su experimento se inicia sin tocar archivos.
 - [x] M3. Una criatura de un módulo y el terreno de otro se simulan en la misma escena.
-- [ ] M3. Un cuerpo humano con músculos se simula y se ve.
+- [x] M3. Un cuerpo humano con músculos se simula y se ve: el módulo [`cuerpo-humano`](../cuerpo-humano/README.md).
 - [ ] M4. La capa de viento como módulo no tarda más de un 10 % que la incluida.
 - [ ] M4. Un módulo que se cuelga, agota la memoria o pide acceso a archivos no afecta al simulador.
 - [ ] M5. Alguien que no conoce el proyecto crea una capa siguiendo solo la documentación.
@@ -233,8 +233,7 @@ Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una
 
 Para repartir el trabajo entre varias personas o agentes, la lista de [tareas](tareas.md) está ordenada por dependencias.
 
-1. Un cuerpo humano con músculos, que es lo que más le falta a [human-brain-little](investigacion/09-cerebro-real.md#qué-falta-para-poder-enseñarle).
-2. Enseñarle a llevar el cubo con los [intentos repetidos](cerebros.md#una-tarea-llevar-un-cubo), y ver si los aciertos aumentan.
-3. Liberar espacio en disco: PyTorch ocupa varios GB.
-4. `sim-env` y el péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.
-5. Cuadrúpedo caminando con una red en lugar del ritmo fijo actual.
+1. Enseñar a [human-brain-little](investigacion/09-cerebro-real.md) a llevar el cubo con los [intentos repetidos](cerebros.md#una-tarea-llevar-un-cubo), y ver si los aciertos aumentan.
+2. Liberar espacio en disco: PyTorch ocupa varios GB.
+3. `sim-env` y el péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.
+4. Cuadrúpedo caminando con una red en lugar del ritmo fijo actual.

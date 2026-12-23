@@ -1,0 +1,50 @@
+# Lo escribe generar.py: los cambios van ahí, no aquí.
+nombre = "Comer de la mesa, con maestro"
+descripcion = "Tomar de la mesa algo de comer y llevarlo a la boca, una y otra vez. Antes de iniciar, ponga en marcha el entrenador: python -m entrenamiento.fisica"
+modelo = "../modelos/mesa.xml"
+pose = "sentado"
+
+[control]
+tipo = "cerebro"
+direccion = "127.0.0.1:8765"
+nervios = "../nervios/maestro-mesa.toml"
+cada_ms = 20
+grabar = true
+
+[medidas.tarea]
+usa = "llevar"
+objeto = "cubo"
+destino = "destino"
+mano = "agarre_D"
+
+[medidas.mano-d]
+usa = "llegar"
+cuerpo = "agarre_D"
+destino = "cubo"
+radio = 0.04
+
+[medidas.sostener]
+usa = "sostener"
+objeto = "cubo"
+mano = "agarre_D"
+altura = 0.7
+radio = 0.05
+
+[medidas.boca]
+usa = "llegar"
+cuerpo = "cubo"
+destino = "boca"
+radio = 0.055
+
+[medidas.cabeza]
+usa = "erguido"
+cuerpo = "cabeza"
+inclinacion = 45
+
+[intentos]
+logro = "medida/boca/logrado"
+segundos = 15
+tras_lograrlo = 1
+
+[variacion.objetos]
+cubo = [0.015, 0.005, 0]

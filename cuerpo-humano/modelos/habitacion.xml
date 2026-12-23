@@ -1,0 +1,396 @@
+<!-- Suelto en una habitación, con un andador.
+
+     Lo escribe generar.py: los cambios van ahí o en cuerpo.py, no aquí. -->
+<mujoco model="habitacion">
+  <option timestep="0.002" integrator="implicitfast"/>
+  <default>
+    <geom friction="1 0.02 0.001"/>
+    <site size="0.01" group="4"/>
+    <general gaintype="fixed" biastype="none"/>
+    <default class="marca">
+      <geom type="sphere" size="0.008" mass="0.001" contype="0" conaffinity="0" rgba="0 0 0 0" group="4"/>
+    </default>
+    <default class="adorno">
+      <geom mass="0.001" contype="0" conaffinity="0"/>
+    </default>
+    <default class="dedo">
+      <geom size="0.008" mass="0.02" condim="4" friction="1.2 0.02 0.001" rgba="0.86 0.67 0.53 1"/>
+    </default>
+    <default class="nudillo">
+      <joint axis="0 1 0" range="-35 80" damping="0.02" armature="0.0005" stiffness="0.03" springref="25"/>
+    </default>
+    <default class="falange">
+      <joint axis="0 1 0" range="0 90" damping="0.01" armature="0.0005" stiffness="0.015" springref="25"/>
+    </default>
+    <default class="musculo">
+      <general gaintype="affine" ctrlrange="0 1"/>
+    </default>
+    <default class="maestro">
+      <general gaintype="affine"/>
+    </default>
+    <default class="mueble">
+      <geom type="box" rgba="0.62 0.66 0.64 1"/>
+    </default>
+  </default>
+  <worldbody>
+    <light pos="1 -1 3"/>
+    <geom name="suelo" type="plane" size="0 0 0.1" rgba="0.55 0.60 0.58 1"/>
+    <body name="pelvis" pos="0 0 0.92">
+      <freejoint name="cuerpo"/>
+      <geom type="capsule" mass="11.5" rgba="0.24 0.29 0.37 1" fromto="-0.01 -0.075 0.01 -0.01 0.075 0.01" size="0.095"/>
+      <site name="arnes"/>
+      <body name="torax" pos="0 0 0.1">
+        <joint name="tronco" axis="0 1 0" range="-25 80" damping="8" armature="0.05" stiffness="25" springref="0"/>
+        <joint name="tronco_lado" axis="-1 0 0" range="-25 25" damping="8" armature="0.05" stiffness="40"/>
+        <geom type="capsule" mass="5.5" rgba="0.36 0.55 0.60 1" fromto="0 -0.06 0.03 0 0.06 0.03" size="0.092"/>
+        <geom type="capsule" mass="6.5" rgba="0.36 0.55 0.60 1" fromto="0 -0.07 0.14 0 0.07 0.14" size="0.1"/>
+        <geom type="capsule" mass="7.5" rgba="0.36 0.55 0.60 1" fromto="0 -0.085 0.26 0 0.085 0.26" size="0.108"/>
+        <geom type="capsule" mass="3.8" rgba="0.36 0.55 0.60 1" fromto="0 -0.14 0.365 0 0.14 0.365" size="0.052"/>
+        <geom type="capsule" mass="1.1" rgba="0.86 0.67 0.53 1" fromto="0 0 0.38 0.005 0 0.45" size="0.05"/>
+        <body name="cabeza" pos="0.005 0 0.45">
+          <joint name="cuello" axis="0 1 0" range="-40 50" damping="0.8" armature="0.01" stiffness="3" springref="0"/>
+          <joint name="cuello_giro" axis="0 0 -1" range="-75 75" stiffness="3" damping="0.6" armature="0.01"/>
+          <joint name="cuello_lado" axis="-1 0 0" range="-35 35" stiffness="9" damping="0.6" armature="0.01"/>
+          <geom type="ellipsoid" mass="3.9" rgba="0.86 0.67 0.53 1" pos="0.012 0 0.14" size="0.098 0.076 0.122"/>
+          <geom type="ellipsoid" mass="0.4" rgba="0.24 0.17 0.12 1" pos="-0.012 0 0.163" size="0.098 0.082 0.112"/>
+          <geom type="capsule" mass="0.02" rgba="0.86 0.67 0.53 1" fromto="0.105 0 0.150 0.119 0 0.124" size="0.011"/>
+          <geom type="ellipsoid" mass="0.02" rgba="0.66 0.34 0.31 1" pos="0.100 0 0.094" size="0.010 0.024 0.006"/>
+          <site name="cara" type="ellipsoid" pos="0.06 0 0.1" size="0.075 0.08 0.075"/>
+          <body name="ojo_I" pos="0.093 0.032 0.158">
+            <geom class="adorno" type="sphere" pos="0 0 0" size="0.013" rgba="0.96 0.96 0.94 1"/>
+            <geom class="adorno" type="sphere" pos="0.0085 0 0" size="0.0065" rgba="0.10 0.09 0.08 1"/>
+          </body>
+          <body name="ojo_D" pos="0.093 -0.032 0.158">
+            <geom class="adorno" type="sphere" pos="0 0 0" size="0.013" rgba="0.96 0.96 0.94 1"/>
+            <geom class="adorno" type="sphere" pos="0.0085 0 0" size="0.0065" rgba="0.10 0.09 0.08 1"/>
+          </body>
+          <body name="nariz" pos="0.118 0 0.118">
+            <geom class="marca"/>
+          </body>
+          <body name="boca" pos="0.108 0 0.086">
+            <geom class="marca"/>
+          </body>
+          <body name="mandibula" pos="0.01 0 0.105">
+            <joint name="mandibula" axis="0 1 0" range="0 28" damping="0.05" armature="0.001" stiffness="0.6"/>
+            <geom type="capsule" mass="0.12" rgba="0.86 0.67 0.53 1" fromto="0.062 -0.018 -0.045 0.062 0.018 -0.045" size="0.024"/>
+            <geom type="ellipsoid" mass="0.02" rgba="0.70 0.36 0.33 1" pos="0.089 0 -0.022" size="0.009 0.022 0.007"/>
+          </body>
+        </body>
+        <body name="brazo_I" pos="0 0.19 0.38">
+          <joint name="hombro_I" axis="0 -1 0" range="-50 170" damping="1.5" armature="0.02" stiffness="2" springref="10"/>
+          <geom type="capsule" mass="1.2" rgba="0.36 0.55 0.60 1" fromto="0 0 -0.01 0 0 -0.15" size="0.046"/>
+          <geom type="capsule" mass="0.8" rgba="0.86 0.67 0.53 1" fromto="0 0 -0.15 0 0 -0.3" size="0.038"/>
+          <body name="antebrazo_I" pos="0 0 -0.3" euler="0 0 -42">
+            <joint name="codo_I" axis="0 -1 0" range="0 145" damping="0.8" armature="0.01" stiffness="1.5" springref="30"/>
+            <geom type="capsule" mass="1.1" rgba="0.86 0.67 0.53 1" fromto="0 0 0 0 0 -0.225" size="0.031"/>
+            <body name="mano_I" pos="0 0 -0.26">
+              <joint name="muneca_I" axis="0 1 0" range="-60 70" damping="0.2" armature="0.002" stiffness="0.8" springref="0"/>
+              <geom type="box" mass="0.28" rgba="0.86 0.67 0.53 1" pos="0.002 0 -0.033" size="0.022 0.038 0.032"/>
+              <body name="dedos_I" pos="0.004 0 -0.052" euler="0 45 0">
+                <geom type="box" mass="0.03" rgba="0.86 0.67 0.53 1" pos="0.012 0 -0.008" size="0.026 0.036 0.012"/>
+                <body name="agarre_I" pos="0 0 -0.063">
+                  <geom class="marca"/>
+                </body>
+                <body name="indice_1_I" pos="0.03 0.02 -0.008">
+                  <joint name="indice_1_I" class="nudillo"/>
+                  <geom fromto="0 0 0 0 0 -0.045" class="dedo" type="capsule"/>
+                  <body name="indice_2_I" pos="0 0 -0.045">
+                    <joint name="indice_2_I" class="falange"/>
+                    <geom fromto="0 0 0 0 0 -0.03" class="dedo" type="capsule"/>
+                  </body>
+                </body>
+                <body name="medio_1_I" pos="0.03 0 -0.008">
+                  <joint name="medio_1_I" class="nudillo"/>
+                  <geom fromto="0 0 0 0 0 -0.045" class="dedo" type="capsule"/>
+                  <body name="medio_2_I" pos="0 0 -0.045">
+                    <joint name="medio_2_I" class="falange"/>
+                    <geom fromto="0 0 0 0 0 -0.03" class="dedo" type="capsule"/>
+                  </body>
+                </body>
+                <body name="anular_1_I" pos="0.03 -0.02 -0.008">
+                  <joint name="anular_1_I" class="nudillo"/>
+                  <geom fromto="0 0 0 0 0 -0.045" class="dedo" type="capsule"/>
+                  <body name="anular_2_I" pos="0 0 -0.045">
+                    <joint name="anular_2_I" class="falange"/>
+                    <geom fromto="0 0 0 0 0 -0.03" class="dedo" type="capsule"/>
+                  </body>
+                </body>
+                <body name="pulgar_1_I" pos="-0.03 0 0.002">
+                  <joint name="pulgar_1_I" axis="0 -1 0" range="-45 5" damping="0.03" armature="0.0005" stiffness="0.05" springref="-20"/>
+                  <geom fromto="0 0 0 0 0 -0.05" size="0.01" class="dedo" type="capsule"/>
+                  <body name="pulgar_2_I" pos="0 0 -0.05">
+                    <joint name="pulgar_2_I" axis="0 -1 0" range="0 10" damping="0.02" armature="0.0005"/>
+                    <geom fromto="0 0 0 0 0 -0.025" size="0.01" class="dedo" type="capsule"/>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+        <body name="brazo_D" pos="0 -0.19 0.38">
+          <joint name="hombro_D" axis="0 -1 0" range="-50 170" damping="1.5" armature="0.02" stiffness="2" springref="10"/>
+          <geom type="capsule" mass="1.2" rgba="0.36 0.55 0.60 1" fromto="0 0 -0.01 0 0 -0.15" size="0.046"/>
+          <geom type="capsule" mass="0.8" rgba="0.86 0.67 0.53 1" fromto="0 0 -0.15 0 0 -0.3" size="0.038"/>
+          <body name="antebrazo_D" pos="0 0 -0.3" euler="0 0 42">
+            <joint name="codo_D" axis="0 -1 0" range="0 145" damping="0.8" armature="0.01" stiffness="1.5" springref="30"/>
+            <geom type="capsule" mass="1.1" rgba="0.86 0.67 0.53 1" fromto="0 0 0 0 0 -0.225" size="0.031"/>
+            <body name="mano_D" pos="0 0 -0.26">
+              <joint name="muneca_D" axis="0 1 0" range="-60 70" damping="0.2" armature="0.002" stiffness="0.8" springref="0"/>
+              <geom type="box" mass="0.28" rgba="0.86 0.67 0.53 1" pos="0.002 0 -0.033" size="0.022 0.038 0.032"/>
+              <body name="dedos_D" pos="0.004 0 -0.052" euler="0 45 0">
+                <geom type="box" mass="0.03" rgba="0.86 0.67 0.53 1" pos="0.012 0 -0.008" size="0.026 0.036 0.012"/>
+                <body name="agarre_D" pos="0 0 -0.063">
+                  <geom class="marca"/>
+                </body>
+                <body name="indice_1_D" pos="0.03 0.02 -0.008">
+                  <joint name="indice_1_D" class="nudillo"/>
+                  <geom fromto="0 0 0 0 0 -0.045" class="dedo" type="capsule"/>
+                  <body name="indice_2_D" pos="0 0 -0.045">
+                    <joint name="indice_2_D" class="falange"/>
+                    <geom fromto="0 0 0 0 0 -0.03" class="dedo" type="capsule"/>
+                  </body>
+                </body>
+                <body name="medio_1_D" pos="0.03 0 -0.008">
+                  <joint name="medio_1_D" class="nudillo"/>
+                  <geom fromto="0 0 0 0 0 -0.045" class="dedo" type="capsule"/>
+                  <body name="medio_2_D" pos="0 0 -0.045">
+                    <joint name="medio_2_D" class="falange"/>
+                    <geom fromto="0 0 0 0 0 -0.03" class="dedo" type="capsule"/>
+                  </body>
+                </body>
+                <body name="anular_1_D" pos="0.03 -0.02 -0.008">
+                  <joint name="anular_1_D" class="nudillo"/>
+                  <geom fromto="0 0 0 0 0 -0.045" class="dedo" type="capsule"/>
+                  <body name="anular_2_D" pos="0 0 -0.045">
+                    <joint name="anular_2_D" class="falange"/>
+                    <geom fromto="0 0 0 0 0 -0.03" class="dedo" type="capsule"/>
+                  </body>
+                </body>
+                <body name="pulgar_1_D" pos="-0.03 0 0.002">
+                  <joint name="pulgar_1_D" axis="0 -1 0" range="-45 5" damping="0.03" armature="0.0005" stiffness="0.05" springref="-20"/>
+                  <geom fromto="0 0 0 0 0 -0.05" size="0.01" class="dedo" type="capsule"/>
+                  <body name="pulgar_2_D" pos="0 0 -0.05">
+                    <joint name="pulgar_2_D" axis="0 -1 0" range="0 10" damping="0.02" armature="0.0005"/>
+                    <geom fromto="0 0 0 0 0 -0.025" size="0.01" class="dedo" type="capsule"/>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="muslo_I" pos="0 0.09 0">
+        <joint name="cadera_I" axis="0 -1 0" range="-20 120" damping="4" armature="0.04" stiffness="6" springref="15"/>
+        <geom type="capsule" mass="7" rgba="0.24 0.29 0.37 1" fromto="0 0 -0.02 0 0 -0.42" size="0.068"/>
+        <body name="pierna_I" pos="0 0 -0.44">
+          <joint name="rodilla_I" axis="0 1 0" range="0 140" damping="2" armature="0.03" stiffness="3" springref="20"/>
+          <geom type="capsule" mass="3.3" rgba="0.24 0.29 0.37 1" fromto="0 0 0 0 0 -0.38" size="0.048"/>
+          <body name="pie_I" pos="0 0 -0.42">
+            <joint name="tobillo_I" axis="0 -1 0" range="-25 40" damping="2" armature="0.02" stiffness="8" springref="0"/>
+            <geom type="box" mass="0.7" rgba="0.13 0.14 0.16 1" pos="0.03 0 -0.038" size="0.08 0.042 0.022"/>
+            <geom type="capsule" mass="0.15" rgba="0.13 0.14 0.16 1" fromto="0 0 0 0.05 0 -0.03" size="0.032"/>
+            <site name="talon_I" type="box" pos="-0.01 0 -0.045" size="0.045 0.05 0.025"/>
+            <site name="planta_I" type="box" pos="0.075 0 -0.045" size="0.04 0.05 0.025"/>
+            <body name="dedos_pie_I" pos="0.11 0 -0.045">
+              <joint name="dedos_pie_I" axis="0 1 0" range="-30 30" damping="0.3" armature="0.002" stiffness="3" springref="0"/>
+              <geom type="box" mass="0.15" rgba="0.13 0.14 0.16 1" pos="0.03 0 -0.002" size="0.03 0.042 0.013"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="muslo_D" pos="0 -0.09 0">
+        <joint name="cadera_D" axis="0 -1 0" range="-20 120" damping="4" armature="0.04" stiffness="6" springref="15"/>
+        <geom type="capsule" mass="7" rgba="0.24 0.29 0.37 1" fromto="0 0 -0.02 0 0 -0.42" size="0.068"/>
+        <body name="pierna_D" pos="0 0 -0.44">
+          <joint name="rodilla_D" axis="0 1 0" range="0 140" damping="2" armature="0.03" stiffness="3" springref="20"/>
+          <geom type="capsule" mass="3.3" rgba="0.24 0.29 0.37 1" fromto="0 0 0 0 0 -0.38" size="0.048"/>
+          <body name="pie_D" pos="0 0 -0.42">
+            <joint name="tobillo_D" axis="0 -1 0" range="-25 40" damping="2" armature="0.02" stiffness="8" springref="0"/>
+            <geom type="box" mass="0.7" rgba="0.13 0.14 0.16 1" pos="0.03 0 -0.038" size="0.08 0.042 0.022"/>
+            <geom type="capsule" mass="0.15" rgba="0.13 0.14 0.16 1" fromto="0 0 0 0.05 0 -0.03" size="0.032"/>
+            <site name="talon_D" type="box" pos="-0.01 0 -0.045" size="0.045 0.05 0.025"/>
+            <site name="planta_D" type="box" pos="0.075 0 -0.045" size="0.04 0.05 0.025"/>
+            <body name="dedos_pie_D" pos="0.11 0 -0.045">
+              <joint name="dedos_pie_D" axis="0 1 0" range="-30 30" damping="0.3" armature="0.002" stiffness="3" springref="0"/>
+              <geom type="box" mass="0.15" rgba="0.13 0.14 0.16 1" pos="0.03 0 -0.002" size="0.03 0.042 0.013"/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+    <body name="andador" pos="0 0 0.92">
+      <joint name="andador_x" type="slide" axis="1 0 0" damping="2"/>
+      <joint name="andador_y" type="slide" axis="0 1 0" damping="2"/>
+      <joint name="andador_giro" axis="0 0 1" damping="12" armature="1"/>
+      <site name="andador"/>
+      <geom fromto="-0.38 0.34 0.12 0.3 0.34 0.12" size="0.014" class="adorno" type="capsule" rgba="0.72 0.76 0.74 1"/>
+      <geom fromto="-0.38 0.34 0.12 -0.44 0.34 -0.87" size="0.014" class="adorno" type="capsule" rgba="0.72 0.76 0.74 1"/>
+      <geom fromto="0.26 0.34 0.12 0.34 0.34 -0.87" size="0.014" class="adorno" type="capsule" rgba="0.72 0.76 0.74 1"/>
+      <geom class="adorno" type="cylinder" size="0.05 0.012" euler="90 0 0" pos="-0.44 0.34 -0.87" rgba="0.13 0.14 0.16 1"/>
+      <geom class="adorno" type="cylinder" size="0.05 0.012" euler="90 0 0" pos="0.34 0.34 -0.87" rgba="0.13 0.14 0.16 1"/>
+      <geom fromto="-0.38 -0.34 0.12 0.3 -0.34 0.12" size="0.014" class="adorno" type="capsule" rgba="0.72 0.76 0.74 1"/>
+      <geom fromto="-0.38 -0.34 0.12 -0.44 -0.34 -0.87" size="0.014" class="adorno" type="capsule" rgba="0.72 0.76 0.74 1"/>
+      <geom fromto="0.26 -0.34 0.12 0.34 -0.34 -0.87" size="0.014" class="adorno" type="capsule" rgba="0.72 0.76 0.74 1"/>
+      <geom class="adorno" type="cylinder" size="0.05 0.012" euler="90 0 0" pos="-0.44 -0.34 -0.87" rgba="0.13 0.14 0.16 1"/>
+      <geom class="adorno" type="cylinder" size="0.05 0.012" euler="90 0 0" pos="0.34 -0.34 -0.87" rgba="0.13 0.14 0.16 1"/>
+      <geom fromto="-0.38 -0.34 0.12 -0.38 0.34 0.12" size="0.014" class="adorno" type="capsule" rgba="0.72 0.76 0.74 1"/>
+      <geom type="sphere" size="0.01" mass="4" contype="0" conaffinity="0" rgba="0 0 0 0"/>
+    </body>
+    <body name="meta" pos="2.5 0 0">
+      <freejoint name="meta"/>
+      <geom type="cylinder" pos="0 0 0.02" size="0.18 0.02" mass="8" rgba="0.45 0.50 0.52 1"/>
+      <geom type="cylinder" pos="0 0 0.65" size="0.03 0.61" mass="1" rgba="0.45 0.50 0.52 1"/>
+      <geom type="sphere" pos="0 0 1.33" size="0.09" mass="0.2" rgba="0.85 0.50 0.15 1"/>
+    </body>
+    <body name="colchoneta" pos="-2.2 0 0.06">
+      <geom size="1.0 0.45 0.06" class="mueble" rgba="0.10 0.42 0.45 1" solref="0.03 1"/>
+    </body>
+  </worldbody>
+  <contact>
+    <exclude body1="pelvis" body2="torax"/>
+    <exclude body1="pelvis" body2="muslo_I"/>
+    <exclude body1="pelvis" body2="muslo_D"/>
+    <exclude body1="torax" body2="muslo_I"/>
+    <exclude body1="torax" body2="muslo_D"/>
+  </contact>
+  <tendon>
+    <fixed name="tronco_I">
+      <joint joint="tronco" coef="1"/>
+      <joint joint="tronco_lado" coef="0.35"/>
+    </fixed>
+    <fixed name="mano_I">
+      <joint joint="indice_1_I" coef="0.3"/>
+      <joint joint="indice_2_I" coef="0.12"/>
+      <joint joint="medio_1_I" coef="0.3"/>
+      <joint joint="medio_2_I" coef="0.12"/>
+      <joint joint="anular_1_I" coef="0.3"/>
+      <joint joint="anular_2_I" coef="0.12"/>
+      <joint joint="pulgar_1_I" coef="1.5"/>
+      <joint joint="pulgar_2_I" coef="0.7"/>
+    </fixed>
+    <fixed name="tronco_D">
+      <joint joint="tronco" coef="1"/>
+      <joint joint="tronco_lado" coef="-0.35"/>
+    </fixed>
+    <fixed name="mano_D">
+      <joint joint="indice_1_D" coef="0.3"/>
+      <joint joint="indice_2_D" coef="0.12"/>
+      <joint joint="medio_1_D" coef="0.3"/>
+      <joint joint="medio_2_D" coef="0.12"/>
+      <joint joint="anular_1_D" coef="0.3"/>
+      <joint joint="anular_2_D" coef="0.12"/>
+      <joint joint="pulgar_1_D" coef="1.5"/>
+      <joint joint="pulgar_2_D" coef="0.7"/>
+    </fixed>
+  </tendon>
+  <actuator>
+    <general name="dedos_pie_I_flexor" class="musculo" gear="1" gainprm="15 -10.0268 -1.25" forcerange="0 22.5" joint="dedos_pie_I"/>
+    <general name="dedos_pie_I_extensor" class="musculo" gear="-1" gainprm="25 -16.7113 -2.08333" forcerange="0 37.5" joint="dedos_pie_I"/>
+    <general name="tobillo_I_flexor" class="musculo" gear="1" gainprm="48.6346 -27.7664 -3.75" forcerange="0 67.5" joint="tobillo_I"/>
+    <general name="tobillo_I_extensor" class="musculo" gear="-1" gainprm="147.077 -98.725 -13.3333" forcerange="0 240" joint="tobillo_I"/>
+    <general name="rodilla_I_flexor" class="musculo" gear="1" gainprm="162 -34.3775 -8.57143" forcerange="0 180" joint="rodilla_I"/>
+    <general name="rodilla_I_extensor" class="musculo" gear="-1" gainprm="143 -63.0254 -15.7143" forcerange="0 330" joint="rodilla_I"/>
+    <general name="cadera_I_flexor" class="musculo" gear="1" gainprm="187.5 -42.9718 -12.5" forcerange="0 225" joint="cadera_I"/>
+    <general name="cadera_I_extensor" class="musculo" gear="-1" gainprm="187.5 -71.6197 -20.8333" forcerange="0 375" joint="cadera_I"/>
+    <general name="hombro_I_flexor" class="musculo" gear="1" gainprm="95.2727 -14.5844 -6.66667" forcerange="0 120" joint="hombro_I"/>
+    <general name="hombro_I_extensor" class="musculo" gear="-1" gainprm="64.7273 -14.5844 -6.66667" forcerange="0 120" joint="hombro_I"/>
+    <general name="codo_I_flexor" class="musculo" gear="1" gainprm="94.5 -19.362 -5" forcerange="0 105" joint="codo_I"/>
+    <general name="codo_I_extensor" class="musculo" gear="-1" gainprm="35.75 -15.213 -3.92857" forcerange="0 82.5" joint="codo_I"/>
+    <general name="muneca_I_flexor" class="musculo" gear="1" gainprm="15.4038 -4.62774 -0.9375" forcerange="0 22.5" joint="muneca_I"/>
+    <general name="muneca_I_extensor" class="musculo" gear="-1" gainprm="9.73077 -3.08516 -0.625" forcerange="0 15" joint="muneca_I"/>
+    <general name="tronco_I_flexor" class="musculo" gear="1" gainprm="88.75 -28.6479 -9.375" forcerange="0 112.5" tendon="tronco_I"/>
+    <general name="tronco_I_extensor" class="musculo" gear="-1" gainprm="106.167 -49.6563 -16.25" forcerange="0 195" tendon="tronco_I"/>
+    <general name="cuello_I_flexor" class="musculo" gear="1" gainprm="12.4667 -5.34761 -1" forcerange="0 18" joint="cuello"/>
+    <general name="cuello_I_extensor" class="musculo" gear="-1" gainprm="17.3 -8.02141 -1.5" forcerange="0 27" joint="cuello"/>
+    <general name="dedos_mano_I_flexor" class="musculo" tendon="mano_I" gear="1" forcerange="0 1.6" gainprm="1.11528 -0.152778 -0.03"/>
+    <general name="dedos_mano_I_extensor" class="musculo" tendon="mano_I" gear="-1" forcerange="0 1.6" gainprm="1.08472 -0.152778 -0.03"/>
+    <general name="dedos_pie_D_flexor" class="musculo" gear="1" gainprm="15 -10.0268 -1.25" forcerange="0 22.5" joint="dedos_pie_D"/>
+    <general name="dedos_pie_D_extensor" class="musculo" gear="-1" gainprm="25 -16.7113 -2.08333" forcerange="0 37.5" joint="dedos_pie_D"/>
+    <general name="tobillo_D_flexor" class="musculo" gear="1" gainprm="48.6346 -27.7664 -3.75" forcerange="0 67.5" joint="tobillo_D"/>
+    <general name="tobillo_D_extensor" class="musculo" gear="-1" gainprm="147.077 -98.725 -13.3333" forcerange="0 240" joint="tobillo_D"/>
+    <general name="rodilla_D_flexor" class="musculo" gear="1" gainprm="162 -34.3775 -8.57143" forcerange="0 180" joint="rodilla_D"/>
+    <general name="rodilla_D_extensor" class="musculo" gear="-1" gainprm="143 -63.0254 -15.7143" forcerange="0 330" joint="rodilla_D"/>
+    <general name="cadera_D_flexor" class="musculo" gear="1" gainprm="187.5 -42.9718 -12.5" forcerange="0 225" joint="cadera_D"/>
+    <general name="cadera_D_extensor" class="musculo" gear="-1" gainprm="187.5 -71.6197 -20.8333" forcerange="0 375" joint="cadera_D"/>
+    <general name="hombro_D_flexor" class="musculo" gear="1" gainprm="95.2727 -14.5844 -6.66667" forcerange="0 120" joint="hombro_D"/>
+    <general name="hombro_D_extensor" class="musculo" gear="-1" gainprm="64.7273 -14.5844 -6.66667" forcerange="0 120" joint="hombro_D"/>
+    <general name="codo_D_flexor" class="musculo" gear="1" gainprm="94.5 -19.362 -5" forcerange="0 105" joint="codo_D"/>
+    <general name="codo_D_extensor" class="musculo" gear="-1" gainprm="35.75 -15.213 -3.92857" forcerange="0 82.5" joint="codo_D"/>
+    <general name="muneca_D_flexor" class="musculo" gear="1" gainprm="15.4038 -4.62774 -0.9375" forcerange="0 22.5" joint="muneca_D"/>
+    <general name="muneca_D_extensor" class="musculo" gear="-1" gainprm="9.73077 -3.08516 -0.625" forcerange="0 15" joint="muneca_D"/>
+    <general name="tronco_D_flexor" class="musculo" gear="1" gainprm="88.75 -28.6479 -9.375" forcerange="0 112.5" tendon="tronco_D"/>
+    <general name="tronco_D_extensor" class="musculo" gear="-1" gainprm="106.167 -49.6563 -16.25" forcerange="0 195" tendon="tronco_D"/>
+    <general name="cuello_D_flexor" class="musculo" gear="1" gainprm="12.4667 -5.34761 -1" forcerange="0 18" joint="cuello"/>
+    <general name="cuello_D_extensor" class="musculo" gear="-1" gainprm="17.3 -8.02141 -1.5" forcerange="0 27" joint="cuello"/>
+    <general name="dedos_mano_D_flexor" class="musculo" tendon="mano_D" gear="1" forcerange="0 1.6" gainprm="1.11528 -0.152778 -0.03"/>
+    <general name="dedos_mano_D_extensor" class="musculo" tendon="mano_D" gear="-1" forcerange="0 1.6" gainprm="1.08472 -0.152778 -0.03"/>
+    <motor name="cabeza_giro" joint="cuello_giro" gear="6" ctrlrange="-1 1"/>
+    <motor name="cabeza_lado" joint="cuello_lado" gear="6" ctrlrange="-1 1"/>
+    <general name="mandibula" joint="mandibula" gaintype="fixed" biastype="affine" gainprm="0.977384" biasprm="0 -2 -0.05" ctrlrange="0 1"/>
+    <general name="guia_dedos_pie_I" gainprm="40 0 0" ctrlrange="-7 7" class="maestro" joint="dedos_pie_I"/>
+    <general name="freno_dedos_pie_I" gainprm="0 -40 -1.5" ctrlrange="0 1" class="maestro" joint="dedos_pie_I"/>
+    <general name="guia_tobillo_I" gainprm="400 0 0" ctrlrange="-7 7" class="maestro" joint="tobillo_I"/>
+    <general name="freno_tobillo_I" gainprm="0 -400 -20" ctrlrange="0 1" class="maestro" joint="tobillo_I"/>
+    <general name="guia_rodilla_I" gainprm="500 0 0" ctrlrange="-7 7" class="maestro" joint="rodilla_I"/>
+    <general name="freno_rodilla_I" gainprm="0 -500 -30" ctrlrange="0 1" class="maestro" joint="rodilla_I"/>
+    <general name="guia_cadera_I" gainprm="600 0 0" ctrlrange="-7 7" class="maestro" joint="cadera_I"/>
+    <general name="freno_cadera_I" gainprm="0 -600 -50" ctrlrange="0 1" class="maestro" joint="cadera_I"/>
+    <general name="guia_hombro_I" gainprm="400 0 0" ctrlrange="-7 7" class="maestro" joint="hombro_I"/>
+    <general name="freno_hombro_I" gainprm="0 -400 -26" ctrlrange="0 1" class="maestro" joint="hombro_I"/>
+    <general name="guia_codo_I" gainprm="200 0 0" ctrlrange="-7 7" class="maestro" joint="codo_I"/>
+    <general name="freno_codo_I" gainprm="0 -200 -10" ctrlrange="0 1" class="maestro" joint="codo_I"/>
+    <general name="guia_muneca_I" gainprm="40 0 0" ctrlrange="-7 7" class="maestro" joint="muneca_I"/>
+    <general name="freno_muneca_I" gainprm="0 -40 -1.2" ctrlrange="0 1" class="maestro" joint="muneca_I"/>
+    <general name="guia_dedos_mano_I" gainprm="4 0 0" ctrlrange="-7 7" class="maestro" tendon="mano_I"/>
+    <general name="freno_dedos_mano_I" gainprm="0 -4 -0.1" ctrlrange="0 1" class="maestro" tendon="mano_I"/>
+    <general name="guia_dedos_pie_D" gainprm="40 0 0" ctrlrange="-7 7" class="maestro" joint="dedos_pie_D"/>
+    <general name="freno_dedos_pie_D" gainprm="0 -40 -1.5" ctrlrange="0 1" class="maestro" joint="dedos_pie_D"/>
+    <general name="guia_tobillo_D" gainprm="400 0 0" ctrlrange="-7 7" class="maestro" joint="tobillo_D"/>
+    <general name="freno_tobillo_D" gainprm="0 -400 -20" ctrlrange="0 1" class="maestro" joint="tobillo_D"/>
+    <general name="guia_rodilla_D" gainprm="500 0 0" ctrlrange="-7 7" class="maestro" joint="rodilla_D"/>
+    <general name="freno_rodilla_D" gainprm="0 -500 -30" ctrlrange="0 1" class="maestro" joint="rodilla_D"/>
+    <general name="guia_cadera_D" gainprm="600 0 0" ctrlrange="-7 7" class="maestro" joint="cadera_D"/>
+    <general name="freno_cadera_D" gainprm="0 -600 -50" ctrlrange="0 1" class="maestro" joint="cadera_D"/>
+    <general name="guia_hombro_D" gainprm="400 0 0" ctrlrange="-7 7" class="maestro" joint="hombro_D"/>
+    <general name="freno_hombro_D" gainprm="0 -400 -26" ctrlrange="0 1" class="maestro" joint="hombro_D"/>
+    <general name="guia_codo_D" gainprm="200 0 0" ctrlrange="-7 7" class="maestro" joint="codo_D"/>
+    <general name="freno_codo_D" gainprm="0 -200 -10" ctrlrange="0 1" class="maestro" joint="codo_D"/>
+    <general name="guia_muneca_D" gainprm="40 0 0" ctrlrange="-7 7" class="maestro" joint="muneca_D"/>
+    <general name="freno_muneca_D" gainprm="0 -40 -1.2" ctrlrange="0 1" class="maestro" joint="muneca_D"/>
+    <general name="guia_dedos_mano_D" gainprm="4 0 0" ctrlrange="-7 7" class="maestro" tendon="mano_D"/>
+    <general name="freno_dedos_mano_D" gainprm="0 -4 -0.1" ctrlrange="0 1" class="maestro" tendon="mano_D"/>
+    <general name="guia_tronco" gainprm="900 0 0" ctrlrange="-7 7" class="maestro" joint="tronco"/>
+    <general name="freno_tronco" gainprm="0 -900 -90" ctrlrange="0 1" class="maestro" joint="tronco"/>
+    <general name="guia_cuello" gainprm="60 0 0" ctrlrange="-7 7" class="maestro" joint="cuello"/>
+    <general name="freno_cuello" gainprm="0 -60 -4" ctrlrange="0 1" class="maestro" joint="cuello"/>
+    <general name="guia_tronco_lado" gainprm="700 0 0" ctrlrange="-7 7" class="maestro" joint="tronco_lado"/>
+    <general name="freno_tronco_lado" gainprm="0 -700 -70" ctrlrange="0 1" class="maestro" joint="tronco_lado"/>
+    <general name="guia_cuello_giro" gainprm="40 0 0" ctrlrange="-7 7" class="maestro" joint="cuello_giro"/>
+    <general name="freno_cuello_giro" gainprm="0 -40 -3" ctrlrange="0 1" class="maestro" joint="cuello_giro"/>
+    <general name="guia_cuello_lado" gainprm="40 0 0" ctrlrange="-7 7" class="maestro" joint="cuello_lado"/>
+    <general name="freno_cuello_lado" gainprm="0 -40 -3" ctrlrange="0 1" class="maestro" joint="cuello_lado"/>
+    <general name="guia_mandibula" gainprm="8 0 0" ctrlrange="-7 7" class="maestro" joint="mandibula"/>
+    <general name="freno_mandibula" gainprm="0 -8 -0.2" ctrlrange="0 1" class="maestro" joint="mandibula"/>
+    <general name="arnes_alto" gear="0 0 1 0 0 0" gainprm="690 -4000 -800" forcerange="0 900" class="maestro" site="arnes" refsite="andador" ctrlrange="0 1"/>
+    <general name="arnes_adelante" gear="1 0 0 0 0 0" gainprm="0 -1500 -250" forcerange="-400 400" class="maestro" site="arnes" refsite="andador" ctrlrange="0 1"/>
+    <general name="arnes_lado" gear="0 1 0 0 0 0" gainprm="0 -3000 -500" forcerange="-600 600" class="maestro" site="arnes" refsite="andador" ctrlrange="0 1"/>
+    <general name="arnes_ladeo" gear="0 0 0 1 0 0" gainprm="0 -800 -80" forcerange="-250 250" class="maestro" site="arnes" refsite="andador" ctrlrange="0 1"/>
+    <general name="arnes_cabeceo" gear="0 0 0 0 1 0" gainprm="0 -800 -80" forcerange="-250 250" class="maestro" site="arnes" refsite="andador" ctrlrange="0 1"/>
+    <general name="arnes_giro" gear="0 0 0 0 0 1" gainprm="0 -300 -30" forcerange="-120 120" class="maestro" site="arnes" refsite="andador" ctrlrange="0 1"/>
+    <general name="ruedas" gear="0 1 0 0 0 0" gainprm="0 0 -500" ctrlrange="0 1" class="maestro" site="andador"/>
+    <general name="empuje" gear="1 0 0 0 0 0" gainprm="120 0 0" ctrlrange="-1 1" class="maestro" site="andador"/>
+    <general name="timon" gear="0 0 0 0 0 1" gainprm="20 0 0" ctrlrange="-1 1" class="maestro" site="andador"/>
+  </actuator>
+  <sensor>
+    <touch name="talon_I" site="talon_I"/>
+    <touch name="planta_I" site="planta_I"/>
+    <touch name="talon_D" site="talon_D"/>
+    <touch name="planta_D" site="planta_D"/>
+    <touch name="cara" site="cara"/>
+  </sensor>
+  <keyframe>
+    <key name="ante_la_meta" qpos="0 0 0.914 1 0 0 0 0 0 0 0 0 0 0 0.261799 0 -0.349066 0.174533 -0.349066 0.174533 -0.349066 0.174533 -0.436332 0.0872665 0 0.261799 0 -0.349066 0.174533 -0.349066 0.174533 -0.349066 0.174533 -0.436332 0.0872665 0.139626 0.20944 0.0698132 0 0.139626 0.20944 0.0698132 0 0 0 0 2.5 0 0 1 0 0 0"/>
+    <key name="de_pie" qpos="0 0 0.914 1 0 0 0 0 0 0 0 0 0 0 0.261799 0 -0.349066 0.174533 -0.349066 0.174533 -0.349066 0.174533 -0.436332 0.0872665 0 0.261799 0 -0.349066 0.174533 -0.349066 0.174533 -0.349066 0.174533 -0.436332 0.0872665 0.139626 0.20944 0.0698132 0 0.139626 0.20944 0.0698132 0 0 0 0 60 0 0 1 0 0 0"/>
+    <key name="acostado" qpos="-1.95 0 0.23 0.707107 0 -0.707107 0 0 0 0 0 0 0 0 0.349066 0 -0.349066 0.174533 -0.349066 0.174533 -0.349066 0.174533 -0.436332 0.0872665 0 0.349066 0 -0.349066 0.174533 -0.349066 0.174533 -0.349066 0.174533 -0.436332 0.0872665 0.139626 0.174533 0 0 0.139626 0.174533 0 0 0 0 0 2.5 0 0 1 0 0 0"/>
+  </keyframe>
+</mujoco>

@@ -2939,6 +2939,8 @@ dependencies = [
  "sim-core",
  "sim-rigid",
  "sim-soil",
+ "sim-tasks",
+ "sim-water",
  "tempfile",
  "toml",
  "zip",
@@ -2955,6 +2957,7 @@ dependencies = [
  "egui_kittest",
  "egui_plot",
  "glam",
+ "image",
  "serde_json",
  "sim-core",
  "sim-lab",
@@ -2986,6 +2989,24 @@ dependencies = [
 
 [[package]]
 name = "sim-soil"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "glam",
+ "rayon",
+ "sim-core",
+]
+
+[[package]]
+name = "sim-tasks"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "sim-core",
+]
+
+[[package]]
+name = "sim-water"
 version = "0.1.0"
 dependencies = [
  "anyhow",

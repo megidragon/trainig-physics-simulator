@@ -173,6 +173,26 @@ Sin `usa`, es la capa que se llama igual que la sección. Las fuerzas de todas s
 
 Con velocidad cero, el aire igual frena lo que se mueve. Para simular en el vacío hay que quitar la sección.
 
+### `[capas.agua]`
+
+Una superficie horizontal separa el agua del aire. Solo la parte sumergida de cada forma desplaza agua. Si un cuerpo tiene la mitad de la densidad del agua, flota con la mitad de su volumen bajo la superficie.
+
+```toml
+[capas.agua]
+nivel = 1.4
+corriente = [0.25, 0.0, 0.0]
+```
+
+| Clave | Si falta | Significado |
+|---|---|---|
+| `nivel` | 0 | Altura de la superficie en metros sobre el eje z |
+| `corriente` | `[0, 0, 0]` | Velocidad uniforme del agua en m/s, en los ejes x, y, z |
+| `densidad` | 1000 | Densidad en kg/m³. Con cero se anulan las fuerzas del agua |
+| `arrastre` | 0,47 | Coeficiente de arrastre. Con cero solo queda el empuje de Arquímedes |
+| `gravedad` | 9,81 | Magnitud de la gravedad vertical en m/s². Si se cambia en el modelo, hay que poner aquí la misma magnitud |
+
+Usa esferas, elipsoides, cajas, cilindros o cápsulas visibles. Si dos formas se solapan se cuenta dos veces el volumen común. Evita activar también el fluido global de MuJoCo o compensar el peso con `gravcomp`, porque se sumarían los efectos. El visor todavía no dibuja el agua. Las marcas azules del ejemplo son fijas y corresponden al nivel de 1,4 m.
+
 ### `[medidas.<nombre>]`
 
 Un **medidor** calcula algo sobre lo que ocurre, sin tocar la física. Se ve en el panel y al terminar sin visor, y un [cerebro](cerebros.md) lo puede sentir como el canal `medida/<nombre>/…`.
@@ -207,6 +227,28 @@ Dice cuánto falta para dejar un objeto en su lugar, y si ya se logró.
 | `logrado` | 1 si el objeto está en su lugar, quieto y sin la mano cerca. Si no, 0 |
 
 Pasar por encima o sostenerlo ahí no cuenta. Tampoco se recuerda: si después el objeto se cae, vuelve a ser 0.
+
+### Medidores de tareas
+
+Dicen cuánto falta para algo que un cuerpo tiene que lograr. Todos entregan además `logrado`, que vale 1 mientras se cumple.
+
+| Medidor | Para qué | Obligatorias | Opcionales, y su valor si faltan |
+|---|---|---|---|
+| `llegar` | Poner un cuerpo donde está otro | `cuerpo`, `destino` | `radio` 0,05 m; `plano` no: con `true`, la altura no cuenta |
+| `erguido` | Mantener un cuerpo alto y derecho | `cuerpo` | `altura` 0 m, la mínima; `inclinacion` 20°, la máxima |
+| `mirar` | Apuntar un cuerpo, hacia su propio +x, a una cosa | `cuerpo`, `objeto` | `margen` 15° |
+| `sostener` | Tener un objeto en el aire y en la mano | `objeto`, `mano` | `altura` 0 m, la mínima del objeto; `radio` 0,06 m, lo más lejos de la mano |
+
+| Medida | La entrega | Qué es |
+|---|---|---|
+| `distancia` | `llegar` | Metros que faltan |
+| `altura`, `inclinacion`, `adelante` | `erguido` | Altura del cuerpo, cuánto se aparta de la vertical y cuánto de eso es hacia adelante. Hacia atrás es negativo |
+| `angulo`, `derecha`, `arriba` | `mirar` | Cuánto se desvía, y hacia dónde queda la cosa. A la izquierda y abajo es negativo |
+| `mano`, `altura` | `sostener` | Distancia del objeto a la mano, y su altura |
+
+Miden **este instante**: pasar un momento por el lugar ya cuenta como logrado. Para exigir que se mantenga, hay que contar el tiempo fuera, o usar `llevar`, que pide además que el objeto esté quieto y suelto.
+
+La distancia no dice quién hizo el trabajo: una mano que cuelga puede quedar cerca del objeto sin haber hecho nada. Conviene comparar siempre con el cuerpo relajado, y cambiar el objeto de lugar.
 
 ### `[intentos]`
 
@@ -293,7 +335,12 @@ El tick es parte del experimento: cambiarlo cambia los resultados. La velocidad 
 | `06-humanoide.toml` | Movimientos al azar: el punto de partida del aprendizaje | 21 |
 | `07-cerebro.toml` | Un humanoide movido por otro programa. Necesita [un cerebro](cerebros.md) en marcha | 21 |
 | `08-llevar.toml` | Un brazo que tiene que tomar un cubo y dejarlo en una bandeja, una y otra vez. También [necesita un cerebro](cerebros.md#una-tarea-llevar-un-cubo) | 11 |
+| `09-agua.toml` | Tres esferas en una corriente. Una flota, otra queda suspendida y la tercera se hunde | |
 | `11-musculos.toml` | Un brazo con huesos y músculos que levanta una pesa con un ritmo fijo | 6 |
+| `13-carro.toml` | Un péndulo casi vertical sobre un carro que va y viene | 1 |
+| `14-saltador.toml` | Una pata que se recoge y se estira para saltar | 2 |
+| `15-serpiente.toml` | Una onda recorre el cuerpo, que avanza sobre rodillos | 6 |
+| `16-pez.toml` | Un pez sumergido que avanza con la cola. Usa el agua de MuJoCo, no la capa | 3 |
 
 ![Tres pelotas de distinta masa llevadas por el viento](imagenes/viento.webp)
 

@@ -4,7 +4,7 @@ Diseño general del motor. Una parte ya está construida y el resto es la direcc
 
 Para usar el simulador, ver la [guía de uso](uso.md). Para modificarlo, la [guía de desarrollo](desarrollo.md).
 
-**Construido:** `sim-core`, `sim-rigid`, `sim-air` (nivel V0), `sim-brain`, `sim-lab`, `sim-panel` y `sim-cli`, solo en CPU.
+**Construido:** `sim-core`, `sim-rigid`, `sim-air` (nivel V0), `sim-water` (nivel A0), `sim-brain`, `sim-tasks`, `sim-lab`, `sim-panel`, `sim-cli` y `sim-py`, solo en CPU.
 
 ## Principios
 

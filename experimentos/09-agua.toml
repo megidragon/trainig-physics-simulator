@@ -1,0 +1,9 @@
+nombre = "Flotación y corriente"
+descripcion = "La esfera naranja flota a medias, la verde queda suspendida y la gris se hunde. Las líneas azules marcan el nivel inicial del agua."
+modelo = "../modelos/agua.xml"
+mundos = 4
+variacion.objetos.madera = [0.0, 0.0, 0.15]
+
+[capas.agua]
+nivel = 1.4
+corriente = [0.25, 0.0, 0.0]

@@ -1,0 +1,12 @@
+nombre = "Saltador de una pata"
+descripcion = "Una pata telescópica se recoge en el aire y se estira contra el suelo para volver a saltar."
+modelo = "../modelos/saltador.xml"
+mundos = 16
+variacion = { posicion = 0.005, velocidad = 0.01 }
+
+[control]
+tipo = "senoidal"
+frecuencia = 2.5
+amplitud = [0.08, 0.12]
+# La cadera gira un cuarto de ciclo después de la extensión.
+fase = [0.75, 0.0]

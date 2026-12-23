@@ -66,6 +66,8 @@ Después se inicia «Cerebro externo», igual que con el ejemplo. Usa [`nervios/
 
 El humanoide incluido es sencillo: no tiene cuello, muñecas ni dedos, y usa motores en lugar de músculos. Lo que el cerebro ordene a las partes que faltan se ignora.
 
+**Para enseñarle, conviene el [cuerpo humano](../cuerpo-humano/README.md).** Es un módulo con los 40 músculos de ese cerebro, manos que agarran, piel y ojos, y escenas para aprender a sostener la cabeza, agarrar, comer o caminar. Tiene también una versión de cada una para un maestro, que lleva el cuerpo mientras el cerebro aprende.
+
 **Qué esperar.** Ese cerebro empieza sin saber moverse, y aprende de lo que siente. No recibe premios ni castigos del simulador: su protocolo no los tiene, así que lo bueno y lo malo tienen que llegarle por los sentidos, como el gusto o el dolor.
 
 ## Una tarea: llevar un cubo
@@ -175,15 +177,38 @@ formato = 1
 | `"destino" = "origen"` | Copia el valor |
 | `{ de = "origen", escala = 40 }` | Lo multiplica. Con −1 invierte el sentido |
 | `{ de = "origen", rango = [0, 2.6], a = [-1, 1] }` | Lleva un rango a otro, sin salirse. Cualquiera de los dos puede ir al revés |
+| `{ de = "origen", rango = [0, 0.7, 2.4], a = [-1, 0, 1] }` | Lo mismo por tramos, con tres puntos o más: aquí, el medio del cerebro no es el medio del cuerpo |
 | `{ de = ["uno", "otro"], … }` | Promedia varios orígenes |
 | `{ valor = "pie" }` | Un valor fijo |
 | `["uno", { de = "otro", escala = -1 }]` | Arma una lista, elemento por elemento. Solo en `[siente]` |
+| `{ ojo = "cuerpo", campo = [210, 160], pixeles = [70, 53] }` | [Lo que ve un ojo](#la-vista). Solo en `[siente]` |
 
 - El destino siempre es la clave, así que no se puede escribir dos veces por error.
 - Los puntos separan niveles, y un número es la posición en una lista: `tacto.0.presion` es la presión del primer contacto.
 - Un canal con varios valores se envía como lista. Para usar uno solo se agrega `/x`, `/y`, `/z` o su número desde cero.
 - Un motor que no figura en `[mueve]` queda en cero.
 - Se comprueba al abrir el experimento. Si un canal no existe, el mensaje dice cuál y propone los parecidos.
+
+### La vista
+
+Un ojo es un cuerpo del modelo que mira hacia su propio +x, con la izquierda en +y y arriba en +z. En los nervios se dice cuánto abarca y con cuántos puntos:
+
+```toml
+[siente]
+"vista.I" = { ojo = "ojo_I", campo = [210, 160], pixeles = [70, 53], no_ve = ["cabeza", "mandibula"] }
+```
+
+| Clave | Significado |
+|---|---|
+| `ojo` | El cuerpo que hace de ojo |
+| `campo` | Grados que abarca, de ancho y de alto. Hasta 360 y 180 |
+| `pixeles` | Ancho y alto de la imagen |
+| `no_ve` | Cuerpos que no aparecen, como la propia cabeza. Opcional |
+
+- **Qué recibe el cerebro:** `{"b64": …, "forma": [alto, ancho], "tipo": "u8"}`, con la claridad de cada punto, de 0 a 255, por filas desde arriba a la izquierda. Es el formato de human-brain-little.
+- **Cada punto abarca los mismos grados,** como en una retina, y no como en una foto. Por eso puede ver más de media vuelta.
+- **Se calcula en la CPU** con las formas que chocan, así que un cerebro ve lo mismo con el panel, en la consola y en cualquier equipo. De una malla ve la caja que la contiene, y los terrenos importados no los ve.
+- **No hay colores ni sombras proyectadas.** El suelo tiene cuadros de medio metro, para que se note que uno avanza.
 
 ## Canales
 
@@ -281,8 +306,8 @@ Es una conexión TCP con un objeto JSON por línea, en UTF-8, y una respuesta po
 | Qué falta | Situación |
 |---|---|
 | Volver atrás | El protocolo permite guardar un cerebro en marcha, pero no cargarlo |
-| La vista | Hay que dibujar lo que ve cada ojo sin abrir una ventana. Está en la etapa M5 del [plan](plan.md#módulos-y-conexiones) |
+| Colores | [La vista](#la-vista) es en grises, y tampoco distingue la forma exacta de una malla |
 | Tacto en toda la piel | Hoy se siente la fuerza total sobre cada parte del cuerpo, no el punto exacto |
-| Un cuerpo con músculos | Los canales ya funcionan con músculos. Falta un modelo humano completo, en la etapa M3 |
+| Un cuerpo con músculos | El [cuerpo humano](../cuerpo-humano/README.md) tiene los 40 de human-brain-little. Uno anatómico, con cientos, queda para la etapa M3 |
 | Varios mundos | Haría falta un cerebro por mundo |
 | Entrenar con miles de mundos | Es otro camino, directo y sin mensajes. Ver la fase 2 del [plan](plan.md) |

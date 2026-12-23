@@ -269,6 +269,8 @@ fn a_new_layer_appears_with_its_controls() {
     for label in ["Fuerza", "Centro x", "Centro y", "Modo", "Veces", "Constante"] {
         assert!(window.query_all_by_label(label).next().is_some(), "falta {label}");
     }
+    window.get_by_role_and_label(Role::CheckBox, "Constante").scroll_to_me();
+    window.run_steps(3);
     window.get_by_role_and_label(Role::CheckBox, "Constante").click();
     window.get_by_role_and_label(Role::ComboBox, "Modo").click();
     window.run_steps(3);

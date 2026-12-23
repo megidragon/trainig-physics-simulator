@@ -20,12 +20,10 @@ impl Catalog {
     pub fn builtin() -> Self {
         let mut controls = sim_core::builtin_controls();
         controls.extend([sim_brain::brain(), sim_brain::replay()]);
-        Self {
-            layers: vec![sim_air::wind(), sim_soil::sand()],
-            controls,
-            meters: sim_core::builtin_meters(),
-            library: Library::default(),
-        }
+        let mut meters = sim_core::builtin_meters();
+        meters.extend(sim_tasks::meters());
+        let layers = vec![sim_air::wind(), sim_water::water(), sim_soil::sand()];
+        Self { layers, controls, meters, library: Library::default() }
     }
 
     /// Los módulos que pueden usar los experimentos.
