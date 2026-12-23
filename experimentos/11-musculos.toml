@@ -1,0 +1,11 @@
+nombre = "Brazo con músculos"
+descripcion = "Huesos y seis músculos que levantan una pesa con un ritmo fijo, sin red neuronal."
+modelo = "../modelos/musculos.xml"
+
+# En este orden: bíceps, braquial, tríceps y deltoides anterior, medio y posterior.
+[control]
+tipo = "senoidal"
+frecuencia = 0.4
+centro = [0.3, 0.3, 0.05, 0.12, 0.05, 0.05]
+amplitud = [0.3, 0.3, 0.05, 0.10, 0.0, 0.05]
+fase = [0.0, 0.0, 0.5, 0.1, 0.0, 0.6]
