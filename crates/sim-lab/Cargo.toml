@@ -11,6 +11,7 @@ publish.workspace = true
 sim-core.workspace = true
 sim-rigid.workspace = true
 sim-air.workspace = true
+sim-water.workspace = true
 sim-brain.workspace = true
 anyhow.workspace = true
 libc.workspace = true

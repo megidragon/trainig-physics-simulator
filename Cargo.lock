@@ -2810,6 +2810,7 @@ dependencies = [
  "sim-brain",
  "sim-core",
  "sim-rigid",
+ "sim-water",
  "tempfile",
  "toml",
  "zip",
@@ -2841,6 +2842,16 @@ dependencies = [
  "glam",
  "sim-core",
  "tempfile",
+]
+
+[[package]]
+name = "sim-water"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "glam",
+ "rayon",
+ "sim-core",
 ]
 
 [[package]]
