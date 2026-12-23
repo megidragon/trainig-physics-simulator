@@ -53,7 +53,7 @@ Consultadas el 2026-12-23.
 
 | Fuente | Usada para | Grado |
 |---|---|---|
-| [3D-RFT, arXiv 2205.14920](https://ar5iv.labs.arxiv.org/html/2205.14920) | Modelo de fuerza resistiva y límites | Leída en parte |
+| [3D-RFT, arXiv 2205.14920](https://arxiv.org/abs/2205.14920) | Ley de la fuerza resistiva, sus coeficientes, las curvas de las pruebas y límites | Leída, con su información suplementaria |
 | [GM-Loco, arXiv 2609.10286](https://arxiv.org/html/2609.10286) | 3D-RFT en entrenamiento paralelo | Leída |
 | [Cuadrúpedo lunar, arXiv 2606.10273](https://arxiv.org/html/2606.10273) | Costo e inestabilidades del suelo blando | Leída |
 | [Servin y otros, arXiv 2011.00459](https://arxiv.org/abs/2011.00459) | Enfoque híbrido para excavación | Solo el resumen del artículo |

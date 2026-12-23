@@ -62,6 +62,7 @@ Para usar el mismo controlador en Ubuntu, selecciona Lavapipe con `export VK_DRI
 | `sim-rigid` | Capa base con MuJoCo, detrás del contrato `RigidBackend` | `lib.rs`, `mesh.rs`, `scene.rs`, `csrc/bridge.c`, `csrc/scene.c` |
 | `sim-air` | Capa de viento | `lib.rs` |
 | `sim-water` | Capa de agua | `lib.rs`, `immersion.rs` |
+| `sim-soil` | Capa de arena | `lib.rs`, `law.rs`, `plates.rs` |
 | `sim-brain` | Conexión con un cerebro externo, archivo de nervios, vista y grabaciones | `brain.rs`, `link.rs`, `nerves.rs`, `eye.rs`, `recording.rs` |
 | `sim-tasks` | Medidores de tareas: llegar, mantenerse erguido, mirar y sostener | `lib.rs` |
 | `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra módulos, estados y el límite de CPU | `experiment.rs`, `modules.rs`, `library.rs`, `session.rs`, `states.rs`, `machine.rs` |
@@ -156,6 +157,8 @@ Lo que habrá que resolver:
 | `sim-lab/tests/cerebro.rs` | Con un cerebro de ensayo: un minuto repetido bit a bit, lentitud, cortes, estados a mitad de un turno, sesiones que no se traban. Que medir no cambia nada y llega al cerebro. Con Python instalado, los dos ejemplos: el brazo deja el cubo en su lugar, y repetir la grabación da lo mismo |
 | `sim-lab/tests/fisica.rs` | Caída libre, plano inclinado, energía del péndulo, velocidad límite en el aire, estabilidad del arrastre, equilibrio del cuadrúpedo |
 | `sim-water`, dentro del código | Volumen sumergido de cada forma, y cuánto frena el agua a lo que gira |
+| `sim-soil`, dentro del código | Que las placas cubran toda la superficie, que la arena empuje sin tirar ni pasar de lo que da la ley, y que recuerde cada mundo por separado |
+| `sim-lab/tests/suelo.rs` | Fuerza de la arena según el ángulo y la profundidad contra curvas publicadas. Que lo que cae se detenga donde se acaba su energía, sin rebotar ni ganar nada |
 | `sim-lab/tests/agua.rs` | Flotación según Arquímedes, velocidad límite al hundirse, que nada gane energía ni se balancee sin parar, y arrastre de la corriente |
 | `sim-lab/tests/intentos.rs` | Cada mundo repite la tarea por su cuenta, y el resultado no depende de los hilos, de las pausas ni de los demás mundos |
 | `sim-lab/tests/estados.rs` | Mismo resultado con cualquier cantidad de hilos, velocidad o visor; continuar un estado equivale a no parar |

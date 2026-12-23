@@ -193,6 +193,27 @@ corriente = [0.25, 0.0, 0.0]
 
 Usa esferas, elipsoides, cajas, cilindros o cápsulas visibles. Si dos formas se solapan se cuenta dos veces el volumen común. Evita activar también el fluido global de MuJoCo o compensar el peso con `gravcomp`, porque se sumarían los efectos. El visor todavía no dibuja el agua. Las marcas azules del ejemplo son fijas y corresponden al nivel de 1,4 m.
 
+### `[capas.arena]`
+
+Debajo de cierta altura todo es arena suelta y seca, que resiste lo que se hunde o se arrastra. No quedan huellas ni pozos.
+
+```toml
+[capas.arena]
+altura = 0.03
+```
+
+| Clave | Si falta | Significado |
+|---|---|---|
+| `altura` | 0 | Dónde está la superficie, en metros sobre el eje z |
+| `densidad` | 1500 | Densidad en kg/m³, con los huecos entre granos incluidos |
+| `friccion_interna` | 0,6 | Entre granos, de 0 a 0,9: la tangente del ángulo de la pendiente más empinada que se sostiene. Es lo que más endurece el suelo |
+| `friccion` | 0,4 | Con los cuerpos. Nunca supera a la interna |
+
+- **El suelo rígido sigue estando.** Con el suelo del modelo en 0, `altura = 0.03` es una capa de 3 cm de arena sobre piso firme. Para arena profunda hay que bajar el piso, como en [`arena.xml`](../modelos/arena.xml).
+- **No se dibuja.** Para ver la superficie, el modelo puede incluir un plano que no choque: `contype="0" conaffinity="0"`.
+- **Las formas** son las mismas que alcanza el agua: esferas, elipsoides, cajas, cilindros y cápsulas visibles.
+- **El tick:** hasta 4 ms anda bien. Los pies muy livianos que cargan mucho peso piden uno más corto. Los límites están en [Suelo](investigacion/04-suelo.md#límites).
+
 ### `[medidas.<nombre>]`
 
 Un **medidor** calcula algo sobre lo que ocurre, sin tocar la física. Se ve en el panel y al terminar sin visor, y un [cerebro](cerebros.md) lo puede sentir como el canal `medida/<nombre>/…`.
@@ -305,9 +326,9 @@ Lo que conviene saber para este simulador:
 - **Poses:** se definen con `<keyframe><key name="de-pie" qpos="…"/></keyframe>`, y se eligen con `pose`.
 - **Motores:** el orden dentro de `<actuator>` es el que usan las listas del control. Conviene definir `ctrlrange`: es el rango que recorren las órdenes al azar. Sin él se usa de −1 a 1.
 - **Lo que se ve:** todas las formas, incluidas las mallas y los relieves (`hfield`), y los tendones y músculos con recorrido, con el color y el grosor (`width`) que indique el modelo. No se ven las texturas, la transparencia, ni las telas y los cuerpos blandos (`flex` y `skin`).
-- **Mallas:** se cargan de archivos `.obj`, `.stl` o `.msh`, relativos al modelo o a su `meshdir`. Como ejemplo está [`musculos.xml`](../modelos/musculos.xml). Una malla choca con su envoltura convexa, y no la alcanza el viento.
+- **Mallas:** se cargan de archivos `.obj`, `.stl` o `.msh`, relativos al modelo o a su `meshdir`. Como ejemplo está [`musculos.xml`](../modelos/musculos.xml). Una malla choca con su envoltura convexa, y no la alcanzan el viento, el agua ni la arena.
 - **Relieves:** cada mundo muestra el suyo, y se separan para que no se encimen.
-- **Formas auxiliares:** las del grupo 3 en adelante y las de opacidad cero no se dibujan ni reciben viento. Vale también para los tendones.
+- **Formas auxiliares:** las del grupo 3 en adelante y las de opacidad cero no se dibujan ni reciben la fuerza del viento, del agua o de la arena. Vale también para los tendones.
 - **Autoría:** si el modelo viene de otro lado, hay que conservar su licencia dentro del archivo, como en `humanoide.xml`.
 
 Antes de usar un modelo nuevo conviene mirarlo en el panel sin control ni capas. Tiene que caer y quedar quieto: si tiembla o sale despedido, hay un problema de contactos, de masas o de tick.
@@ -337,6 +358,7 @@ El tick es parte del experimento: cambiarlo cambia los resultados. La velocidad 
 | `08-llevar.toml` | Un brazo que tiene que tomar un cubo y dejarlo en una bandeja, una y otra vez. También [necesita un cerebro](cerebros.md#una-tarea-llevar-un-cubo) | 11 |
 | `09-agua.toml` | Tres esferas en una corriente. Una flota, otra queda suspendida y la tercera se hunde | |
 | `11-musculos.toml` | Un brazo con huesos y músculos que levanta una pesa con un ritmo fijo | 6 |
+| `12-arena.toml` | Bolas y placas que se hunden en arena, y una bola enterrada que sale al arrastrarla | 1 |
 | `13-carro.toml` | Un péndulo casi vertical sobre un carro que va y viene | 1 |
 | `14-saltador.toml` | Una pata que se recoge y se estira para saltar | 2 |
 | `15-serpiente.toml` | Una onda recorre el cuerpo, que avanza sobre rodillos | 6 |
