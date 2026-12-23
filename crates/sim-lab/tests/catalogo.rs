@@ -107,7 +107,8 @@ fn reads_what_the_first_version_saved() {
         let mut old = serde_json::to_value(&current).unwrap();
         old["control"] = serde_json::from_str(control).unwrap();
         old["capas"] = serde_json::from_str(layers).unwrap();
-        let old: Experiment = serde_json::from_value(old).unwrap();
+        let mut old: Experiment = serde_json::from_value(old).unwrap();
+        old.complete(&Catalog::builtin()).unwrap();
         assert_eq!(old, current);
     }
 }

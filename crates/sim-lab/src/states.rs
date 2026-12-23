@@ -22,6 +22,19 @@ struct Meta {
     creado: u64,
 }
 
+impl Meta {
+    fn read(text: &str) -> Result<Self> {
+        let mut meta: Self = serde_json::from_str(text).context("encabezado inválido")?;
+        // Uno anterior a un parámetro no lo trae, y significa su valor por defecto. Lo que no
+        // sea de este catálogo se completa al abrirlo.
+        let mut complete = meta.experimento.clone();
+        if complete.complete(&Catalog::builtin()).is_ok() {
+            meta.experimento = complete;
+        }
+        Ok(meta)
+    }
+}
+
 /// Un estado disponible para cargar.
 #[derive(Clone, Debug)]
 pub struct SavedState {
@@ -126,7 +139,7 @@ fn write_state(
 
 fn describe(path: &Path) -> Result<SavedState> {
     let header = SnapshotHeader::read(path)?;
-    let meta: Meta = serde_json::from_str(&header.meta)?;
+    let meta = Meta::read(&header.meta)?;
     Ok(SavedState {
         path: path.to_owned(),
         name: meta.nombre,
@@ -163,7 +176,7 @@ pub fn open_recording(path: &Path, catalog: &Catalog) -> Result<(Experiment, Sim
 
 fn read(path: &Path) -> Result<(Snapshot, Experiment, Model)> {
     let snapshot = Snapshot::read(path)?;
-    let meta: Meta = serde_json::from_str(&snapshot.meta).context("encabezado inválido")?;
+    let meta = Meta::read(&snapshot.meta)?;
     let current = sim_rigid::mujoco_version();
     ensure!(
         meta.mujoco == current,
@@ -181,7 +194,7 @@ pub(crate) fn return_to(
     simulation: &mut Simulation,
 ) -> Result<()> {
     let snapshot = Snapshot::read(path)?;
-    let meta: Meta = serde_json::from_str(&snapshot.meta).context("encabezado inválido")?;
+    let meta = Meta::read(&snapshot.meta)?;
     ensure!(
         meta.experimento.is_compatible(experiment),
         "el estado se guardó con otra configuración: ábralo como experimento nuevo"

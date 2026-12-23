@@ -123,7 +123,8 @@ pub struct VariationConfig {
 }
 
 impl VariationConfig {
-    fn resolve(&self, info: &RigidInfo) -> Result<Variation> {
+    /// La misma variación, con los cuerpos por su lugar en la escena.
+    pub fn resolve(&self, info: &RigidInfo) -> Result<Variation> {
         let object = |(name, reach): (&String, &[f64; 3])| {
             let loose = |joint: &sim_core::Joint| {
                 joint.kind == JointKind::Free && info.bodies[joint.body].name == *name
@@ -230,21 +231,7 @@ fn active<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<BTreeMap<String, LayerConfig>, D::Error> {
     let layers = BTreeMap::<String, Option<LayerConfig>>::deserialize(deserializer)?;
-    let mut active: BTreeMap<_, _> =
-        layers.into_iter().filter_map(|(name, layer)| Some((name, layer?))).collect();
-    // El panel compara el encabezado guardado antes de abrir la simulación.
-    // Una opción nueva con su valor por defecto conserva la compatibilidad.
-    if !active.is_empty() {
-        let catalog = Catalog::builtin();
-        for (name, layer) in &mut active {
-            if let Ok(kind) = catalog.layer(layer.kind(name)) {
-                kind.spec()
-                    .complete(&mut layer.valores)
-                    .map_err(|e| serde::de::Error::custom(format!("en capas.{name}: {e:#}")))?;
-            }
-        }
-    }
-    Ok(active)
+    Ok(layers.into_iter().filter_map(|(name, layer)| Some((name, layer?))).collect())
 }
 
 fn one() -> usize {
@@ -378,14 +365,19 @@ impl Experiment {
     pub fn build(&self, catalog: &Catalog) -> Result<Simulation> {
         let mut complete = self.clone();
         complete.complete(catalog)?;
-        let mut model = complete.compile()?;
+        complete.assemble(complete.compile()?, catalog)
+    }
+
+    /// Compila la escena: el modelo, los que se le agregan y la duración del paso.
+    pub fn compile(&self) -> Result<Model> {
+        let mut model = self.scene()?;
         if let Some(dt) = self.paso {
             model.set_timestep(dt)?;
         }
-        complete.assemble(model, catalog)
+        Ok(model)
     }
 
-    fn compile(&self) -> Result<Model> {
+    fn scene(&self) -> Result<Model> {
         if self.agrega.is_empty() {
             return Model::from_file(&self.modelo);
         }

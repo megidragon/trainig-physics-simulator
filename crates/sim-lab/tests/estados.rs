@@ -199,6 +199,29 @@ fn session_returns_to_a_state_and_reports_errors() {
     assert_eq!(session.status().tick, 100);
 }
 
+/// Un estado guardado antes de que existiera un parámetro sigue siendo del mismo experimento.
+#[test]
+fn session_returns_to_a_state_without_the_newer_parameters() {
+    let e = experiment("04-viento.toml");
+    let folder = tempfile::tempdir().unwrap();
+    let store = StateStore::new(folder.path());
+    let mut s = e.build(&Catalog::builtin()).unwrap();
+    s.advance(40).unwrap();
+    let path = store.save("antiguo", &e, &mut s).unwrap().path;
+    let mut old = Snapshot::read(&path).unwrap();
+    let mut meta: serde_json::Value = serde_json::from_str(&old.meta).unwrap();
+    let wind = meta["experimento"]["capas"]["viento"].as_object_mut().unwrap();
+    wind.retain(|name, _| ["velocidad", "densidad", "arrastre"].contains(&name.as_str()));
+    old.meta = meta.to_string();
+    old.write(&path).unwrap();
+
+    assert!(store.list().0[0].experiment.is_compatible(&e));
+    let session =
+        Session::start(e.clone(), e.build(&Catalog::builtin()).unwrap(), store, || {}).unwrap();
+    session.send(Command::Return(path));
+    wait(|| session.status().tick == 40);
+}
+
 fn wait(mut ready: impl FnMut() -> bool) {
     let start = Instant::now();
     while !ready() {
