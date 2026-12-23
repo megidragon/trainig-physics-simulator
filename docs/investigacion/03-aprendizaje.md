@@ -39,7 +39,7 @@ Usar en Rust una política **ya entrenada** es otra cosa: se exporta a ONNX y se
 - Un paso de la interfaz avanza **todos** los mundos. Nunca se cruza la frontera Python-Rust mundo por mundo.
 - Reinicio automático por mundo cuando termina su episodio, distinguiendo **fin por fracaso** de **corte por tiempo**. Confundirlos sesga el aprendizaje.
 
-Lo primero, lo segundo en CPU y lo tercero ya están en `crates/sim-py`. Los reinicios y las recompensas son de la tarea [`entornos`](../tareas.md#nivel-2).
+En CPU se usan `sim-py` y [`sim-env`](../../crates/sim-env) para los episodios de entrenamiento.
 
 ### Usar el módulo
 
@@ -116,6 +116,37 @@ Las primeras cuatro filas leen el ángulo y la velocidad de cada articulación. 
 **El resultado es idéntico al de ejecutar sin Python.** Las pruebas mueven todos los experimentos con órdenes distintas en cada mundo, y comparan bit a bit el estado final y cada valor sentido con los del mismo experimento armado como lo hace la consola.
 
 **Lo que más pesa no es el puente, sino sentir.** Leer, aunque sea poco, cuesta casi tanto como un tick de física en cuerpos con contactos, porque MuJoCo recalcula las fuerzas sobre una copia para no alterar la simulación. Conviene decidir cada varios ticks.
+
+### Entrenar por lotes
+
+`sim_py.Environment` recibe un experimento, una lista de canales físicos en el orden de las columnas y un límite de pasos por episodio. Un paso aplica la misma orden durante `ticks` pasos de física. El entrenador sustituye el control y los intentos del archivo. Cada fila de órdenes sigue el orden de `env.motors`.
+
+```python
+import numpy as np
+from sim_py import Environment
+
+env = Environment("experimentos/05-cuadrupedo.toml", ["cuerpo/tronco/posicion/z"],
+                  worlds=64, seed=7, ticks=5, limit=500,
+                  mass=np.linspace(0.9, 1.1, 64), friction=np.linspace(1.2, 0.8, 64))
+
+def evaluar(final):
+    altura = final[:, 0]
+    return altura - 0.3, altura < 0.15
+
+obs = env.reset()
+ordenes = np.tile([0., 0.8, -1.45] * 4, (env.worlds, 1))
+obs, recompensa, fracaso, corte, final = env.step(ordenes, evaluar)
+```
+
+El simulador llama a `evaluar` una vez por lote, antes de reiniciar. Debe devolver dos vectores de longitud `env.worlds`, uno de recompensas finitas y otro de booleanos. Si falla el evaluador hay que llamar a `reset()` para volver a la semilla inicial.
+
+- `fracaso` indica el fin que decide la tarea. Si coincide con el límite, prevalece el fracaso.
+- `corte` indica que se agotó el tiempo. Para estimar el valor restante se usa `final`, que contiene la última observación de cada transición.
+- `obs` ya tiene la nueva pose en las filas de `fracaso | corte`. Los demás mundos continúan. Trata las observaciones como datos de lectura, pues cuando nadie termina ambas matrices comparten memoria.
+
+Los factores positivos `mass` y `friction` se fijan al crear el lote y se conservan entre episodios. Multiplican respectivamente masas e inercias y los tres coeficientes de fricción del modelo. MuJoCo recalcula sus constantes. Las capas siguen recibiendo la descripción nominal. Por ahora se entrena con un único modelo por experimento y canales físicos del motor. Para leer medidas o abrir escenas combinadas sigue disponible `Simulator`.
+
+La [prueba de episodios](../../crates/sim-py/tests/puente.py) intercala fracasos y cortes en 2048 mundos durante doce pasos. También compara las velocidades con uno y tres hilos al cambiar la masa y la fricción.
 
 ### Qué le falta al núcleo
 

@@ -13,6 +13,71 @@ CUADRUPEDO = "experimentos/05-cuadrupedo.toml"
 LLEVAR = "experimentos/08-llevar.toml"
 
 
+class Entrenamiento(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "entorno.toml"
+        self.path.write_text('nombre="Prueba"\nmodelo="entorno.xml"\n')
+        self.path.with_suffix(".xml").write_text("""
+        <mujoco>
+          <worldbody>
+            <geom type="plane" size="0 0 .1"/>
+            <body pos="0 0 .1">
+              <joint name="x" type="slide" axis="1 0 0"/>
+              <joint name="z" type="slide" axis="0 0 1"/>
+              <geom type="box" size=".1 .1 .1" mass="1"/>
+            </body>
+          </worldbody>
+          <actuator><motor name="empujar" joint="x"/></actuator>
+        </mujoco>""")
+        self.reads = ["articulacion/x/velocidad"]
+
+    def test_episodios_independientes(self):
+        n = 2048
+        env = sim_py.Environment(self.path, self.reads, worlds=n, limit=4, threads=2)
+        initial = env.reset()
+        self.assertEqual(env.motors, ["empujar"])
+        age = np.zeros(n, dtype=int)
+        for step in range(12):
+            age += 1
+            failure = np.arange(n) % 5 == step % 5
+            obs, reward, ended, cut, final = env.step(
+                np.full((n, 1), 40.), lambda x: (x[:, 0], failure))
+            np.testing.assert_array_equal(ended, failure)
+            np.testing.assert_array_equal(cut, (age == 4) & ~failure)
+            np.testing.assert_array_equal(reward, final[:, 0])
+            self.assertTrue((reward > 0).all())
+            done = ended | cut
+            age[done] = 0
+            np.testing.assert_array_equal(obs[done], initial[done])
+            np.testing.assert_array_equal(obs[~done], final[~done])
+        np.testing.assert_array_equal(env.reset(), initial)
+
+    def test_fisica_por_mundo(self):
+        def run(threads):
+            env = sim_py.Environment(self.path, self.reads, worlds=3, limit=5,
+                                     mass=[1., 2., 1.], friction=[1., 1., 2.],
+                                     threads=threads, ticks=100)
+            return env.step([[40.]] * 3, lambda x: (x[:, 0], [False]*3))[0][:, 0]
+        speed = run(1)
+        np.testing.assert_array_equal(speed, run(3))
+        self.assertGreater(speed[0], speed[1])
+        self.assertGreater(speed[0], speed[2])
+        with self.assertRaises(ValueError):
+            sim_py.Environment(self.path, self.reads, worlds=2, limit=1, mass=[1.])
+
+    def test_recuperar_un_evaluador_invalido(self):
+        env = sim_py.Environment(self.path, self.reads, worlds=1, limit=1)
+        with self.assertRaises(RuntimeError):
+            env.step([[0]], lambda x: ([np.nan], [False]))
+        with self.assertRaises(RuntimeError):
+            env.step([[0]], lambda x: ([1], [True]))
+        env.reset()
+        _, _, ended, cut, _ = env.step([[0]], lambda x: ([1], [True]))
+        self.assertTrue(ended[0] and not cut[0])
+
+
 class Puente(unittest.TestCase):
     def test_usa_la_memoria_del_simulador(self):
         s = sim_py.Simulator(CUADRUPEDO)
