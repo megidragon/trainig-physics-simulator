@@ -13,6 +13,7 @@ publish = false
 
 [workspace.dependencies]
 sim-core = { path = "crates/sim-core" }
+sim-env = { path = "crates/sim-env" }
 sim-rigid = { path = "crates/sim-rigid" }
 sim-air = { path = "crates/sim-air" }
 sim-water = { path = "crates/sim-water" }

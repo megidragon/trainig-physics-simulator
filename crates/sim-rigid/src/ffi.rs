@@ -194,6 +194,13 @@ unsafe extern "C" {
         pos: *const f64,
     ) -> c_int;
 
+    pub fn mjb_expand(
+        b: *mut Batch,
+        name: *const c_char,
+        size: *mut c_int,
+        element: *mut c_int,
+    ) -> *mut c_void;
+    pub fn mjb_setConst(b: *mut Batch, ids: *const c_int, count: c_int) -> c_int;
     pub fn mjb_deleteBatch(b: *mut Batch);
     pub fn mjb_state(b: *mut Batch) -> *mut f64;
     pub fn mjb_step(

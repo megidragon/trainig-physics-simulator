@@ -139,6 +139,47 @@ impl Drop for Mujoco {
 }
 
 impl Mujoco {
+    /// Escala masa e inercia juntas y los coeficientes de fricción por mundo.
+    /// Se usa al crear el lote. La descripción y el modelo guardado siguen siendo nominales.
+    pub fn with_physics(self, mass: &[f64], friction: &[f64]) -> Result<Self> {
+        let worlds = self.info.worlds;
+        for factors in [mass, friction] {
+            ensure!(
+                factors.len() == worlds && factors.iter().all(|v| v.is_finite() && *v > 0.0),
+                "se requiere un factor positivo y finito por mundo"
+            );
+        }
+        let batch = self.batch.as_ptr();
+        for (name, factors) in
+            [(c"body_mass", mass), (c"body_inertia", mass), (c"geom_friction", friction)]
+        {
+            if factors.iter().all(|&x| x == 1.0) {
+                continue;
+            }
+            let (mut width, mut size) = (0, 0);
+            // SAFETY: nombre de campo válido y dos enteros para las dimensiones.
+            let data = unsafe { ffi::mjb_expand(batch, name.as_ptr(), &mut width, &mut size) };
+            ensure!(
+                !data.is_null() && width > 0 && size as usize == size_of::<f64>(),
+                "MuJoCo no pudo variar {name:?}"
+            );
+            // SAFETY: mjb_expand entrega worlds filas de width elementos. El lote
+            // es exclusivo y la vista termina antes de expandir el próximo campo.
+            let rows = unsafe {
+                std::slice::from_raw_parts_mut(data.cast::<f64>(), worlds * width as usize)
+            };
+            for (row, factor) in rows.chunks_exact_mut(width as usize).zip(factors) {
+                for value in row {
+                    *value *= factor;
+                    ensure!(value.is_finite(), "factor fuera de rango");
+                }
+            }
+        }
+        // SAFETY: índice nulo selecciona todos los mundos del lote.
+        self.check(unsafe { ffi::mjb_setConst(batch, ptr::null(), 0) })?;
+        Ok(self)
+    }
+
     /// Crea `worlds` mundos. Con `threads` en cero usa todos los hilos disponibles.
     pub fn new(
         model: Model,

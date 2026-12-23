@@ -6,6 +6,7 @@
 #![cfg(unix)]
 
 mod batch;
+mod environment;
 
 use std::{
     path::PathBuf,
@@ -174,5 +175,6 @@ fn failure(error: anyhow::Error) -> PyErr {
 /// El simulador, desde Python.
 #[pymodule]
 fn sim_py(module: &Bound<PyModule>) -> PyResult<()> {
+    module.add_class::<environment::Environment>()?;
     module.add_class::<Simulator>()
 }
