@@ -42,19 +42,27 @@ struct Head {
     cada: u64,
     motores: usize,
     turno: Turn,
+    /// La pregunta en curso es la primera de un intento.
+    #[serde(default)]
+    empieza: bool,
 }
 
 impl Recording {
-    pub fn encode(&self, turn: &Turn) -> Vec<u8> {
-        let head =
-            Head { formato: FORMAT, cada: self.every, motores: self.motors, turno: turn.clone() };
+    pub fn encode(&self, turn: &Turn, starts: bool) -> Vec<u8> {
+        let head = Head {
+            formato: FORMAT,
+            cada: self.every,
+            motores: self.motors,
+            turno: turn.clone(),
+            empieza: starts,
+        };
         let mut bytes = serde_json::to_vec(&head).expect("el encabezado siempre es válido");
         bytes.push(b'\n');
         bytes.extend(self.commands.iter().flat_map(|command| command.to_le_bytes()));
         bytes
     }
 
-    pub fn decode(bytes: &[u8]) -> Result<(Self, Turn)> {
+    pub fn decode(bytes: &[u8]) -> Result<(Self, Turn, bool)> {
         let end = bytes.iter().position(|byte| *byte == b'\n').context("grabación truncada")?;
         let head: Head = serde_json::from_slice(&bytes[..end]).context("grabación ilegible")?;
         ensure!(head.formato == FORMAT, "grabación de formato {} no soportado", head.formato);
@@ -65,7 +73,7 @@ impl Recording {
             "grabación truncada"
         );
         let commands = commands.iter().map(|bytes| f32::from_le_bytes(*bytes)).collect();
-        Ok((Self { every: head.cada, motors: head.motores, commands }, head.turno))
+        Ok((Self { every: head.cada, motors: head.motores, commands }, head.turno, head.empieza))
     }
 
     fn turns(&self) -> u64 {
@@ -95,7 +103,7 @@ pub fn replay() -> Kind<dyn Controller> {
         let of = || format!("en {}", path.display());
         let state =
             snapshot.section("control").context("no viene de un cerebro").with_context(of)?;
-        let (recording, _) = Recording::decode(state).with_context(of)?;
+        let (recording, ..) = Recording::decode(state).with_context(of)?;
         ensure!(
             recording.turns() > 0,
             "{} no tiene órdenes grabadas: hace falta grabar = true",

@@ -1,5 +1,5 @@
 nombre = "Llevar un cubo"
-descripcion = "Un brazo tiene que tomar el cubo y dejarlo sobre la bandeja. Antes de iniciar, ponga en marcha un cerebro: python3 ejemplos/cerebro_brazo.py"
+descripcion = "Un brazo tiene que tomar el cubo y dejarlo sobre la bandeja, una y otra vez. Antes de iniciar, ponga en marcha un cerebro: python3 ejemplos/cerebro_brazo.py"
 modelo = "../modelos/brazo.xml"
 pose = "listo"
 
@@ -15,3 +15,13 @@ usa = "llevar"
 objeto = "cubo"
 destino = "destino"
 mano = "agarre"
+
+# Al lograrlo o agotarse el tiempo, el brazo y el cubo vuelven a empezar. El cerebro no.
+[intentos]
+logro = "medida/tarea/logrado"
+segundos = 10
+tras_lograrlo = 1
+
+# El cubo aparece cada vez en un lugar algo distinto: hasta estos metros en x, y, z.
+[variacion.objetos]
+cubo = [0.01, 0.01, 0]
