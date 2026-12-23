@@ -131,10 +131,14 @@ impl Water {
             let ratio = 1.0 / (0.5 + (0.25 + k * ctx.dt * predicted.length() / part.mass).sqrt());
             let mut after = predicted * ratio;
             if fraction < 1.0 {
-                // Amortiguación crítica vertical. La rigidez del empuje varía
-                // con el área que corta el plano del agua.
-                let stiffness = self.density * self.gravity * part.solid.waterline(up, depth);
-                after.z /= 1.0 + 2.0 * ctx.dt * (stiffness / part.mass).sqrt();
+                // El empuje se comporta como un resorte vertical. Acotamos su
+                // rigidez con el área proyectada y usamos amortiguación crítica
+                // para la pieza más el agua que sostiene su peso. Ambas
+                // correcciones se anulan al salir del agua.
+                let supported = displaced.min(part.mass);
+                let stiffness = self.density * self.gravity * area * (supported / part.mass);
+                let damping = 2.0 * (stiffness * (part.mass + supported)).sqrt();
+                after.z /= 1.0 + ctx.dt * (damping + ctx.dt * stiffness) / part.mass;
             }
             force += (predicted - after) * (part.mass / ctx.dt);
         }

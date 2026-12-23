@@ -56,17 +56,6 @@ impl Solid {
         }
     }
 
-    /// Área del corte una vez que la superficie atraviesa la forma. Para
-    /// las formas que no son elipsoides se estima por la proyección vertical.
-    pub fn waterline(&self, up: DVec3, depth: f64) -> f64 {
-        if matches!(self.shape, Shape::Sphere | Shape::Ellipsoid) {
-            let height = (self.size * up).length();
-            0.75 * self.volume / height * (1.0 - (depth / height).powi(2)).max(0.0)
-        } else {
-            self.area(up)
-        }
-    }
-
     /// Fracción de volumen y centro de la parte sumergida respecto del centro de la forma.
     /// El agua ocupa los puntos p con up·p <= depth.
     pub fn submerged(&self, up: DVec3, depth: f64) -> (f64, DVec3) {

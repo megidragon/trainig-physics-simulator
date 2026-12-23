@@ -85,25 +85,27 @@ fn a_light_sphere_rises_without_gaining_energy() {
         let full = 4.0 * PI * R.powi(3) / 3.0 * (-R - v.com[2]).max(0.0);
         v.kinetic_energy + v.potential_energy + WATER * G * (cap + full)
     };
-    for dt in [0.001, 0.005] {
-        let mut s = sphere(100.0, dt);
-        let mut v = WorldView::default();
-        s.view(0, &mut v);
-        let initial = energy(&v);
-        let mut previous = initial;
-        for _ in 0..(3.0 / dt) as u32 {
-            s.advance(1).unwrap();
+    for density in [1.0, 100.0, 500.0] {
+        for dt in [0.001, 0.005] {
+            let mut s = sphere(density, dt);
+            let mut v = WorldView::default();
             s.view(0, &mut v);
-            let now = energy(&v);
-            assert!(now <= previous + 1e-8, "{} s: {previous} → {now}", s.time());
-            assert!(v.velocity[2] >= -1e-5, "invirtió el movimiento a los {} s", s.time());
-            previous = now;
+            let initial = energy(&v);
+            let mut previous = initial;
+            for _ in 0..(3.0 / dt) as u32 {
+                s.advance(1).unwrap();
+                s.view(0, &mut v);
+                let now = energy(&v);
+                assert!(now <= previous + 1e-8, "{} s: {previous} → {now}", s.time());
+                assert!(v.velocity[2] >= -1e-5, "invirtió el movimiento a los {} s", s.time());
+                previous = now;
+            }
+            let h = R - v.com[2];
+            let fraction = h * h * (3.0 * R - h) / (4.0 * R.powi(3));
+            assert!((fraction - density / WATER).abs() < 1e-4, "{density} kg/m³: {fraction}");
+            assert!(previous < 0.1 * initial);
+            assert_eq!(s.unstable_worlds(), 0);
         }
-        let h = R - v.com[2];
-        let fraction = h * h * (3.0 * R - h) / (4.0 * R.powi(3));
-        assert!((fraction - 0.1).abs() < 1e-4, "{fraction}");
-        assert!(previous < 0.1 * initial);
-        assert_eq!(s.unstable_worlds(), 0);
     }
 }
 
