@@ -32,7 +32,7 @@ Cada una es una entrada `[[tipo]]`. Todas llevan `id` y `nombre`, y aceptan `des
 
 | Tipo | Claves propias |
 |---|---|
-| `[[modelo]]` | `archivo`, `clase` (`criatura`, `objeto` o `escenario`) |
+| `[[modelo]]` | `archivo`, `clase` (`criatura`, `objeto` o `escenario`). Decide qué pasa con su suelo al [combinarlo](modulos.md#combinar-modelos) |
 | `[[experimento]]` | `archivo` |
 | `[[nervios]]` | `archivo`, `modelo`: para qué cuerpo sirve. El `id` de un modelo del mismo módulo, o `autor/modulo:pieza` |
 | `[[capa]]`, `[[control]]`, `[[medidor]]` | `codigo`, `contrato`, `lee`, y sus parámetros, medidas y dibujos |
@@ -216,7 +216,7 @@ Los archivos se escriben en la carpeta que elija el usuario. El módulo no sabe 
 | `sim-core/src/channel.rs`, `rigid.rs` | Nombres para articulaciones, sensores y músculos, y lectura de canales a pedido | M2, **hecho** |
 | `sim-brain` | Protocolo con el cerebro, nervios y grabaciones | M2, **hecho** |
 | `sim-lab/src/modules.rs`, `library.rs` | Leer y comprobar un módulo; instalar, buscar y quitar | M3, **hecho** |
-| `sim-rigid` | Combinar varios modelos en una escena | M3 |
+| `sim-rigid/src/scene.rs` | Combinar varios modelos en una escena | M3, **hecho** |
 | `sim-lab/src/states.rs` | El estado incluye el código que usa. El cuerpo ya va dentro | M4 |
 
 Una pieza es una descripción y una función que la construye. Así se describe el viento, resumido:

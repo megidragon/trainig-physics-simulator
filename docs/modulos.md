@@ -7,8 +7,8 @@ Cómo se añaden al simulador cuerpos, capas, controles y herramientas hechos po
 > | Ya funciona | Todavía no |
 > |---|---|
 > | Importar módulos con **cuerpos, experimentos y nervios**, desde el panel o la consola | Módulos con **código**: capas, controles, medidores y herramientas |
-> | Usar sus piezas en experimentos propios | [Combinar modelos](#combinar-modelos) en una escena |
-> | [Conectar un cerebro](cerebros.md) | `modulo nuevo` y `modulo empaquetar` |
+> | Usar sus piezas en experimentos propios, y [combinarlas](#combinar-modelos) en una escena | `modulo nuevo` y `modulo empaquetar` |
+> | [Conectar un cerebro](cerebros.md) | |
 >
 > Un módulo con código se rechaza con un mensaje que lo explica. El orden de trabajo está en el [plan](plan.md#módulos-y-conexiones).
 
@@ -145,7 +145,7 @@ velocidad = 6.0
 
 ### Combinar modelos
 
-**Todavía no funciona.** Una criatura de un módulo, el terreno de otro y objetos propios se unen en la misma escena:
+Una criatura de un módulo, el terreno de otro y objetos propios se unen en la misma escena:
 
 ```toml
 modelo = "ana/animales:gato"
@@ -161,7 +161,9 @@ nombre = "caja"
 
 La criatura principal es siempre `modelo`: es la que se mide y se sigue con la cámara. Los nombres internos de cada pieza agregada llevan delante su `nombre`, como `caja/tapa`, para que no choquen entre sí.
 
-MuJoCo ya sabe unir modelos. Se comprobó con el cuadrúpedo, el humanoide y una rampa en una sola escena, sin modificar el motor.
+La `clase` del modelo en `modulo.toml` decide qué pasa con su suelo. El de un `escenario` ocupa el lugar del que traía la criatura, y una `criatura` o un `objeto` no traen el suyo. Se puede cambiar en cada experimento: todas las claves están en [Crear experimentos](experimentos.md#agrega).
+
+El estado guardado incluye la escena ya unida, así que se abre sin ninguno de los módulos.
 
 ## Importar un módulo
 
