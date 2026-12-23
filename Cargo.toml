@@ -29,7 +29,8 @@ glam = "0.34"
 libc = "0.2"
 rayon = "1.12"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# Sin float_roundtrip, algunos decimales cambian en el último dígito al releerlos.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 tempfile = "3"
 toml = "1"
 
