@@ -1,0 +1,12 @@
+nombre = "Objetos en la arena"
+descripcion = "Se hunden según su peso y su inclinación. La bola enterrada sale sola a la superficie al arrastrarla."
+modelo = "../modelos/arena.xml"
+
+# La velocidad con la que se arrastra la bola enterrada.
+[control]
+tipo = "senoidal"
+frecuencia = 0.1
+amplitud = [0.4]
+
+[capas.arena]
+altura = 0.0

@@ -2948,6 +2948,7 @@ dependencies = [
  "sim-brain",
  "sim-core",
  "sim-rigid",
+ "sim-soil",
  "sim-tasks",
  "sim-water",
  "tempfile",
@@ -2995,6 +2996,16 @@ dependencies = [
  "glam",
  "sim-core",
  "tempfile",
+]
+
+[[package]]
+name = "sim-soil"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "glam",
+ "rayon",
+ "sim-core",
 ]
 
 [[package]]

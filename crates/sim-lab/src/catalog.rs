@@ -22,7 +22,7 @@ impl Catalog {
         controls.extend([sim_brain::brain(), sim_brain::replay()]);
         let mut meters = sim_core::builtin_meters();
         meters.extend(sim_tasks::meters());
-        let layers = vec![sim_air::wind(), sim_water::water()];
+        let layers = vec![sim_air::wind(), sim_water::water(), sim_soil::sand()];
         Self { layers, controls, meters, library: Library::default() }
     }
 
