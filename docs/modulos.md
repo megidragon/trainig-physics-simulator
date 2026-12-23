@@ -2,7 +2,7 @@
 
 Cómo se podrán añadir al simulador cuerpos, capas, controles y herramientas hechos por otras personas, y cómo conectarle un cerebro que vive en otro programa.
 
-> **Diseñado, sin construir.** Los formatos y las interfaces de este documento están definidos, pero el simulador todavía no los entiende. El orden de trabajo está en el [plan](plan.md#módulos-y-conexiones).
+> **Diseñado, y en construcción.** Ya funciona la base: elegir capas y controles en el panel a partir de su descripción, y usar la misma capa varias veces. Importar módulos y conectar cerebros todavía no. El orden de trabajo está en el [plan](plan.md#módulos-y-conexiones).
 
 - [Qué se puede añadir](#qué-se-puede-añadir)
 - [Un módulo por dentro](#un-módulo-por-dentro)
@@ -272,6 +272,8 @@ Un módulo **describe** lo que necesita y el panel lo dibuja con sus propios con
 | Un dibujo: flechas, puntos, líneas o una superficie | Se ve en la escena 3D, con una casilla para ocultarlo |
 
 Así todos los módulos se manejan igual, funcionan también sin visor y siguen sirviendo si el panel cambia.
+
+**Elegir qué se simula.** Las capas de los módulos instalados aparecerán en la sección «Capas» junto a las incluidas, cada una con su casilla y sus valores, y sus controles en la lista «Control». Es el mecanismo que ya usan el viento y los controles incluidos. No hace falta que el experimento los mencione.
 
 Un módulo no puede dibujar ventanas propias. Si una herramienta necesita una interfaz especial, conviene que sea un programa aparte que use los archivos exportados o la conexión de cerebros.
 

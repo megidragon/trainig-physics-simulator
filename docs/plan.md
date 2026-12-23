@@ -188,7 +188,7 @@ Es la fase con **mayor incertidumbre técnica**. Conviene empezar por el modelo 
 
 ## Módulos y conexiones
 
-Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una fase más de la cadena: son cinco etapas independientes de la física que se intercalan cuando convenga. Cada una sirve por sí sola.
+Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una fase más de la cadena: son cinco etapas independientes de la física que se intercalan cuando convenga. Cada una sirve por sí sola. **M1 está completa.**
 
 | Etapa | Qué se hace | Conviene hacerla |
 |---|---|---|
@@ -200,7 +200,7 @@ Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una
 
 **Criterios de salida**
 
-- [ ] M1. Agregar una capa incluida requiere tocar un solo lugar además de su crate, y todos los experimentos y estados anteriores se abren igual.
+- [x] M1. Agregar una capa incluida requiere tocar un solo lugar además de su crate, y todos los experimentos y estados anteriores se abren igual. Comprobado bit a bit con los seis experimentos.
 - [ ] M2. Un cerebro externo mueve un cuerpo durante 60 segundos, y repetir la grabación sin él da el mismo resultado bit a bit.
 - [ ] M2. Una respuesta lenta del cerebro no cambia el resultado.
 - [ ] M3. Un repositorio con un `modulo.toml` se importa desde el panel y su experimento se inicia sin tocar archivos.
@@ -225,7 +225,7 @@ Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una
 
 ## Próximos pasos
 
-1. Etapas M1 y M2 de [módulos y conexiones](#módulos-y-conexiones). Los canales que usan son los mismos que necesita el entrenamiento.
+1. Etapa M2 de [módulos y conexiones](#módulos-y-conexiones). Los canales que usa son los mismos que necesita el entrenamiento.
 2. Liberar espacio en disco: PyTorch ocupa varios GB.
 3. Prueba P4: controlar una simulación desde Python.
 4. `sim-env` y el péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.

@@ -1,5 +1,5 @@
 use anyhow::{Result, anyhow, ensure};
-use sim_lab::machine;
+use sim_lab::{Catalog, machine};
 use sim_panel::{Folders, Panel};
 
 fn main() -> Result<()> {
@@ -22,7 +22,7 @@ fn main() -> Result<()> {
     eframe::run_native(
         "simulador",
         options,
-        Box::new(move |cc| Ok(Box::new(Panel::new(cc, folders, budget)?))),
+        Box::new(move |cc| Ok(Box::new(Panel::new(cc, folders, Catalog::builtin(), budget)?))),
     )
     .map_err(|e| anyhow!("no se pudo abrir la ventana: {e}"))
 }

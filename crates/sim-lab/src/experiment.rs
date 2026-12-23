@@ -1,10 +1,14 @@
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 use anyhow::{Context, Result, ensure};
-use serde::{Deserialize, Serialize};
-use sim_air::WindConfig;
-use sim_core::{Control, Layer, RigidBackend, Simulation, Variation};
+use serde::{Deserialize, Deserializer, Serialize};
+use sim_core::{Params, RigidBackend, Simulation, Variation};
 use sim_rigid::{Model, Mujoco};
+
+use crate::Catalog;
 
 /// Un experimento, tal como se escribe en `experimentos/*.toml`.
 ///
@@ -35,8 +39,9 @@ pub struct Experiment {
     pub variacion: VariationConfig,
     #[serde(default)]
     pub control: ControlConfig,
-    #[serde(default)]
-    pub capas: Layers,
+    /// Capas activas sobre la base, por nombre. Una capa ausente no se crea.
+    #[serde(default, deserialize_with = "active")]
+    pub capas: BTreeMap<String, LayerConfig>,
 }
 
 /// Diferencias iniciales entre mundos, en radianes o metros según la articulación.
@@ -47,50 +52,44 @@ pub struct VariationConfig {
     pub velocidad: f64,
 }
 
-/// Quién mueve los actuadores. Ver [`Control`].
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "tipo", rename_all = "lowercase", deny_unknown_fields)]
-pub enum ControlConfig {
-    #[default]
-    Ninguno,
-    Senoidal {
-        frecuencia: f64,
-        amplitud: Vec<f64>,
-        #[serde(default)]
-        centro: Vec<f64>,
-        /// En vueltas: 0,5 es media onda de desfase.
-        #[serde(default)]
-        fase: Vec<f64>,
-    },
-    Azar {
-        /// Fracción del rango de cada actuador, de 0 a 1.
-        amplitud: f64,
-        /// Segundos que se mantiene cada valor.
-        periodo: f64,
-    },
+/// Quién mueve los motores: un control del [`Catalog`] y sus valores.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ControlConfig {
+    pub tipo: String,
+    #[serde(flatten)]
+    pub valores: Params,
 }
 
-/// Capas activas sobre la base. Una capa ausente no se crea.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, default)]
-pub struct Layers {
-    pub viento: Option<Wind>,
-}
-
-/// Capa de viento. Ver [`WindConfig`].
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields, default)]
-pub struct Wind {
-    pub velocidad: [f32; 3],
-    pub densidad: f32,
-    pub arrastre: f32,
-}
-
-impl Default for Wind {
+impl Default for ControlConfig {
     fn default() -> Self {
-        let WindConfig { velocity, density, drag } = WindConfig::default();
-        Self { velocidad: velocity, densidad: density, arrastre: drag }
+        Self { tipo: "ninguno".into(), valores: Params::default() }
     }
+}
+
+/// Una capa activa y sus valores.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LayerConfig {
+    /// Capa del [`Catalog`]. Sin él, es la que se llama igual que la sección. Permite
+    /// usar la misma varias veces, con otros nombres.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usa: Option<String>,
+    #[serde(flatten)]
+    pub valores: Params,
+}
+
+impl LayerConfig {
+    /// Identificador en el catálogo. `name` es el de la sección.
+    pub fn kind<'a>(&'a self, name: &'a str) -> &'a str {
+        self.usa.as_deref().unwrap_or(name)
+    }
+}
+
+/// Las primeras versiones guardaban `null` en las capas inactivas.
+fn active<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<BTreeMap<String, LayerConfig>, D::Error> {
+    let layers = BTreeMap::<String, Option<LayerConfig>>::deserialize(deserializer)?;
+    Ok(layers.into_iter().filter_map(|(name, layer)| Some((name, layer?))).collect())
 }
 
 fn one() -> usize {
@@ -99,17 +98,19 @@ fn one() -> usize {
 
 impl Experiment {
     /// Lee y valida un archivo. La ruta del modelo queda resuelta respecto de él.
-    pub fn load(path: &Path) -> Result<Self> {
+    pub fn load(path: &Path, catalog: &Catalog) -> Result<Self> {
         let text = std::fs::read_to_string(path)
             .with_context(|| format!("no se pudo leer {}", path.display()))?;
         let mut experiment: Self =
             toml::from_str(&text).with_context(|| format!("en {}", path.display()))?;
         experiment.modelo = path.parent().unwrap_or(Path::new("")).join(&experiment.modelo);
-        experiment.validate().with_context(|| format!("en {}", path.display()))?;
+        experiment.complete(catalog).with_context(|| format!("en {}", path.display()))?;
         Ok(experiment)
     }
 
-    fn validate(&self) -> Result<()> {
+    /// Comprueba los valores y agrega los que falten, para que dos experimentos que
+    /// significan lo mismo sean iguales.
+    pub fn complete(&mut self, catalog: &Catalog) -> Result<()> {
         ensure!(!self.nombre.trim().is_empty(), "falta el nombre");
         ensure!(self.mundos > 0, "mundos debe ser al menos 1");
         if let Some(dt) = self.paso {
@@ -119,19 +120,17 @@ impl Experiment {
             self.variacion.posicion.is_finite() && self.variacion.velocidad.is_finite(),
             "variacion debe tener valores finitos"
         );
-        if let ControlConfig::Azar { periodo, amplitud } = &self.control {
+        let ControlConfig { tipo, valores } = &mut self.control;
+        catalog.control(tipo)?.spec().complete(valores).context("en control")?;
+        for (name, layer) in &mut self.capas {
             ensure!(
-                periodo.is_finite() && *periodo > 0.0,
-                "control.periodo debe ser mayor que cero"
+                !name.is_empty()
+                    && name.chars().all(|c| matches!(c, 'a'..='z' | '0'..='9' | '-' | '_')),
+                "capas.{name}: el nombre solo admite minúsculas sin tildes, números y guiones"
             );
-            ensure!((0.0..=1.0).contains(amplitud), "control.amplitud debe estar entre 0 y 1");
-        }
-        if let Some(w) = &self.capas.viento {
-            ensure!(w.velocidad.iter().all(|v| v.is_finite()), "viento.velocidad no es válida");
-            ensure!(
-                w.densidad >= 0.0 && w.arrastre >= 0.0,
-                "viento: densidad y arrastre no pueden ser negativos"
-            );
+            let kind = catalog.layer(layer.kind(name))?;
+            kind.spec().complete(&mut layer.valores).with_context(|| format!("en capas.{name}"))?;
+            layer.usa.take_if(|usa| usa == name);
         }
         Ok(())
     }
@@ -145,36 +144,31 @@ impl Experiment {
     }
 
     /// Compila el modelo y crea la simulación en el instante cero.
-    pub fn build(&self) -> Result<Simulation> {
-        self.validate()?;
+    pub fn build(&self, catalog: &Catalog) -> Result<Simulation> {
+        let mut complete = self.clone();
+        complete.complete(catalog)?;
         let mut model = Model::from_file(&self.modelo)?;
         if let Some(dt) = self.paso {
             model.set_timestep(dt)?;
         }
-        self.assemble(model)
+        complete.assemble(model, catalog)
     }
 
-    /// Une el modelo con las capas. Es el único lugar que conoce el backend concreto.
-    pub(crate) fn assemble(&self, model: Model) -> Result<Simulation> {
+    /// Une el modelo con las capas y el control, que ya tienen que estar completos. Es el
+    /// único lugar que conoce el backend concreto.
+    pub(crate) fn assemble(&self, model: Model, catalog: &Catalog) -> Result<Simulation> {
         let rigid = Mujoco::new(model, self.mundos, self.hilos, self.pose.as_deref())?;
-        let mut layers: Vec<Box<dyn Layer>> = Vec::new();
-        if let Some(w) = self.capas.viento {
-            let config =
-                WindConfig { velocity: w.velocidad, density: w.densidad, drag: w.arrastre };
-            layers.push(Box::new(sim_air::Wind::new(config, rigid.info())));
-        }
-        let control = match self.control.clone() {
-            ControlConfig::Ninguno => Control::None,
-            ControlConfig::Senoidal { frecuencia, amplitud, centro, fase } => Control::Sine {
-                frequency: frecuencia,
-                amplitude: amplitud,
-                center: centro,
-                phase: fase,
-            },
-            ControlConfig::Azar { amplitud, periodo } => {
-                Control::Random { amplitude: amplitud, period: periodo }
-            }
-        };
+        let info = rigid.info();
+        let layers = self
+            .capas
+            .iter()
+            .map(|(name, layer)| {
+                let built = catalog.layer(layer.kind(name))?.build(&layer.valores, info);
+                Ok((name.clone(), built.with_context(|| format!("en capas.{name}"))?))
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let ControlConfig { tipo, valores } = &self.control;
+        let control = catalog.control(tipo)?.build(valores, info).context("en control")?;
         let variation =
             Variation { position: self.variacion.posicion, velocity: self.variacion.velocidad };
         Simulation::new(Box::new(rigid), layers, control, variation, self.semilla)
@@ -184,12 +178,12 @@ impl Experiment {
 /// Lee todos los experimentos de una carpeta, ordenados por nombre de archivo.
 ///
 /// Un archivo con errores no oculta a los demás: se devuelve su mensaje.
-pub fn list_experiments(folder: &Path) -> Result<Vec<Result<Experiment>>> {
+pub fn list_experiments(folder: &Path, catalog: &Catalog) -> Result<Vec<Result<Experiment>>> {
     let mut paths: Vec<PathBuf> = std::fs::read_dir(folder)
         .with_context(|| format!("no se pudo abrir la carpeta {}", folder.display()))?
         .filter_map(|entry| Some(entry.ok()?.path()))
         .filter(|path| path.extension().is_some_and(|e| e == "toml"))
         .collect();
     paths.sort();
-    Ok(paths.iter().map(|path| Experiment::load(path)).collect())
+    Ok(paths.iter().map(|path| Experiment::load(path, catalog)).collect())
 }

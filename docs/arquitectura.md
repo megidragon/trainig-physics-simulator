@@ -185,7 +185,7 @@ Reglas:
 
 ## Módulos y conexiones
 
-**Diseñado, sin construir.** El detalle está en [Módulos](modulos.md).
+**Construido el catálogo; el resto, diseñado.** El detalle está en [Módulos](modulos.md).
 
 Hay tres formas de extender el simulador, según qué se quiera añadir:
 
@@ -195,7 +195,7 @@ Hay tres formas de extender el simulador, según qué se quiera añadir:
 | **Código aislado** | Capas, controles, medidores y herramientas de otras personas | Dentro del simulador, en WebAssembly |
 | **Conexión** | Cerebros y programas propios | En otro proceso, por turnos |
 
-Las tres usan los mismos **canales**: nombres estables para cada articulación, sensor, músculo y motor. Las capas incluidas pasan por el mismo catálogo que las de los módulos, para que no haya dos mecanismos que mantener.
+Las tres usan los mismos **canales**: nombres estables para cada articulación, sensor, músculo y motor. Las capas y los controles incluidos ya pasan por el **catálogo** de `sim-lab`, el mismo que usarán los módulos, para que no haya dos mecanismos que mantener. Cada pieza se describe a sí misma, y el lector de experimentos y el panel trabajan solo con esa descripción.
 
 ```mermaid
 graph LR

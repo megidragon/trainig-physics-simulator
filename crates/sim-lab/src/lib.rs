@@ -2,11 +2,13 @@
 //!
 //! Es lo que comparten el panel y la línea de comandos.
 
+mod catalog;
 mod experiment;
 pub mod machine;
 mod session;
 mod states;
 
-pub use experiment::{ControlConfig, Experiment, Layers, VariationConfig, Wind, list_experiments};
+pub use catalog::Catalog;
+pub use experiment::{ControlConfig, Experiment, LayerConfig, VariationConfig, list_experiments};
 pub use session::{Command, Notice, Pace, Sample, Session, Status};
 pub use states::{SavedState, StateStore, open_state};

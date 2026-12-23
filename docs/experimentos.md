@@ -91,20 +91,35 @@ Mueve los motores mientras no haya una red entrenada.
 | `"azar"` | `amplitud`, `periodo` | Órdenes al azar, distintas en cada mundo |
 | `"senoidal"` | `frecuencia`, `amplitud`, `centro`, `fase` | Una onda por motor, igual en todos los mundos |
 
-**Al azar.** `amplitud` va de 0 a 1 y es la fracción que se usa del rango de cada motor. `periodo` son los segundos que se mantiene cada orden.
+**Al azar.** `amplitud` va de 0 a 1 y es la fracción que se usa del rango de cada motor; si falta, 0,5. `periodo` son los segundos que se mantiene cada orden; si falta, 0,1. Con cero cambia en cada tick.
 
 **Senoidal.** Cada motor recibe `centro + amplitud · sen(2π · (frecuencia · t + fase))`:
 
 - `frecuencia` es un número, en ciclos por segundo.
-- `amplitud`, `centro` y `fase` son listas, en el orden de los motores del modelo. `centro` y `fase` son opcionales y valen cero.
+- `amplitud`, `centro` y `fase` son listas, en el orden de los motores del modelo. `centro` y `fase` son opcionales y valen cero. En el panel se ven, pero se cambian en el archivo.
 - Si una lista es más corta que la cantidad de motores, **se repite**. En el ejemplo, los tres valores de `centro` corresponden a abducción, cadera y rodilla, y se repiten en las cuatro patas.
 - `fase` se mide en vueltas: 0,5 es media onda de desfase. Es lo que hace que las patas se muevan en diagonal.
 
 El efecto de una orden depende del motor: en uno de posición es un ángulo objetivo, en uno de fuerza es un empuje.
 
-### `[capas.viento]`
+### `[capas.<nombre>]`
 
-La capa existe solo si está la sección. Si falta, no consume memoria ni tiempo de cálculo.
+Una capa existe solo si está su sección. Si falta, no consume memoria ni tiempo de cálculo.
+
+La misma capa se puede usar varias veces. Cada una lleva un nombre a elección, en minúsculas sin tildes, y `usa` dice qué capa es:
+
+```toml
+[capas.viento]
+velocidad = [3.0, 0.0, 0.0]
+
+[capas.rafaga]
+usa = "viento"
+velocidad = [0.0, 5.0, 0.0]
+```
+
+Sin `usa`, es la capa que se llama igual que la sección. Las fuerzas de todas se suman, así que el orden en el archivo no importa.
+
+### `[capas.viento]`
 
 | Clave | Si falta | Significado |
 |---|---|---|

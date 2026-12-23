@@ -14,7 +14,7 @@ Cada decisión indica su estado y **qué la haría cambiar**. Las marcadas como 
 | [D8](#d8-panel-nativo-con-egui-y-visor-propio) | Panel nativo con egui y visor propio | Aceptada |
 | [D9](#d9-mpm-como-único-método-de-partículas) | MPM como único método de partículas | Propuesta |
 | [D10](#d10-módulos-de-terceros-en-webassembly) | Módulos de terceros en WebAssembly | Aceptada, sin construir |
-| [D11](#d11-los-módulos-describen-su-interfaz) | Los módulos describen su interfaz, no la programan | Aceptada, sin construir |
+| [D11](#d11-los-módulos-describen-su-interfaz) | Los módulos describen su interfaz, no la programan | Aceptada, construida en parte |
 | [D12](#d12-cerebros-externos-por-conexión) | Cerebros externos por conexión, con el simulador como cliente | Aceptada, sin construir |
 
 ## D1. Rust como lenguaje del motor

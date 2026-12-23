@@ -78,7 +78,7 @@ Las pruebas automáticas las vigilan:
 3. **El azar sale de `sim_core::rng`,** a partir de la semilla, el mundo y el tick. Nunca de un generador con estado ni del reloj.
 4. **Las capas suman fuerzas, no las reemplazan,** y no se conocen entre sí.
 5. **Mirar no modifica.** Lo que necesita el visor se calcula sobre una copia.
-6. **Un estado se carga entero o no se carga.** Si algo no coincide, la simulación queda como estaba.
+6. **Un estado se carga entero o no se carga.** Si algo no coincide, la simulación queda como estaba. Por eso `restore` no puede cambiar nada cuando falla.
 
 ## Agregar una capa
 
@@ -87,12 +87,14 @@ Esto vale para una capa que se integra en el simulador. Para que otras personas 
 `sim-air` es el ejemplo completo y más corto. La documentación de `Layer` incluye otro mínimo, que se compila y ejecuta con las pruebas.
 
 1. **Crear el crate** en `crates/sim-<nombre>`, copiando el `Cargo.toml` de `sim-air`, y agregarlo a `[workspace.dependencies]` en el `Cargo.toml` de la raíz.
-2. **Implementar `Layer`.** Alcanza con `name` y `step`. Si la capa recuerda algo entre ticks, también `reset`, `save` y `restore`: `save` tiene que incluir todo lo que influya en el futuro.
-3. **Conectarla en `sim-lab/src/experiment.rs`:** un campo `Option` en `Layers`, con los nombres en español que se escribirán en el archivo; sus límites en `validate`; y su creación en `assemble`. Las capas se ejecutan en el orden en que se agregan ahí.
-4. **Agregar sus controles en `sim-panel/src/form.rs`.** Cada campo necesita una etiqueta asociada, o las pruebas del panel fallan.
+2. **Implementar `Layer`.** Alcanza con `step`. Si la capa recuerda algo entre ticks, también `reset`, `save` y `restore`: `save` tiene que incluir todo lo que influya en el futuro.
+3. **Describirla** con una función que devuelva un `Kind`, como `sim_air::wind`: identificador, nombre, ayuda y parámetros, cada uno con su unidad, sus límites y su valor por defecto. De ahí salen la lectura del experimento, los mensajes de error y los controles del panel.
+4. **Agregarla a `Catalog::builtin`,** en `sim-lab/src/catalog.rs`, y su crate a las dependencias de `sim-lab`. No hay que tocar nada más: ni el lector de experimentos ni el panel.
 5. **Validarla** en `sim-lab/tests/fisica.rs` contra una solución analítica o datos publicados.
 6. **Crear un experimento** que la use. Las pruebas de reproducibilidad y de estados recorren todos los de la carpeta, así que la cubren sin escribir nada más.
 7. **Documentarla** en [Crear experimentos](experimentos.md) y marcar el avance en el [plan](plan.md).
+
+Un **control** nuevo sigue el mismo camino con `Controller`. Los incluidos están en `sim-core/src/control.rs`.
 
 Consejos aprendidos con el viento:
 
@@ -117,10 +119,11 @@ Lo que habrá que resolver:
 
 | Archivo | Qué comprueba |
 |---|---|
-| `sim-core`, dentro del código | Distribución del azar, ida y vuelta de los estados, detección de cualquier byte dañado, ejemplo de capa |
+| `sim-core`, dentro del código | Descripción y validación de los parámetros, distribución del azar, ida y vuelta de los estados, detección de cualquier byte dañado, ejemplo de capa |
 | `sim-rigid/tests/fuerzas.rs` | Cada mundo recibe su fuerza, las velocidades coinciden con el movimiento, errores claros |
 | `sim-lab/tests/fisica.rs` | Caída libre, plano inclinado, energía del péndulo, velocidad límite en el aire, estabilidad del arrastre, equilibrio del cuadrúpedo |
 | `sim-lab/tests/estados.rs` | Mismo resultado con cualquier cantidad de hilos, velocidad o visor; continuar un estado equivale a no parar |
+| `sim-lab/tests/catalogo.rs` | Mensajes de error de capas y controles, la misma capa dos veces, capas agregadas desde fuera y con memoria, configuración de los estados antiguos |
 | `sim-lab/tests/equipo.rs` | Límite de CPU |
 | `sim-panel`, dentro del código | Cámara, mallas, sombras y formato de números |
 | `sim-panel/tests/panel.rs` | El panel de punta a punta, con clics simulados y sin abrir ventanas. Necesita Vulkan |

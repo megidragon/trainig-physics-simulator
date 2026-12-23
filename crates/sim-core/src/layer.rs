@@ -38,11 +38,7 @@ pub struct LayerContext<'a> {
 /// }
 ///
 /// impl Layer for Lift {
-///     fn name(&self) -> &'static str {
-///         "sustentacion"
-///     }
-///
-///     fn step(&mut self, ctx: &LayerContext, wrench: &mut WrenchBatch) {
+///     fn step(&mut self, ctx: &LayerContext, wrench: &mut WrenchBatch) -> anyhow::Result<()> {
 ///         for world in wrench.values.chunks_mut(wrench.bodies) {
 ///             for (body, force) in ctx.info.bodies.iter().zip(world) {
 ///                 if body.movable {
@@ -50,6 +46,7 @@ pub struct LayerContext<'a> {
 ///                 }
 ///             }
 ///         }
+///         Ok(())
 ///     }
 /// }
 /// # use sim_core::{Body, BodyBatch, RigidInfo};
@@ -58,16 +55,13 @@ pub struct LayerContext<'a> {
 /// # let state = BodyBatch::new(3, 2);
 /// # let ctx = LayerContext { tick: 0, dt: 0.01, seed: 0, info: &info, bodies: &state };
 /// # let mut wrench = WrenchBatch::new(3, 2);
-/// # Lift { fraction: 0.5 }.step(&ctx, &mut wrench);
+/// # Lift { fraction: 0.5 }.step(&ctx, &mut wrench).unwrap();
 /// # assert_eq!(wrench.values[4], [0.0; 6]);
 /// # assert!((wrench.values[5][2] - 9.81).abs() < 1e-5);
 /// ```
 pub trait Layer: Send {
-    /// Identificador estable. Nombra su sección en los estados guardados.
-    fn name(&self) -> &'static str;
-
-    /// Avanza un paso y suma sus fuerzas a `wrench`.
-    fn step(&mut self, ctx: &LayerContext, wrench: &mut WrenchBatch);
+    /// Avanza un paso y suma sus fuerzas a `wrench`. Un error detiene la simulación.
+    fn step(&mut self, ctx: &LayerContext, wrench: &mut WrenchBatch) -> Result<()>;
 
     /// Vuelve al estado inicial.
     fn reset(&mut self) {}
@@ -77,13 +71,9 @@ pub trait Layer: Send {
         Vec::new()
     }
 
-    /// Recupera lo que devolvió [`save`](Self::save).
+    /// Recupera lo que devolvió [`save`](Self::save). Si falla, no cambia nada.
     fn restore(&mut self, state: &[u8]) -> Result<()> {
-        ensure!(
-            state.is_empty(),
-            "la capa {} no guarda estado, pero el archivo trae uno",
-            self.name()
-        );
+        ensure!(state.is_empty(), "no guarda estado, pero el archivo trae uno");
         Ok(())
     }
 }

@@ -6,23 +6,26 @@ use std::{path::Path, time::Instant};
 
 use anyhow::Result;
 use sim_core::{RigidBackend, Variation};
-use sim_lab::{ControlConfig, Experiment, Wind, machine};
+use sim_lab::{Catalog, ControlConfig, Experiment, LayerConfig, machine};
 use sim_rigid::{Model, Mujoco};
 
 const TICKS: u32 = 200;
 
 fn main() -> Result<()> {
     machine::apply_local_settings(".".as_ref())?;
-    let mut calm = Experiment::load(Path::new("experimentos/06-humanoide.toml"))?;
+    let catalog = Catalog::builtin();
+    let mut calm = Experiment::load(Path::new("experimentos/06-humanoide.toml"), &catalog)?;
     calm.mundos = 256;
-    calm.control = ControlConfig::Ninguno;
+    calm.control = ControlConfig::default();
     let mut windy = calm.clone();
-    windy.capas.viento = Some(Wind { velocidad: [3.0, 0.0, 0.0], ..Wind::default() });
+    let mut wind = LayerConfig::default();
+    wind.valores.set("velocidad", [3.0, 0.0, 0.0]);
+    windy.capas.insert("viento".into(), wind);
 
     let mut raw = Mujoco::new(Model::from_file(&calm.modelo)?, calm.mundos, 0, None)?;
     let variation =
         Variation { position: calm.variacion.posicion, velocity: calm.variacion.velocidad };
-    let (mut off, mut on) = (calm.build()?, windy.build()?);
+    let (mut off, mut on) = (calm.build(&catalog)?, windy.build(&catalog)?);
 
     // Se alternan y se toma el mejor tiempo, para que la carga del equipo no los favorezca.
     let mut best = [f64::INFINITY; 3];

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use sim_core::{Simulation, Snapshot, SnapshotHeader};
 use sim_rigid::Model;
 
-use crate::Experiment;
+use crate::{Catalog, Experiment};
 
 const EXTENSION: &str = "simestado";
 
@@ -130,17 +130,18 @@ fn describe(path: &Path) -> Result<SavedState> {
 ///
 /// Usa el modelo incluido en el archivo, así que funciona aunque el original haya
 /// cambiado o ya no exista.
-pub fn open_state(path: &Path) -> Result<(Experiment, Simulation)> {
+pub fn open_state(path: &Path, catalog: &Catalog) -> Result<(Experiment, Simulation)> {
     let snapshot = Snapshot::read(path)?;
-    let meta: Meta = serde_json::from_str(&snapshot.meta).context("encabezado inválido")?;
+    let mut meta: Meta = serde_json::from_str(&snapshot.meta).context("encabezado inválido")?;
     let current = sim_rigid::mujoco_version();
     ensure!(
         meta.mujoco == current,
         "el estado se guardó con MuJoCo {} y este simulador usa {current}",
         meta.mujoco
     );
-    let mut simulation =
-        meta.experimento.assemble(Model::from_blob(snapshot.section("modelo")?)?)?;
+    meta.experimento.complete(catalog)?;
+    let model = Model::from_blob(snapshot.section("modelo")?)?;
+    let mut simulation = meta.experimento.assemble(model, catalog)?;
     simulation.restore(&snapshot)?;
     Ok((meta.experimento, simulation))
 }

@@ -4,7 +4,7 @@ use std::{path::PathBuf, time::Instant};
 
 use anyhow::{Context, Result, bail};
 use sim_core::WorldView;
-use sim_lab::{Experiment, StateStore, machine, open_state};
+use sim_lab::{Catalog, Experiment, StateStore, machine, open_state};
 
 const HELP: &str = "\
 Uso: simulador-cli <experimento.toml | estado.simestado> [opciones]
@@ -39,16 +39,17 @@ fn main() -> Result<()> {
     }
     let Some(source) = source else { bail!("{HELP}") };
 
+    let catalog = Catalog::builtin();
     let (experiment, mut simulation) = if source.extension().is_some_and(|e| e == "simestado") {
         if worlds.is_some() || seed.is_some() {
             bail!("un estado guardado ya fija los mundos y la semilla");
         }
-        open_state(&source)?
+        open_state(&source, &catalog)?
     } else {
-        let mut experiment = Experiment::load(&source)?;
+        let mut experiment = Experiment::load(&source, &catalog)?;
         experiment.mundos = worlds.unwrap_or(experiment.mundos);
         experiment.semilla = seed.unwrap_or(experiment.semilla);
-        let simulation = experiment.build()?;
+        let simulation = experiment.build(&catalog)?;
         (experiment, simulation)
     };
 

@@ -1,8 +1,8 @@
 use anyhow::{Context, Result, bail, ensure};
 
 use crate::{
-    Control, Layer, LayerContext, RigidBackend, RigidInfo, Snapshot, Variation, WorldView,
-    WrenchBatch,
+    ControlContext, Controller, Layer, LayerContext, RigidBackend, RigidInfo, Snapshot, Variation,
+    WorldView, WrenchBatch,
 };
 
 /// Un conjunto de mundos que avanzan juntos, con su capa base y sus capas opcionales.
@@ -11,8 +11,8 @@ use crate::{
 /// viven fuera, por lo que no pueden alterar el resultado.
 pub struct Simulation {
     rigid: Box<dyn RigidBackend>,
-    layers: Vec<Box<dyn Layer>>,
-    control: Control,
+    layers: Vec<(String, Box<dyn Layer>)>,
+    control: Box<dyn Controller>,
     variation: Variation,
     seed: u64,
     tick: u64,
@@ -22,10 +22,13 @@ pub struct Simulation {
 
 impl Simulation {
     /// Une las partes y deja todos los mundos en el instante cero.
+    ///
+    /// Cada capa lleva un nombre propio, que identifica su estado en los archivos
+    /// guardados. Se calculan en el orden recibido.
     pub fn new(
         mut rigid: Box<dyn RigidBackend>,
-        layers: Vec<Box<dyn Layer>>,
-        control: Control,
+        layers: Vec<(String, Box<dyn Layer>)>,
+        control: Box<dyn Controller>,
         variation: Variation,
         seed: u64,
     ) -> Result<Self> {
@@ -64,16 +67,17 @@ impl Simulation {
     /// Vuelve al instante cero, con la misma semilla.
     pub fn reset(&mut self) -> Result<()> {
         self.tick = 0;
-        for layer in &mut self.layers {
+        for (_, layer) in &mut self.layers {
             layer.reset();
         }
+        self.control.reset();
         self.rigid.reset(self.seed, self.variation)
     }
 
     /// Avanza `ticks` pasos. El resultado no depende de cómo se repartan las llamadas.
     pub fn advance(&mut self, ticks: u32) -> Result<()> {
         let dt = self.info().dt;
-        let interval = self.control.interval(dt);
+        let interval = self.control.interval();
         let mut left = ticks;
         while left > 0 {
             // Sin capas, el motor avanza de una vez hasta el próximo cambio de control.
@@ -81,7 +85,10 @@ impl Simulation {
             if let Some(every) = interval {
                 let elapsed = self.tick % every;
                 if elapsed == 0 {
-                    self.control.fill(self.tick, self.seed, self.rigid.info(), &mut self.controls);
+                    self.controls.fill(0.0);
+                    let info = self.rigid.info();
+                    let ctx = ControlContext { tick: self.tick, seed: self.seed, info };
+                    self.control.decide(&ctx, &mut self.controls).context("en el control")?;
                     self.rigid.set_controls(&self.controls);
                 }
                 chunk = chunk.min((every - elapsed).min(u32::MAX as u64) as u32);
@@ -95,8 +102,10 @@ impl Simulation {
                     info: self.rigid.info(),
                     bodies: self.rigid.bodies(),
                 };
-                for layer in &mut self.layers {
-                    layer.step(&ctx, &mut self.wrench);
+                for (name, layer) in &mut self.layers {
+                    layer
+                        .step(&ctx, &mut self.wrench)
+                        .with_context(|| format!("en la capa {name}"))?;
                 }
                 self.rigid.set_wrenches(&self.wrench);
             }
@@ -117,8 +126,12 @@ impl Simulation {
         let rigid = self.rigid.save().iter().flat_map(|v| v.to_le_bytes()).collect();
         let mut sections =
             vec![("modelo".to_owned(), self.rigid.model_blob()), ("base".to_owned(), rigid)];
-        for layer in &self.layers {
-            sections.push((format!("capa.{}", layer.name()), layer.save()));
+        for (name, layer) in &self.layers {
+            sections.push((format!("capa.{name}"), layer.save()));
+        }
+        let control = self.control.save();
+        if !control.is_empty() {
+            sections.push(("control".to_owned(), control));
         }
         Snapshot { tick: self.tick, seed: self.seed, dt: self.info().dt, meta, sections }
     }
@@ -134,7 +147,8 @@ impl Simulation {
         for (name, _) in &snapshot.sections {
             let known = name == "modelo"
                 || name == "base"
-                || self.layers.iter().any(|l| *name == format!("capa.{}", l.name()));
+                || name == "control"
+                || self.layers.iter().any(|(layer, _)| *name == format!("capa.{layer}"));
             if !known {
                 bail!("el estado usa {name}, que no está activa en esta simulación");
             }
@@ -142,16 +156,31 @@ impl Simulation {
         let states = self
             .layers
             .iter()
-            .map(|l| snapshot.section(&format!("capa.{}", l.name())))
+            .map(|(name, _)| snapshot.section(&format!("capa.{name}")))
             .collect::<Result<Vec<_>>>()
             .context("el estado no incluye todas las capas activas")?;
         let rigid = snapshot.section("base")?;
         ensure!(rigid.len() % 8 == 0, "sección base truncada");
         let rigid: Vec<f64> = rigid.as_chunks().0.iter().map(|b| f64::from_le_bytes(*b)).collect();
 
-        self.rigid.restore(&rigid)?;
-        for (layer, state) in self.layers.iter_mut().zip(states) {
-            layer.restore(state)?;
+        let control = snapshot.section("control").unwrap_or_default();
+        let before: Vec<_> = self.layers.iter().map(|(_, layer)| layer.save()).collect();
+        let control_before = self.control.save();
+        let restored = self
+            .layers
+            .iter_mut()
+            .zip(states)
+            .try_for_each(|((name, layer), state)| {
+                layer.restore(state).with_context(|| format!("en la capa {name}"))
+            })
+            .and_then(|()| self.control.restore(control).context("en el control"))
+            .and_then(|()| self.rigid.restore(&rigid));
+        if let Err(error) = restored {
+            for ((_, layer), state) in self.layers.iter_mut().zip(&before) {
+                layer.restore(state).context("al deshacer la carga")?;
+            }
+            self.control.restore(&control_before).context("al deshacer la carga")?;
+            return Err(error);
         }
         self.tick = snapshot.tick;
         self.seed = snapshot.seed;

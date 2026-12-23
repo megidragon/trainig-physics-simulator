@@ -4,6 +4,7 @@ mod comun;
 
 use comun::experiment;
 use sim_core::{Simulation, WorldView};
+use sim_lab::Catalog;
 
 const G: f64 = 9.81;
 
@@ -15,7 +16,7 @@ fn view(simulation: &mut Simulation) -> WorldView {
 
 #[test]
 fn free_fall() {
-    let mut s = experiment("01-caida.toml").build().unwrap();
+    let mut s = experiment("01-caida.toml").build(&Catalog::builtin()).unwrap();
     let start = view(&mut s).com[2];
     let ticks = 200;
     s.advance(ticks).unwrap();
@@ -31,7 +32,7 @@ fn free_fall() {
 /// Aceleración en la rampa: g·(sen θ − μ·cos θ), o cero si la fricción alcanza.
 #[test]
 fn inclined_plane() {
-    let mut s = experiment("02-plano-inclinado.toml").build().unwrap();
+    let mut s = experiment("02-plano-inclinado.toml").build(&Catalog::builtin()).unwrap();
     let blocks: Vec<usize> = (0..s.info().geoms.len())
         .filter(|&g| s.info().bodies[s.info().geoms[g].body].movable)
         .collect();
@@ -62,7 +63,7 @@ fn inclined_plane() {
 
 #[test]
 fn pendulum_conserves_energy() {
-    let mut s = experiment("03-pendulo.toml").build().unwrap();
+    let mut s = experiment("03-pendulo.toml").build(&Catalog::builtin()).unwrap();
     let energy = |s: &mut Simulation| {
         let v = view(s);
         v.kinetic_energy + v.potential_energy
@@ -81,10 +82,11 @@ fn pendulum_conserves_energy() {
 #[test]
 fn drag_reaches_terminal_velocity() {
     let mut e = experiment("04-viento.toml");
-    let wind = e.capas.viento.as_mut().unwrap();
-    wind.velocidad = [0.0; 3];
-    let resistance = wind.densidad as f64 * wind.arrastre as f64 * std::f64::consts::PI * 0.2 * 0.2;
-    let mut s = e.build().unwrap();
+    let wind = &mut e.capas.get_mut("viento").unwrap().valores;
+    wind.set("velocidad", [0.0; 3]);
+    let resistance =
+        wind.number("densidad") * wind.number("arrastre") * std::f64::consts::PI * 0.2 * 0.2;
+    let mut s = e.build(&Catalog::builtin()).unwrap();
     let terminal = (2.0 * 0.08 * G / resistance).sqrt();
     for _ in 0..4 {
         s.advance(100).unwrap();
@@ -98,10 +100,10 @@ fn drag_reaches_terminal_velocity() {
 #[test]
 fn drag_never_overshoots() {
     let mut e = experiment("04-viento.toml");
-    let wind = e.capas.viento.as_mut().unwrap();
-    wind.velocidad = [40.0, 0.0, 0.0];
-    wind.densidad = 5000.0;
-    let mut s = e.build().unwrap();
+    let wind = &mut e.capas.get_mut("viento").unwrap().valores;
+    wind.set("velocidad", [40.0, 0.0, 0.0]);
+    wind.set("densidad", 5000.0);
+    let mut s = e.build(&Catalog::builtin()).unwrap();
     let mut last = 0.0;
     for _ in 0..100 {
         s.advance(1).unwrap();
@@ -114,7 +116,7 @@ fn drag_never_overshoots() {
 
 #[test]
 fn quadruped_keeps_standing() {
-    let mut s = experiment("05-cuadrupedo.toml").build().unwrap();
+    let mut s = experiment("05-cuadrupedo.toml").build(&Catalog::builtin()).unwrap();
     s.advance((10.0 / s.info().dt) as u32).unwrap();
     let mut v = WorldView::default();
     for world in 0..s.info().worlds {

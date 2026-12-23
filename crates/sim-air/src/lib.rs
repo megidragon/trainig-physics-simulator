@@ -10,7 +10,40 @@ use std::f32::consts::PI;
 
 use glam::{Quat, Vec3};
 use rayon::prelude::*;
-use sim_core::{Geom, Layer, LayerContext, RigidInfo, Shape, WrenchBatch};
+use sim_core::{
+    Geom, Kind, Layer, LayerContext, Param, ParamKind, RigidInfo, Shape, Spec, WrenchBatch,
+};
+
+/// La capa de viento, como pieza elegible en un experimento.
+pub fn wind() -> Kind<dyn Layer> {
+    let spec = Spec {
+        id: "viento".into(),
+        name: "Viento".into(),
+        help: "Aire que empuja y frena a los cuerpos".into(),
+        params: vec![
+            Param::new("velocidad", "Velocidad", ParamKind::Vector { len: 3 })
+                .default([0.0; 3])
+                .unit("m/s")
+                .help("Hacia dónde sopla. En cero, el aire igual frena"),
+            Param::new("densidad", "Densidad", ParamKind::POSITIVE)
+                .default(1.204)
+                .unit("kg/m³")
+                .help("La del aire a nivel del mar es 1,204"),
+            Param::new("arrastre", "Arrastre", ParamKind::POSITIVE)
+                .default(0.47)
+                .help("El de una esfera lisa es 0,47"),
+        ],
+    };
+    Kind::new(spec, |params, info| -> anyhow::Result<Box<dyn Layer>> {
+        let config = WindConfig {
+            velocity: params.vector("velocidad").map(|v: f64| v as f32),
+            density: params.number("densidad") as f32,
+            drag: params.number("arrastre") as f32,
+        };
+        Ok(Box::new(Wind::new(config, info)))
+    })
+    .expect("la descripción incluida es válida")
+}
 
 /// Características del aire.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -21,12 +54,6 @@ pub struct WindConfig {
     pub density: f32,
     /// Coeficiente de arrastre. El de una esfera lisa es 0,47.
     pub drag: f32,
-}
-
-impl Default for WindConfig {
-    fn default() -> Self {
-        Self { velocity: [0.0; 3], density: 1.204, drag: 0.47 }
-    }
 }
 
 /// Aplica el arrastre del aire sobre cada geometría de los cuerpos móviles.
@@ -76,11 +103,7 @@ impl Wind {
 }
 
 impl Layer for Wind {
-    fn name(&self) -> &'static str {
-        "viento"
-    }
-
-    fn step(&mut self, ctx: &LayerContext, wrench: &mut WrenchBatch) {
+    fn step(&mut self, ctx: &LayerContext, wrench: &mut WrenchBatch) -> anyhow::Result<()> {
         let bodies = ctx.bodies;
         let wind = Vec3::from(self.config.velocity);
         let pressure = 0.5 * self.config.density * self.config.drag;
@@ -110,6 +133,7 @@ impl Layer for Wind {
                 }
             },
         );
+        Ok(())
     }
 }
 

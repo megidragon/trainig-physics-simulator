@@ -7,8 +7,10 @@ use std::{
     time::{Duration, Instant},
 };
 
+use egui::accesskit::Role;
 use egui_kittest::{Harness, kittest::Queryable};
-use sim_lab::{StateStore, machine::CpuBudget};
+use sim_core::{Kind, Layer, LayerContext, Param, ParamKind, Spec, Value, WrenchBatch};
+use sim_lab::{Catalog, StateStore, machine::CpuBudget};
 use sim_panel::{Folders, Panel};
 
 type Window = Harness<'static, Panel>;
@@ -18,6 +20,10 @@ fn open(states: &Path) -> Window {
 }
 
 fn open_sized(states: &Path, size: [f32; 2]) -> Window {
+    open_with(states, size, Catalog::builtin())
+}
+
+fn open_with(states: &Path, size: [f32; 2], catalog: Catalog) -> Window {
     let folders = Folders {
         experiments: Path::new(env!("CARGO_MANIFEST_DIR")).join("../../experimentos"),
         states: states.to_owned(),
@@ -27,7 +33,7 @@ fn open_sized(states: &Path, size: [f32; 2]) -> Window {
         .with_size(size)
         .with_theme(egui::Theme::Light)
         .wgpu()
-        .build_eframe(|cc| Panel::new(cc, folders, budget).unwrap())
+        .build_eframe(|cc| Panel::new(cc, folders, catalog, budget).unwrap())
 }
 
 /// Deja correr la interfaz hasta que aparezca algo.
@@ -157,11 +163,99 @@ fn changes_before_starting_are_applied() {
     click(&mut window, "Guardar");
     wait_label(&mut window, "Estado guardado en");
     let saved = StateStore::new(states.path()).list().0.remove(0);
-    assert!(saved.experiment.capas.viento.is_some());
+    assert!(saved.experiment.capas.contains_key("viento"));
     assert!(saved.time > 2.0, "sin límite debería superar el tiempo real: {} s", saved.time);
 
     click(&mut window, "↺ Reiniciar");
     wait_label(&mut window, "0,00 s");
+}
+
+/// Guarda la simulación a la vista y devuelve el experimento que quedó en el archivo.
+fn save_and_read(window: &mut Window, states: &Path) -> sim_lab::Experiment {
+    click(window, "⏸ Pausar");
+    wait_label(window, "▶ Continuar");
+    click(window, "Guardar");
+    wait_label(window, "Estado guardado en");
+    StateStore::new(states).list().0.remove(0).experiment
+}
+
+#[test]
+fn the_same_layer_can_be_added_twice() {
+    let states = tempfile::tempdir().unwrap();
+    let mut window = open(states.path());
+    window.run_steps(2);
+    click(&mut window, "Pelotas en el viento");
+    click(&mut window, "Añadir otra igual");
+    assert!(window.query_by_label("Viento 2").is_some());
+    click(&mut window, "Viento");
+    capture(&mut window, "9-dos-vientos");
+    start(&mut window);
+    let saved = save_and_read(&mut window, states.path());
+    let layers: Vec<_> = saved.capas.iter().map(|(n, l)| (n.as_str(), l.kind(n))).collect();
+    assert_eq!(layers, [("viento-2", "viento")]);
+    assert_eq!(saved.capas["viento-2"].valores.list("velocidad"), [3.0, 0.0, 0.0]);
+
+    // Al desactivar la agregada desaparece; la del archivo se puede volver a activar.
+    click(&mut window, "Viento 2");
+    assert!(window.query_by_label("Viento 2").is_none());
+    click(&mut window, "Viento");
+    assert!(window.query_by_label("modificado").is_none());
+}
+
+/// Una capa que el panel no conoce, con un parámetro de cada tipo.
+fn push() -> Kind<dyn Layer> {
+    struct Push(f32);
+    impl Layer for Push {
+        fn step(&mut self, _: &LayerContext, wrench: &mut WrenchBatch) -> anyhow::Result<()> {
+            wrench.values.iter_mut().for_each(|w| w[2] += self.0);
+            Ok(())
+        }
+    }
+    let modes = ParamKind::Choice { options: vec!["suave".into(), "brusco".into()] };
+    let count = ParamKind::Number { min: Some(1.0), max: Some(9.0), integer: true };
+    let spec = Spec {
+        id: "autor/prueba:empuje".into(),
+        name: "Empuje".into(),
+        help: "Empuja hacia arriba".into(),
+        params: vec![
+            Param::new("fuerza", "Fuerza", ParamKind::POSITIVE).default(2.0).unit("N"),
+            Param::new("centro", "Centro", ParamKind::Vector { len: 2 }).default([0.0, 1.5]),
+            Param::new("modo", "Modo", modes).default("suave"),
+            Param::new("veces", "Veces", count).default(3.0),
+            Param::new("activo", "Constante", ParamKind::Switch).default(true),
+        ],
+    };
+    Kind::new(
+        spec,
+        |params, _| Ok(Box::new(Push(params.number("fuerza") as f32)) as Box<dyn Layer>),
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_new_layer_appears_with_its_controls() {
+    let states = tempfile::tempdir().unwrap();
+    let mut catalog = Catalog::builtin();
+    catalog.add_layer(push()).unwrap();
+    let mut window = open_with(states.path(), [1440.0, 1100.0], catalog);
+    window.run_steps(2);
+    click(&mut window, "Caída libre");
+    click(&mut window, "Empuje");
+    for label in ["Fuerza", "Centro x", "Centro y", "Modo", "Veces", "Constante"] {
+        assert!(window.query_all_by_label(label).next().is_some(), "falta {label}");
+    }
+    window.get_by_role_and_label(Role::CheckBox, "Constante").click();
+    window.get_by_role_and_label(Role::ComboBox, "Modo").click();
+    window.run_steps(3);
+    click(&mut window, "brusco");
+    capture(&mut window, "10-capa-nueva");
+    start(&mut window);
+    let saved = save_and_read(&mut window, states.path());
+    let layer = &saved.capas["empuje"];
+    assert_eq!(layer.kind("empuje"), "autor/prueba:empuje");
+    assert_eq!(layer.valores.get("modo"), Some(&Value::from("brusco")));
+    assert_eq!(layer.valores.get("activo"), Some(&Value::from(false)));
+    assert_eq!(layer.valores.number("veces"), 3.0);
 }
 
 /// Con la ventana en su tamaño mínimo, los controles siguen a la vista.

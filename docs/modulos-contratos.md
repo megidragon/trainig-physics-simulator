@@ -2,7 +2,7 @@
 
 La parte técnica de los [módulos](modulos.md): qué se escribe en cada archivo, qué funciones se intercambian y qué hay que cambiar en el simulador para admitirlos.
 
-> **Diseñado, sin construir.** El contrato de código se probó con un prototipo que no está en el repositorio. [Qué se probó y qué no](investigacion/08-modulos.md#mediciones).
+> **Diseñado, y en construcción.** Está hecha la parte interna del simulador que recibirá los módulos: ver [Cambios en el simulador](#cambios-en-el-simulador). El contrato de código se probó con un prototipo que no está en el repositorio. [Qué se probó y qué no](investigacion/08-modulos.md#mediciones).
 
 - [Descripción del módulo](#descripción-del-módulo)
 - [Código por tick: capas, controles y medidores](#código-por-tick-capas-controles-y-medidores)
@@ -50,10 +50,11 @@ Van debajo de su pieza, como `[[capa.parametro]]`, `[[capa.medida]]` y `[[capa.d
 |---|---|---|
 | `numero` | `defecto`, `minimo`, `maximo`, `unidad` | Un número, o una lista de largo fijo si `defecto` es una lista |
 | `entero` | Las mismas | Un número entero |
+| `por_motor` | `defecto` | Una lista de números, uno por motor. Si son menos, se repiten |
 | `opcion` | `opciones`, `defecto` | Una de las opciones |
 | `interruptor` | `defecto` | `true` o `false` |
 
-`usa` está reservado: un parámetro no puede llamarse así. El simulador valida tipos y límites, y el código recibe solo valores correctos.
+`usa` y `tipo` están reservados: un parámetro no puede llamarse así. Sin `defecto`, el experimento está obligado a indicar el valor. El simulador valida tipos y límites, y el código recibe solo valores correctos.
 
 | Otros | Claves | Significado |
 |---|---|---|
@@ -238,71 +239,42 @@ En `[siente]` el destino es un campo de `obs` y el origen, un [canal](modulos.md
 
 ## Cambios en el simulador
 
-Hoy cada capa nueva obliga a tocar cuatro lugares, y los controles son una lista cerrada. Esto es lo que hay que abrir:
-
-| Dónde | Hoy | Cambio |
+| Dónde | Qué cambia | Etapa |
 |---|---|---|
-| `sim-lab/src/experiment.rs` | `Layers` tiene un campo por capa | Un mapa de nombre a valores, resuelto con un catálogo |
-| `sim-core/src/layer.rs` | `step` no puede fallar, y el nombre es fijo al compilar | Devuelve `Result`, y el nombre es un texto |
-| `sim-core/src/control.rs` | `Control` es una lista cerrada | Un contrato `Controller`. Los actuales pasan a ser implementaciones |
-| `sim-core/src/rigid.rs` | Solo los motores tienen nombre. No se ven articulaciones ni sensores | Nombres para todo, y lectura de canales a pedido |
-| `sim-panel/src/form.rs` | Los controles del viento están escritos a mano | Se generan desde la descripción de los parámetros |
-| `sim-lab/src/states.rs` | El estado no menciona módulos | Incluye los que usa |
+| `sim-core/src/spec.rs` | Descripción de una pieza y de sus parámetros, con validación | M1, **hecho** |
+| `sim-core/src/layer.rs`, `control.rs` | Capas que pueden fallar con un motivo, y controles como contrato | M1, **hecho** |
+| `sim-lab/src/catalog.rs` | Catálogo de capas y controles. Lo usan los experimentos y el panel | M1, **hecho** |
+| `sim-core/src/rigid.rs` | Nombres para articulaciones, sensores y músculos, y lectura de canales a pedido | M2 |
+| `sim-lab/src/states.rs` | El estado incluye los módulos que usa | M3 y M4 |
 
-Las interfaces nuevas de `sim-core`:
+Una pieza es una descripción y una función que la construye. Así se describe el viento, resumido:
 
 ```rust
-/// Un valor que el usuario puede configurar. De aquí salen el formulario y la validación.
-pub struct ParamSpec {
-    pub id: String,
-    pub name: String,
-    pub unit: String,
-    pub kind: ParamKind,
-}
-
-pub enum ParamKind {
-    /// Uno o varios números, según el largo de `default`.
-    Number { default: Vec<f64>, min: Option<f64>, max: Option<f64>, integer: bool },
-    Choice { options: Vec<String>, default: usize },
-    Switch { default: bool },
-}
-
-/// Valores ya validados, por identificador.
-pub type Params = BTreeMap<String, Vec<f64>>;
-
-pub struct LayerSpec {
-    pub id: String,
-    pub name: String,
-    pub params: Vec<ParamSpec>,
-    pub measures: Vec<MeasureSpec>,
-}
-
-pub struct MeasureSpec {
-    pub id: String,
-    pub name: String,
-    pub unit: String,
-}
-
-/// Un tipo de capa disponible: incluido en el simulador o traído por un módulo.
-pub trait LayerKind: Send + Sync {
-    fn spec(&self) -> &LayerSpec;
-    fn build(&self, params: &Params, info: &RigidInfo, seed: u64) -> Result<Box<dyn Layer>>;
-}
-
-/// Quién mueve los motores: un ritmo, el azar, un módulo o un cerebro externo.
-pub trait Controller: Send {
-    /// Canales que necesita leer.
-    fn reads(&self) -> &[String];
-    /// Cada cuántos ticks decide.
-    fn interval(&self) -> u64;
-    /// Lee `inputs` y escribe las órdenes: `mundos × motores`.
-    fn decide(&mut self, tick: u64, inputs: &[f32], commands: &mut [f32]) -> Result<()>;
-    fn save(&self) -> Vec<u8>;
-    fn restore(&mut self, state: &[u8]) -> Result<()>;
-}
+let spec = Spec {
+    id: "viento".into(),
+    name: "Viento".into(),
+    help: "Aire que empuja y frena a los cuerpos".into(),
+    params: vec![
+        Param::new("velocidad", "Velocidad", ParamKind::Vector { len: 3 })
+            .default([0.0; 3])
+            .unit("m/s"),
+        Param::new("densidad", "Densidad", ParamKind::POSITIVE).default(1.204).unit("kg/m³"),
+    ],
+};
+Kind::new(spec, |params, info| { /* crea la capa con valores ya comprobados */ })
 ```
 
-`sim-lab` reúne los tipos de capa en un **catálogo**: las incluidas se registran al arrancar, y las de los módulos, al leer su carpeta. El viento pasa por el mismo camino que las demás, así que el mecanismo se prueba solo.
+`[[capa]]` y `[[control]]` de un `modulo.toml` se convertirán en esa misma descripción, y `sim-wasm` aportará la función que construye. Para el resto del simulador no habrá diferencia entre una pieza incluida y una de un módulo.
+
+| Contrato | Qué exige |
+|---|---|
+| `Layer` | `step`: sumar fuerzas a todos los mundos en un tick |
+| `Controller` | `interval`: cada cuántos ticks decide. `decide`: escribir las órdenes de los motores |
+| Los dos | `reset`, `save` y `restore`, solo si recuerdan algo |
+
+En M2, un control podrá declarar los **canales** que lee, y los recibirá en `ControlContext`. Con eso, un cerebro externo es un control más.
+
+Quien prefiera compilar su propia versión puede agregar piezas nativas con `Catalog::add_layer` y `add_control`, y pasar ese catálogo a `Panel::new`.
 
 Dos crates nuevos:
 

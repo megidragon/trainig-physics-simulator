@@ -78,7 +78,7 @@ Son archivos de texto. Para crear uno propio no hace falta programar ni compilar
 | Documento | Contenido |
 |---|---|
 | [Guía de desarrollo](docs/desarrollo.md) | Organización del código, cómo agregar una capa, pruebas, formatos y convenciones |
-| [Módulos](docs/modulos.md) | Cómo se podrán añadir cuerpos, capas y herramientas de otras personas, y conectar un cerebro externo. Diseñado, sin construir |
+| [Módulos](docs/modulos.md) | Cómo se podrán añadir cuerpos, capas y herramientas de otras personas, y conectar un cerebro externo. En construcción |
 | [Contratos de los módulos](docs/modulos-contratos.md) | Formatos, funciones y protocolo, para quien los programe |
 | [Arquitectura](docs/arquitectura.md) | Capas, niveles de fidelidad, tiempo, CPU y GPU |
 | [Decisiones](docs/decisiones.md) | Qué se eligió, por qué, y qué haría cambiar cada decisión |

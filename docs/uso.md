@@ -81,8 +81,12 @@ Los cambios valen para la próxima simulación que se inicie. No modifican el ar
 | **Hilos** | Cuántos hilos de CPU usa. No cambia el resultado, solo la velocidad |
 | **Tick** | Con «propio» se reemplaza la duración que indica el modelo. Más corto es más preciso y más lento |
 | **Variación** | Cuánto difieren los mundos al empezar: primero la postura, después la velocidad |
-| **Control** | Qué mueve los motores: nada, órdenes al azar o el ritmo fijo del experimento |
-| **Capas** | Cuerpos rígidos está siempre. Viento se puede activar y ajustar |
+| **Control** | Qué mueve los motores: nada, órdenes al azar o el ritmo fijo del experimento. Debajo aparecen sus valores |
+| **Capas** | Qué fenómenos se simulan. Cada capa disponible tiene una casilla y, al activarla, sus valores. Cuerpos rígidos está siempre |
+
+**Añadir otra igual** suma la misma capa con sus propios valores, por ejemplo un segundo viento en otra dirección. Al desactivar una capa agregada así, desaparece de la lista.
+
+Las capas se eligen antes de iniciar. Para cambiarlas hay que iniciar otra simulación.
 
 Los números se cambian arrastrando sobre ellos, o con un clic para escribirlos. **Restaurar valores** vuelve a los del archivo. **Recargar** relee la carpeta después de agregar o editar un experimento.
 

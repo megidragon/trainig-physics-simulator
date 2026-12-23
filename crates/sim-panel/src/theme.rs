@@ -94,7 +94,7 @@ pub fn thousands(value: u64) -> String {
 /// Lee un número escrito con coma o con punto.
 pub fn parse(text: &str) -> Option<f64> {
     let text: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-    text.replace(',', ".").replace('−', "-").parse().ok()
+    text.replace(',', ".").replace('−', "-").parse().ok().filter(|n: &f64| n.is_finite())
 }
 
 #[cfg(test)]
@@ -111,5 +111,6 @@ mod tests {
         assert_eq!(parse(" −2,5 "), Some(-2.5));
         assert_eq!(parse("0.25"), Some(0.25));
         assert_eq!(parse("a"), None);
+        assert_eq!(parse("inf"), None);
     }
 }

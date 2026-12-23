@@ -1,7 +1,10 @@
 use std::{
     collections::VecDeque,
     path::PathBuf,
-    sync::mpsc::{self, Receiver, TryRecvError},
+    sync::{
+        Arc,
+        mpsc::{self, Receiver, TryRecvError},
+    },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -13,8 +16,8 @@ use egui::{
 use egui_plot::{HoverPosition, Line, Plot, PlotPoints};
 use sim_core::Simulation;
 use sim_lab::{
-    Command, Experiment, Pace, Sample, SavedState, Session, StateStore, Status, list_experiments,
-    machine::CpuBudget, open_state,
+    Catalog, Command, Experiment, Pace, Sample, SavedState, Session, StateStore, Status,
+    list_experiments, machine::CpuBudget, open_state,
 };
 
 use crate::{
@@ -67,6 +70,7 @@ pub struct Panel {
     renderer: Renderer,
     folders: Folders,
     store: StateStore,
+    catalog: Arc<Catalog>,
     budget: CpuBudget,
     entries: Vec<Entry>,
     selected: usize,
@@ -81,10 +85,12 @@ pub struct Panel {
 }
 
 impl Panel {
-    /// Falla si no hay una tarjeta gráfica utilizable.
+    /// Ofrece las capas y los controles de `catalog`. Falla si no hay una tarjeta gráfica
+    /// utilizable.
     pub fn new(
         cc: &eframe::CreationContext<'_>,
         folders: Folders,
+        catalog: Catalog,
         budget: CpuBudget,
     ) -> Result<Self> {
         theme::apply(&cc.egui_ctx);
@@ -95,6 +101,7 @@ impl Panel {
             renderer: Renderer::new(state),
             store: StateStore::new(&folders.states),
             folders,
+            catalog: Arc::new(catalog),
             budget,
             entries: Vec::new(),
             selected: 0,
@@ -113,7 +120,7 @@ impl Panel {
 
     /// Relee la carpeta. Conserva los cambios hechos en el panel si el archivo no cambió.
     fn load_experiments(&mut self) {
-        let list = match list_experiments(&self.folders.experiments) {
+        let list = match list_experiments(&self.folders.experiments, &self.catalog) {
             Ok(list) => list,
             Err(e) => return self.report(format!("{e:#}"), true),
         };
@@ -163,8 +170,9 @@ impl Panel {
 
     fn start_selected(&mut self) {
         let experiment = self.entries[self.selected].draft.clone();
+        let catalog = self.catalog.clone();
         self.prepare(true, move || {
-            let simulation = experiment.build()?;
+            let simulation = experiment.build(&catalog)?;
             Ok((experiment, simulation))
         });
     }
@@ -310,7 +318,7 @@ impl Panel {
                 ui.label(RichText::new(&original.descripcion).color(theme::MUTED));
                 ui.add_space(8.0);
                 ui.separator();
-                form::show(ui, draft, original, self.budget.allowed);
+                form::show(ui, draft, original, &self.catalog, self.budget.allowed);
                 if draft != original {
                     ui.add_space(6.0);
                     if ui.button("Restaurar valores").clicked() {
@@ -494,7 +502,8 @@ impl Panel {
             );
         }
         if let Some(path) = open {
-            self.prepare(false, move || open_state(&path));
+            let catalog = self.catalog.clone();
+            self.prepare(false, move || open_state(&path, &catalog));
         }
         if let Some(state) = remove {
             match self.store.remove(&state) {

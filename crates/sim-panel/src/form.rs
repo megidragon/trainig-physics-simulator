@@ -1,17 +1,30 @@
 //! Configuración de un experimento antes de iniciarlo.
 
-use egui::{ComboBox, DragValue, Grid, Ui, emath::Numeric};
-use sim_lab::{ControlConfig, Experiment, Wind};
+use std::{collections::BTreeMap, ops::RangeInclusive};
+
+use egui::{
+    Button, Checkbox, ComboBox, DragValue, Grid, Response, RichText, Ui, emath::Numeric, vec2,
+};
+use sim_core::{Param, ParamKind, Params, Spec, Value};
+use sim_lab::{Catalog, ControlConfig, Experiment, LayerConfig};
 
 use crate::theme;
 
 /// Campo numérico que admite coma decimal.
-pub fn number<N: Numeric>(value: &mut N, range: std::ops::RangeInclusive<N>) -> DragValue<'_> {
+pub fn number<N: Numeric>(value: &mut N, range: RangeInclusive<N>) -> DragValue<'_> {
     DragValue::new(value).range(range).custom_parser(theme::parse)
 }
 
 /// `original` es el experimento tal como está en su archivo.
-pub fn show(ui: &mut Ui, experiment: &mut Experiment, original: &Experiment, threads: usize) {
+///
+/// Las capas y los controles salen del catálogo: uno nuevo aparece sin tocar este código.
+pub fn show(
+    ui: &mut Ui,
+    experiment: &mut Experiment,
+    original: &Experiment,
+    catalog: &Catalog,
+    threads: usize,
+) {
     Grid::new("general").num_columns(2).spacing([12.0, 7.0]).show(ui, |ui| {
         let label =
             ui.label("Mundos").on_hover_text("Copias independientes que se simulan a la vez");
@@ -61,90 +74,198 @@ pub fn show(ui: &mut Ui, experiment: &mut Experiment, original: &Experiment, thr
         });
         ui.end_row();
 
-        let label = ui.label("Control").on_hover_text("Qué mueve los músculos o motores");
-        control(ui, label.id, &mut experiment.control, &original.control);
-        ui.end_row();
+        control(ui, catalog, &mut experiment.control, &original.control);
     });
 
     ui.add_space(8.0);
     ui.strong("Capas");
-    ui.add_enabled(false, egui::Checkbox::new(&mut true, "Cuerpos rígidos"))
+    ui.add_enabled(false, Checkbox::new(&mut true, "Cuerpos rígidos"))
         .on_disabled_hover_text("Es la base: siempre está activa");
-    let mut wind = experiment.capas.viento.is_some();
-    if ui.checkbox(&mut wind, "Viento").changed() {
-        experiment.capas.viento = wind.then(|| original.capas.viento.unwrap_or_default());
-    }
-    if let Some(Wind { velocidad, densidad, arrastre }) = &mut experiment.capas.viento {
-        ui.indent("viento", |ui| {
-            Grid::new("viento").num_columns(2).spacing([12.0, 7.0]).show(ui, |ui| {
-                for (value, axis) in velocidad.iter_mut().zip(["x", "y", "z"]) {
-                    let label = ui.label(format!("Hacia {axis}"));
-                    ui.add(number(value, -100.0..=100.0).speed(0.05).suffix(" m/s"))
-                        .labelled_by(label.id);
-                    ui.end_row();
-                }
-                let label =
-                    ui.label("Densidad").on_hover_text("La del aire a nivel del mar es 1,204");
-                ui.add(number(densidad, 0.0..=2000.0).speed(0.01).suffix(" kg/m³"))
-                    .labelled_by(label.id);
-                ui.end_row();
-                let label = ui.label("Arrastre").on_hover_text("El de una esfera lisa es 0,47");
-                ui.add(number(arrastre, 0.0..=5.0).speed(0.005)).labelled_by(label.id);
-                ui.end_row();
-            });
-        });
+    for kind in catalog.layers() {
+        layers(ui, kind.spec(), &mut experiment.capas, &original.capas);
     }
 }
 
-fn control(ui: &mut Ui, label: egui::Id, control: &mut ControlConfig, original: &ControlConfig) {
-    ui.vertical(|ui| {
-        let name = |c: &ControlConfig| match c {
-            ControlConfig::Ninguno => "Ninguno",
-            ControlConfig::Senoidal { .. } => "Ritmo fijo",
-            ControlConfig::Azar { .. } => "Al azar",
-        };
-        let same = |a: &ControlConfig, b: &ControlConfig| {
-            std::mem::discriminant(a) == std::mem::discriminant(b)
-        };
-        let combo = ComboBox::from_id_salt("control").selected_text(name(control));
-        let shown = combo.show_ui(ui, |ui| {
-            let mut options =
-                vec![ControlConfig::Ninguno, ControlConfig::Azar { amplitud: 0.5, periodo: 0.1 }];
-            // El ritmo depende de cada cuerpo: solo se ofrece si el experimento lo define.
-            match options.iter_mut().find(|o| same(o, original)) {
-                Some(option) => *option = original.clone(),
-                None => options.push(original.clone()),
-            }
-            for option in options {
-                if ui.selectable_label(same(control, &option), name(&option)).clicked() {
-                    *control = option;
+fn control(ui: &mut Ui, catalog: &Catalog, control: &mut ControlConfig, original: &ControlConfig) {
+    let label = ui.label("Control").on_hover_text("Qué mueve los músculos o motores");
+    let spec = catalog.controls().iter().map(|k| k.spec()).find(|s| s.id == control.tipo);
+    let shown = ComboBox::from_id_salt("control")
+        .selected_text(spec.map_or(control.tipo.as_str(), |s| &s.name))
+        .show_ui(ui, |ui| {
+            for spec in catalog.controls().iter().map(|k| k.spec()) {
+                // Algunos dependen de cada cuerpo y no tienen valores por defecto: solo se
+                // ofrecen si el experimento los define.
+                let values = match spec.id == original.tipo {
+                    true => Some(original.valores.clone()),
+                    false => spec.defaults(),
+                };
+                let Some(valores) = values else { continue };
+                let selected = spec.id == control.tipo;
+                if hint(ui.selectable_label(selected, &spec.name), &spec.help).clicked()
+                    && !selected
+                {
+                    *control = ControlConfig { tipo: spec.id.clone(), valores };
                 }
             }
         });
-        shown.response.labelled_by(label);
-        match control {
-            ControlConfig::Ninguno => {}
-            ControlConfig::Senoidal { frecuencia, .. } => {
-                ui.add(number(frecuencia, 0.0..=50.0).speed(0.02).suffix(" Hz"))
-                    .labelled_by(label)
-                    .on_hover_text("Ciclos por segundo");
+    shown.response.labelled_by(label.id);
+    ui.end_row();
+    if let Some(spec) = catalog.controls().iter().map(|k| k.spec()).find(|s| s.id == control.tipo) {
+        fields(ui, spec, &mut control.valores);
+    }
+}
+
+type Layers = BTreeMap<String, LayerConfig>;
+
+/// Las capas de un tipo: las del experimento, las agregadas aquí o, si no hay ninguna,
+/// una casilla para activarla.
+fn layers(ui: &mut Ui, spec: &Spec, active: &mut Layers, original: &Layers) {
+    let own = |layers: &Layers| -> Vec<String> {
+        layers.iter().filter(|(n, l)| l.kind(n) == spec.id).map(|(n, _)| n.clone()).collect()
+    };
+    let mut names = [own(original), own(active)].concat();
+    names.sort();
+    names.dedup();
+    // Las piezas de un módulo se llaman «autor/modulo:pieza».
+    let short = spec.id.rsplit(':').next().unwrap_or(&spec.id);
+    let free = |active: &Layers| {
+        (1..)
+            .map(|n| if n == 1 { short.to_owned() } else { format!("{short}-{n}") })
+            .find(|name| !active.contains_key(name) && !original.contains_key(name))
+            .expect("la secuencia es infinita")
+    };
+    let create = |name: &str, valores: Params| LayerConfig {
+        usa: (name != spec.id).then(|| spec.id.clone()),
+        valores,
+    };
+    if names.is_empty() {
+        names.push(free(active));
+    }
+    let last = names.iter().rposition(|name| active.contains_key(name));
+    for (i, name) in names.iter().enumerate() {
+        let title = match name.strip_prefix(short) {
+            Some("") => spec.name.clone(),
+            Some(rest) if rest.len() > 1 && rest[1..].bytes().all(|b| b.is_ascii_digit()) => {
+                format!("{} {}", spec.name, &rest[1..])
             }
-            ControlConfig::Azar { amplitud, periodo } => {
-                ui.horizontal(|ui| {
-                    let mut percent = *amplitud * 100.0;
-                    if ui
-                        .add(number(&mut percent, 0.0..=100.0).speed(0.5).suffix(" %"))
-                        .labelled_by(label)
-                        .on_hover_text("Fuerza máxima respecto del límite de cada motor")
-                        .changed()
-                    {
-                        *amplitud = percent / 100.0;
-                    }
-                    ui.add(number(periodo, 0.001..=60.0).speed(0.005).suffix(" s"))
-                        .labelled_by(label)
-                        .on_hover_text("Cada cuánto cambia la orden");
-                });
+            _ => format!("{}: {name}", spec.name),
+        };
+        let fresh = match original.get(name) {
+            Some(layer) => Some(layer.clone()),
+            None => spec.defaults().map(|values| create(name, values)),
+        };
+        let mut on = active.contains_key(name);
+        let toggle = ui.add_enabled(on || fresh.is_some(), Checkbox::new(&mut on, title));
+        let toggle = toggle.on_disabled_hover_text(
+            "Sus valores dependen del cuerpo: se activa en el archivo del experimento",
+        );
+        if hint(toggle, &spec.help).changed() {
+            match fresh {
+                Some(layer) if on => _ = active.insert(name.clone(), layer),
+                _ => _ = active.remove(name),
             }
         }
-    });
+        let Some(layer) = active.get_mut(name) else { continue };
+        let mut again = false;
+        ui.indent(("capa", name), |ui| {
+            Grid::new(("capa", name))
+                .num_columns(2)
+                .spacing([12.0, 7.0])
+                .show(ui, |ui| fields(ui, spec, &mut layer.valores));
+            again = last == Some(i)
+                && ui
+                    .add(Button::new("Añadir otra igual").small().min_size(vec2(0.0, 24.0)))
+                    .on_hover_text("Suma la misma capa, con sus propios valores")
+                    .clicked();
+        });
+        if again {
+            let valores = layer.valores.clone();
+            let name = free(active);
+            active.insert(name.clone(), create(&name, valores));
+        }
+    }
+}
+
+/// Un control por parámetro, según su descripción. Va dentro de una cuadrícula de dos
+/// columnas.
+fn fields(ui: &mut Ui, spec: &Spec, values: &mut Params) {
+    for param in &spec.params {
+        let Some(value) = values.get_mut(&param.id) else { continue };
+        let label = |ui: &mut Ui, text: &str| hint(ui.label(text), &param.help).id;
+        let field = |value, range: RangeInclusive<f64>| {
+            let field = number(value, range).speed(speed(param));
+            if param.unit.is_empty() { field } else { field.suffix(format!(" {}", param.unit)) }
+        };
+        match (&param.kind, value) {
+            (ParamKind::Number { min, max, integer }, Value::Number(n)) => {
+                let label = label(ui, &param.name);
+                let range = min.unwrap_or(f64::MIN)..=max.unwrap_or(f64::MAX);
+                let mut field = field(n, range);
+                if *integer {
+                    field = field.fixed_decimals(0);
+                }
+                ui.add(field).labelled_by(label);
+                if *integer {
+                    *n = n.round();
+                }
+            }
+            (ParamKind::Vector { len }, Value::List(list)) => {
+                for (i, n) in list.iter_mut().enumerate() {
+                    let axis = match ["x", "y", "z"].get(i) {
+                        Some(axis) if *len <= 3 => (*axis).to_owned(),
+                        _ => (i + 1).to_string(),
+                    };
+                    let label = label(ui, &format!("{} {axis}", param.name));
+                    ui.add(field(n, f64::MIN..=f64::MAX)).labelled_by(label);
+                    if i + 1 < *len {
+                        ui.end_row();
+                    }
+                }
+            }
+            (ParamKind::PerActuator, Value::List(list)) => {
+                label(ui, &param.name);
+                let shown: Vec<_> = list.iter().map(|n| theme::decimal(*n, 2)).collect();
+                let text = match list.len() {
+                    0 => "cero".to_owned(),
+                    1 => shown[0].clone(),
+                    n => format!("{n} valores"),
+                };
+                ui.label(RichText::new(text).color(theme::MUTED)).on_hover_text(format!(
+                    "Uno por motor: {}\nSe cambian en el archivo del experimento",
+                    if list.is_empty() { "todos en cero".into() } else { shown.join("  ") }
+                ));
+            }
+            (ParamKind::Choice { options }, Value::Text(text)) => {
+                let label = label(ui, &param.name);
+                let combo = ComboBox::from_id_salt((&spec.id, &param.id)).selected_text(&*text);
+                let shown = combo.show_ui(ui, |ui| {
+                    for option in options {
+                        ui.selectable_value(text, option.clone(), option);
+                    }
+                });
+                shown.response.labelled_by(label);
+            }
+            (ParamKind::Switch, Value::Switch(on)) => {
+                let label = label(ui, &param.name);
+                ui.checkbox(on, "").labelled_by(label);
+            }
+            // Un valor de otro tipo no pasa la lectura del experimento.
+            _ => continue,
+        }
+        ui.end_row();
+    }
+}
+
+/// Cuánto cambia el valor por cada punto que se arrastra, acorde a su magnitud.
+fn speed(param: &Param) -> f64 {
+    let size = match &param.default {
+        Some(Value::Number(n)) => n.abs(),
+        Some(Value::List(list)) => list.iter().fold(0.0, |max, n| n.abs().max(max)),
+        _ => 0.0,
+    };
+    0.02 * if size > 0.0 { size } else { 2.5 }
+}
+
+fn hint(response: Response, text: &str) -> Response {
+    if text.is_empty() { response } else { response.on_hover_text(text) }
 }

@@ -6,18 +6,23 @@ use std::time::{Duration, Instant};
 
 use comun::{experiment, folder};
 use sim_core::{Snapshot, WorldView};
-use sim_lab::{Command, Experiment, Pace, Session, StateStore, list_experiments, open_state};
+use sim_lab::{
+    Catalog, Command, Experiment, Pace, Session, StateStore, list_experiments, open_state,
+};
 
 fn all() -> Vec<Experiment> {
-    let list: Vec<_> =
-        list_experiments(&folder()).unwrap().into_iter().map(Result::unwrap).collect();
+    let list: Vec<_> = list_experiments(&folder(), &Catalog::builtin())
+        .unwrap()
+        .into_iter()
+        .map(Result::unwrap)
+        .collect();
     assert!(list.len() >= 6);
     list
 }
 
 /// Compara bit a bit. La igualdad de `f64` daría por iguales a 0 y −0.
 fn state(e: &Experiment, chunks: &[u32]) -> Snapshot {
-    let mut s = e.build().unwrap();
+    let mut s = e.build(&Catalog::builtin()).unwrap();
     for &ticks in chunks {
         s.advance(ticks).unwrap();
     }
@@ -52,14 +57,14 @@ fn saving_and_continuing_equals_not_stopping() {
     let store = StateStore::new(folder.path());
     for mut e in all() {
         e.mundos = e.mundos.min(8);
-        let mut s = e.build().unwrap();
+        let mut s = e.build(&Catalog::builtin()).unwrap();
         // 251 no es múltiplo del intervalo de control: guarda a mitad de una orden.
         s.advance(251).unwrap();
         let path = store.save("mitad", &e, &s).unwrap();
         s.advance(300).unwrap();
         let reference = s.save(String::new());
 
-        let (loaded, mut resumed) = open_state(&path).unwrap();
+        let (loaded, mut resumed) = open_state(&path, &Catalog::builtin()).unwrap();
         assert_eq!(loaded, e);
         assert_eq!(resumed.tick(), 251);
         resumed.advance(300).unwrap();
@@ -79,7 +84,7 @@ fn repeated_names_never_overwrite() {
     let folder = tempfile::tempdir().unwrap();
     let store = StateStore::new(folder.path());
     let e = experiment("01-caida.toml");
-    let s = e.build().unwrap();
+    let s = e.build(&Catalog::builtin()).unwrap();
     let first = store.save("igual", &e, &s).unwrap();
     let second = store.save("igual", &e, &s).unwrap();
     assert_ne!(first, second);
@@ -89,13 +94,13 @@ fn repeated_names_never_overwrite() {
 
 #[test]
 fn rejects_foreign_states_without_touching_the_simulation() {
-    let fall = experiment("01-caida.toml").build().unwrap().save(String::new());
+    let fall = experiment("01-caida.toml").build(&Catalog::builtin()).unwrap().save(String::new());
     let calm = {
         let mut e = experiment("04-viento.toml");
-        e.capas.viento = None;
-        e.build().unwrap().save(String::new())
+        e.capas.clear();
+        e.build(&Catalog::builtin()).unwrap().save(String::new())
     };
-    let mut s = experiment("04-viento.toml").build().unwrap();
+    let mut s = experiment("04-viento.toml").build(&Catalog::builtin()).unwrap();
     s.advance(10).unwrap();
     let before = s.save(String::new());
     assert!(s.restore(&fall).unwrap_err().to_string().contains("otro modelo"));
@@ -108,7 +113,7 @@ fn watching_does_not_change_the_result() {
     let mut e = experiment("06-humanoide.toml");
     e.mundos = 4;
     let reference = state(&e, &[200]);
-    let mut s = e.build().unwrap();
+    let mut s = e.build(&Catalog::builtin()).unwrap();
     let mut view = WorldView::default();
     for tick in 0..200 {
         s.advance(1).unwrap();
@@ -124,7 +129,9 @@ fn pace_does_not_change_the_result() {
     let store = StateStore::new(folder.path());
     let mut e = experiment("05-cuadrupedo.toml");
     e.mundos = 4;
-    let session = Session::start(e.clone(), e.build().unwrap(), store.clone(), || {}).unwrap();
+    let session =
+        Session::start(e.clone(), e.build(&Catalog::builtin()).unwrap(), store.clone(), || {})
+            .unwrap();
     session.send(Command::Watch(vec![0, 3]));
     for pace in [Pace::Speed(0.5), Pace::Speed(4.0), Pace::Free, Pace::Speed(1.0)] {
         session.send(Command::Pace(pace));
@@ -137,7 +144,7 @@ fn pace_does_not_change_the_result() {
     wait(|| session.status().saves == 1);
     let saved = &store.list().0[0];
     assert!(saved.tick > 100, "avanzó solo {} ticks", saved.tick);
-    let mut s = e.build().unwrap();
+    let mut s = e.build(&Catalog::builtin()).unwrap();
     s.advance(saved.tick as u32).unwrap();
     let expected = s.save(String::new());
     assert!(Snapshot::read(&saved.path).unwrap().sections == expected.sections);
@@ -148,7 +155,8 @@ fn session_keeps_the_requested_pace() {
     let e = experiment("01-caida.toml");
     let folder = tempfile::tempdir().unwrap();
     let store = StateStore::new(folder.path());
-    let session = Session::start(e.clone(), e.build().unwrap(), store, || {}).unwrap();
+    let session =
+        Session::start(e.clone(), e.build(&Catalog::builtin()).unwrap(), store, || {}).unwrap();
     for speed in [0.5, 3.0] {
         session.send(Command::Reset);
         session.send(Command::Pace(Pace::Speed(speed)));
@@ -170,7 +178,9 @@ fn session_returns_to_a_state_and_reports_errors() {
     let e = experiment("03-pendulo.toml");
     let folder = tempfile::tempdir().unwrap();
     let store = StateStore::new(folder.path());
-    let session = Session::start(e.clone(), e.build().unwrap(), store.clone(), || {}).unwrap();
+    let session =
+        Session::start(e.clone(), e.build(&Catalog::builtin()).unwrap(), store.clone(), || {})
+            .unwrap();
     session.send(Command::Step(100));
     session.send(Command::Save("cien".into()));
     session.send(Command::Step(400));
@@ -180,7 +190,7 @@ fn session_returns_to_a_state_and_reports_errors() {
 
     let mut other = e.clone();
     other.mundos = 3;
-    let path = store.save("otro", &other, &other.build().unwrap()).unwrap();
+    let path = store.save("otro", &other, &other.build(&Catalog::builtin()).unwrap()).unwrap();
     session.send(Command::Return(path));
     wait(|| session.status().notices.back().is_some_and(|n| n.error));
     assert_eq!(session.status().tick, 100);
