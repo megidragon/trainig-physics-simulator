@@ -136,6 +136,13 @@ impl Twist {
         Self::ZERO.plus(self, scale)
     }
 
+    /// Sin lo que no llega a ser movimiento. En un cuerpo quieto quedan velocidades de 1e-45, y
+    /// con números tan chicos el procesador calcula varias veces más lento.
+    fn settled(self) -> Self {
+        let clean = |v: Vec3| Vec3::select(v.abs().cmplt(Vec3::splat(1e-20)), Vec3::ZERO, v);
+        Self { linear: clean(self.linear), angular: clean(self.angular) }
+    }
+
     fn dot(self, other: Self) -> f32 {
         self.linear.dot(other.linear) + self.angular.dot(other.angular)
     }
@@ -199,7 +206,7 @@ impl Layer for Sand {
             .values
             .par_chunks_mut(wrench.bodies)
             .zip(expected.par_chunks_mut(bodies.len()))
-            .with_min_len(16)
+            .with_min_len(4)
             .enumerate()
             .for_each(|(world, (row, expected))| {
                 for (b, expected) in bodies.iter().zip(expected) {
@@ -251,7 +258,7 @@ impl Layer for Sand {
             "el estado de la arena ocupa {} bytes y se esperaban {expected}",
             state.len()
         );
-        for (twist, bytes) in self.expected.iter_mut().zip(state.chunks_exact(24)) {
+        for (twist, bytes) in self.expected.iter_mut().zip(state.as_chunks::<24>().0) {
             let value = |k: usize| f32::from_le_bytes(bytes[4 * k..][..4].try_into().unwrap());
             twist.linear = Vec3::new(value(0), value(1), value(2));
             twist.angular = Vec3::new(value(3), value(4), value(5));
@@ -288,7 +295,7 @@ impl Buried {
             // La carga da vuelta el movimiento antes de que termine el tick.
             toward = free;
         }
-        let flow = resistance(grains, plates, &self.shapes, pose, toward);
+        let flow = resistance(grains, plates, &self.shapes, pose, toward.settled());
         if -stop.dot(toward) <= -flow.dot(toward) {
             // La arena no devuelve lo que la hundió: afloja en cuanto el cuerpo se separa.
             let size = (stop.dot(self.accelerate(pose, stop)) * self.mass * pose.heavier).sqrt();
