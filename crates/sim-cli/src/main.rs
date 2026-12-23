@@ -9,8 +9,8 @@ use std::{
 use anyhow::{Context, Result, bail, ensure};
 use sim_core::{Attempts, NamedMeasure, RigidInfo, Simulation, Tally, WorldView};
 use sim_lab::{
-    Catalog, Experiment, Library, Module, StateStore, check_module, machine, open_recording,
-    open_state,
+    Broadcast, Catalog, Experiment, Library, Module, StateStore, check_module, machine,
+    open_recording, open_state,
 };
 
 const HELP: &str = "\
@@ -24,6 +24,7 @@ Uso: simulador-cli <experimento.toml | estado.simestado | autor/modulo:experimen
   --semilla N     reemplaza la semilla del experimento
   --direccion EQUIPO:PUERTO  donde escucha el cerebro, en lugar de la del experimento
   --guardar NOMBRE  guarda el estado final en la carpeta estados/
+  --en-vivo NOMBRE  deja verla en el panel mientras dura, con ese nombre
   --canales       muestra lo que se puede sentir y mover, sin simular
   --repetir       repite la sesión de un cerebro desde el principio, sin él.
                   Sin --segundos ni --ticks, hasta el final
@@ -37,6 +38,8 @@ Módulos, con cuerpos y experimentos de otras personas:
 
 /// Donde están los módulos instalados.
 const MODULES: &str = "modulos";
+/// Donde el panel busca lo que se puede mirar.
+const LIVE: &str = "en-vivo";
 
 fn main() -> Result<()> {
     let budget = machine::apply_local_settings(".".as_ref())?;
@@ -52,7 +55,7 @@ fn main() -> Result<()> {
     }
     let (mut source, mut seconds, mut ticks) = (None, None, None);
     let (mut attempts, mut worlds, mut seed, mut save) = (None, None, None, None);
-    let mut address = None;
+    let (mut address, mut live) = (None, None);
     let (mut repeat, mut channels) = (false, false);
     while let Some(arg) = args.next() {
         let mut value = || args.next().with_context(|| format!("falta el valor de {arg}"));
@@ -68,6 +71,7 @@ fn main() -> Result<()> {
             "--semilla" => seed = Some(value()?.parse::<u64>().context("--semilla")?),
             "--direccion" => address = Some(value()?),
             "--guardar" => save = Some(value()?),
+            "--en-vivo" => live = Some(value()?),
             "--repetir" => repeat = true,
             "--canales" => channels = true,
             other if other.starts_with('-') => bail!("opción desconocida: {other}\n\n{HELP}"),
@@ -131,6 +135,8 @@ fn main() -> Result<()> {
     let first = simulation.tick();
     let start = Instant::now();
     let mut told = tally(&simulation).map_or(0, |tally| tally.finished);
+    let live = live.map(|name| Broadcast::new(LIVE.as_ref(), &name, &experiment));
+    let mut live = live.transpose().context("--en-vivo")?;
     let mut outcome = Ok(());
     while simulation.tick() - first < total && !simulation.finished() {
         let done = tally(&simulation).unwrap_or_default();
@@ -143,10 +149,16 @@ fn main() -> Result<()> {
             println!("{}", describe(done));
         }
         let ticks = (total - (simulation.tick() - first)).min(1000) as u32;
+        let budget = if live.is_some() { Broadcast::PERIOD } else { Duration::MAX };
         // Un cerebro puede cortarse a mitad de camino. Lo hecho hasta ahí se conserva.
-        if let Err(error) = simulation.run(ticks, Duration::MAX) {
+        if let Err(error) = simulation.run(ticks, budget) {
             outcome = Err(error);
             break;
+        }
+        // Que no se pueda ver no es motivo para perder la simulación.
+        if let Some(Err(error)) = live.as_mut().map(|live| live.show(&mut simulation)) {
+            eprintln!("Ya no se ve en vivo: {error:#}");
+            live = None;
         }
     }
     let elapsed = start.elapsed().as_secs_f64();

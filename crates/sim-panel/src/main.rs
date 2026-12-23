@@ -1,4 +1,4 @@
-use anyhow::{Result, anyhow, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use sim_lab::{Catalog, machine};
 use sim_panel::{Folders, Panel};
 
@@ -9,6 +9,15 @@ fn main() -> Result<()> {
         experiments: "experimentos".into(),
         states: "estados".into(),
         modules: "modulos".into(),
+        live: "en-vivo".into(),
+    };
+    let mut args = std::env::args().skip(1);
+    let live = match args.next().as_deref() {
+        None => None,
+        Some("--en-vivo") => Some(args.next().context("falta el nombre de --en-vivo")?),
+        Some(other) => bail!(
+            "opción desconocida: {other}\n\n  --en-vivo NOMBRE  abre lo que otro programa muestra con ese nombre"
+        ),
     };
     ensure!(
         folders.experiments.is_dir(),
@@ -26,7 +35,13 @@ fn main() -> Result<()> {
     eframe::run_native(
         "simulador",
         options,
-        Box::new(move |cc| Ok(Box::new(Panel::new(cc, folders, Catalog::builtin(), budget)?))),
+        Box::new(move |cc| {
+            let mut panel = Panel::new(cc, folders, Catalog::builtin(), budget)?;
+            if let Some(name) = live {
+                panel.await_live(name);
+            }
+            Ok(Box::new(panel))
+        }),
     )
     .map_err(|e| anyhow!("no se pudo abrir la ventana: {e}"))
 }

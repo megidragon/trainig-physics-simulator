@@ -108,6 +108,23 @@ Los números se cambian arrastrando sobre ellos, o con un clic para escribirlos.
 
 Para probarlo, el proyecto incluye uno de ejemplo: `ejemplos/modulo`. **Quitar…**, en la misma ventana, borra uno instalado. Los estados ya guardados se siguen pudiendo abrir. Cómo crear uno está en [Módulos](modulos.md#crear-uno).
 
+#### Mirar lo que simula otro programa
+
+Mientras otro programa simula sin ventana, por ejemplo al entrenar un cerebro, se puede ver cómo va:
+
+1. Quien la inicia le pone un nombre con [`--en-vivo`](#ejecutar-sin-visor).
+2. Ese nombre aparece en el panel, arriba a la izquierda, en **En marcha**. Un clic abre su pestaña.
+
+Solo se mira: no se puede pausar ni guardar desde ahí, y el resultado es el mismo con el panel abierto o cerrado. Cerrar la pestaña no la detiene. Si el mismo nombre pasa a otro experimento, la pestaña lo sigue.
+
+También se puede abrir el panel directamente en ella:
+
+```bash
+cargo run --release --bin simulador -- --en-vivo NOMBRE
+```
+
+El panel y el otro programa se encuentran por la carpeta `en-vivo/`, así que tienen que usar la misma copia del simulador.
+
 ### Centro: ver y controlar
 
 Cada simulación abierta tiene su **pestaña**. Todas siguen corriendo aunque no se vean, cada una a su ritmo. Cerrar una pestaña descarta la simulación sin guardarla.
@@ -181,6 +198,7 @@ cargo run --release --bin simulador-cli -- experimentos/06-humanoide.toml --segu
 | `--semilla N` | Reemplaza la semilla |
 | `--direccion EQUIPO:PUERTO` | Dónde escucha el cerebro, en lugar de lo que diga el experimento. Permite tener varios a la vez |
 | `--guardar NOMBRE` | Guarda el estado final, que después se puede abrir en el panel |
+| `--en-vivo NOMBRE` | Deja [verla en el panel](#mirar-lo-que-simula-otro-programa) mientras dura |
 | `--canales` | Muestra todo lo que se puede sentir y mover en ese experimento, sin simular |
 | `--repetir` | Repite la sesión de un cerebro desde su estado guardado, sin él |
 
