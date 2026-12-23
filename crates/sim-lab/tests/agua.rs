@@ -14,6 +14,10 @@ const R: f64 = 0.1;
 
 /// Una sola forma, sin fondo ni paredes, con la superficie en z = 0.
 fn submerged(geom: &str, density: f64, dt: f64) -> Simulation {
+    placed(r#"pos="0 0 -0.5""#, geom, density, dt)
+}
+
+fn placed(place: &str, geom: &str, density: f64, dt: f64) -> Simulation {
     let dir = tempfile::tempdir().unwrap();
     let mut e = experiment("09-agua.toml");
     e.modelo = dir.path().join("cuerpo.xml");
@@ -24,7 +28,7 @@ fn submerged(geom: &str, density: f64, dt: f64) -> Simulation {
         <mujoco>
           <option timestep="{dt}"/>
           <worldbody>
-            <body pos="0 0 -0.5">
+            <body {place}>
               <freejoint/>
               <geom {geom} density="{density}"/>
             </body>
@@ -105,6 +109,38 @@ fn a_light_sphere_rises_without_gaining_energy() {
             assert!((fraction - density / WATER).abs() < 1e-4, "{density} kg/m³: {fraction}");
             assert!(previous < 0.1 * initial);
             assert_eq!(s.unstable_worlds(), 0);
+        }
+    }
+}
+
+/// Lo que cae inclinado al agua se balancea, y tiene que terminar quieto.
+#[test]
+fn a_tilted_float_stops_rocking() {
+    for geom in [
+        r#"type="box" size="0.2 0.1 0.05""#,
+        r#"type="cylinder" size="0.1 0.2""#,
+        r#"type="capsule" size="0.05 0.2""#,
+        r#"type="ellipsoid" size="0.2 0.1 0.05""#,
+    ] {
+        for density in [5.0, 500.0, 900.0] {
+            for dt in [0.002, 0.005] {
+                let mut s = placed(r#"pos="0 0 0.02" euler="25 10 0""#, geom, density, dt);
+                let mut v = WorldView::default();
+                let mut strongest = |seconds: f64| {
+                    let mut energy = 0f64;
+                    for _ in 0..(seconds / dt) as u32 {
+                        s.advance(1).unwrap();
+                        s.view(0, &mut v);
+                        energy = energy.max(v.kinetic_energy);
+                    }
+                    assert_eq!(s.unstable_worlds(), 0);
+                    energy
+                };
+                let start = strongest(5.0);
+                strongest(20.0);
+                let end = strongest(5.0);
+                assert!(end < 0.05 * start, "{geom}, {density} kg/m³, {dt} s: {start} → {end}");
+            }
         }
     }
 }

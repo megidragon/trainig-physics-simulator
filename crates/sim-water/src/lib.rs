@@ -116,6 +116,8 @@ impl Water {
         let lift = (self.gravity * displaced).min(part.mass * max_accel);
         let buoyancy = DVec3::Z * lift;
         let mut force = buoyancy;
+        // El empuje actúa en el centro del volumen mojado, y puede hacer girar la forma.
+        let mut turn = (orientation * center).cross(buoyancy);
 
         if self.drag > 0.0 {
             let linear = DVec3::from(bodies.linear[i].map(f64::from));
@@ -141,9 +143,18 @@ impl Water {
                 after.z /= 1.0 + ctx.dt * (damping + ctx.dt * stiffness) / part.mass;
             }
             force += (predicted - after) * (part.mass / ctx.dt);
+
+            // Lo de arriba no ve el giro de la forma sobre su propio centro. Se frena igual,
+            // con la inercia en lugar de la masa. Sin esto, lo que flota se balancea siempre.
+            let inertia = part.solid.inertia * part.mass;
+            let local = orientation.conjugate();
+            let predicted = local * angular + local * turn * ctx.dt / inertia;
+            let k = 0.5 * self.density * self.drag * fraction * part.solid.paddle;
+            let slowed = 0.25 + k * (ctx.dt * predicted.length()) / inertia;
+            let after = predicted / (0.5 + slowed.map(f64::sqrt));
+            turn -= orientation * ((predicted - after) * inertia / ctx.dt);
         }
-        // El arrastre actúa en el centro de la forma y el empuje en el del volumen mojado.
-        let torque = arm.cross(force) + (orientation * center).cross(buoyancy);
+        let torque = arm.cross(force) + turn;
         for k in 0..3 {
             wrench[k] += force[k] as f32;
             wrench[k + 3] += torque[k] as f32;
@@ -216,6 +227,60 @@ mod tests {
                 assert!((low * a + high * b).length() < 1e-9);
             }
         }
+    }
+
+    /// Una inercia uniforme, comparada con las fórmulas conocidas, y el agua que mueve cada giro.
+    #[test]
+    fn spinning_only_pushes_water_with_uneven_shapes() {
+        let solid = |shape, size| Solid::new(&geom(shape, size)).unwrap();
+        let ball = solid(Shape::Sphere, [0.5, 0.0, 0.0]);
+        assert_eq!(ball.paddle, DVec3::ZERO);
+        assert!((ball.inertia - DVec3::splat(0.1)).length() < 1e-12);
+        // Una cápsula sin tramo recto es una esfera.
+        let short = solid(Shape::Capsule, [0.5, 0.0, 0.0]);
+        assert_eq!(short.paddle, DVec3::ZERO);
+        assert!((short.inertia - ball.inertia).length() < 1e-12);
+        for shape in [Shape::Cylinder, Shape::Capsule] {
+            let rod = solid(shape, [0.1, 2.0, 0.0]);
+            assert_eq!(rod.paddle.z, 0.0);
+            assert!(rod.paddle.x > 1.6 && rod.paddle.x == rod.paddle.y);
+        }
+        // Un disco elíptico plano, como una paleta: ∫|y|³ dA.
+        let blade = solid(Shape::Ellipsoid, [0.3, 0.5, 1e-9]);
+        assert!((blade.paddle.x - 8.0 / 15.0 * 0.3 * 0.5f64.powi(4)).abs() < 1e-9);
+        let plate = solid(Shape::Box, [0.3, 0.5, 1e-9]);
+        assert!((plate.paddle.x - 0.3 * 0.5f64.powi(4)).abs() < 1e-9);
+    }
+
+    /// Bajo el agua, el giro baja como dicta el arrastre cuadrático: ω₀ / (1 + k ω₀ t / I).
+    #[test]
+    fn a_submerged_spin_decays_as_predicted() {
+        let (half, mass, dt) = ([0.4, 0.2, 0.1], 64.0, 0.001);
+        let info = RigidInfo {
+            bodies: vec![Body { movable: true, mass, ..Default::default() }],
+            geoms: vec![geom(Shape::Box, half)],
+            worlds: 1,
+            dt,
+            ..Default::default()
+        };
+        let kind = water();
+        let mut layer = kind.build(&kind.spec().defaults().unwrap(), &info).unwrap();
+        let mut bodies = BodyBatch::new(1, 1);
+        bodies.com[0][2] = -5.0;
+        let [a, b, c] = half.map(f64::from);
+        let k = 0.5 * 1000.0 * 0.47 * c * (a.powi(4) + b.powi(4));
+        let inertia = mass / 3.0 * (a * a + b * b);
+        let (start, mut spin) = (-6.0, -6.0);
+        for tick in 0..2000 {
+            bodies.angular[0] = [0.0, 0.0, spin as f32];
+            let ctx = LayerContext { tick, dt, seed: 0, info: &info, bodies: &bodies };
+            let mut wrench = WrenchBatch::new(1, 1);
+            layer.step(&ctx, &mut wrench).unwrap();
+            spin += f64::from(wrench.values[0][5]) * dt / inertia;
+        }
+        let expected = start / (1.0 + k * -start * 2.0 / inertia);
+        assert!((spin / expected - 1.0).abs() < 0.002, "{spin} contra {expected}");
+        assert!(spin.abs() < 0.8 * -start);
     }
 
     #[test]

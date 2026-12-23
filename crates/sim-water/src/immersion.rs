@@ -2,7 +2,7 @@
 
 use std::f64::consts::PI;
 
-use glam::DVec3;
+use glam::{DVec3, Vec3Swizzles};
 use sim_core::{Geom, Shape};
 
 pub(super) struct Solid {
@@ -11,36 +11,66 @@ pub(super) struct Solid {
     size: DVec3,
     /// Áreas proyectadas sobre los planos perpendiculares a cada eje.
     areas: DVec3,
+    /// Inercia por kilogramo al girar sobre cada eje, con la masa repartida por igual.
+    pub inertia: DVec3,
+    /// Cuánta agua empuja al girar sobre cada eje, en m⁵: la integral de la distancia al cubo
+    /// sobre el área que avanza. Es cero donde el giro no mueve agua, como en una esfera.
+    pub paddle: DVec3,
+}
+
+/// Suma, para cada eje, los valores de los otros dos.
+fn others(v: DVec3) -> DVec3 {
+    DVec3::splat(v.element_sum()) - v
 }
 
 impl Solid {
     pub fn new(geom: &Geom) -> Option<Self> {
         let [a, b, c] = geom.size.map(f64::from);
-        let (size, areas, volume) = match geom.shape {
+        let (size, areas, volume, inertia, paddle) = match geom.shape {
             Shape::Sphere | Shape::Ellipsoid => {
                 let size =
                     if geom.shape == Shape::Sphere { DVec3::splat(a) } else { DVec3::new(a, b, c) };
                 let volume = 4.0 * PI / 3.0 * size.element_product();
-                (size, 0.75 * volume / size, volume)
+                let squares = size * size;
+                // Exacto para un disco plano, y nulo si las dos mitades son iguales.
+                let uneven = squares.yzx() - squares.zxy();
+                let paddle = 8.0 / 15.0 * size * uneven * uneven;
+                (size, 0.75 * volume / size, volume, others(squares) / 5.0, paddle)
             }
             Shape::Box => {
                 let size = DVec3::new(a, b, c);
                 let volume = 8.0 * size.element_product();
-                (size, 0.5 * volume / size, volume)
+                let squares = size * size;
+                let paddle = size * others(squares * squares);
+                (size, 0.5 * volume / size, volume, others(squares) / 3.0, paddle)
             }
             Shape::Capsule | Shape::Cylinder => {
                 let end = if geom.shape == Shape::Capsule { a } else { 0.0 };
                 let disk = PI * a * a;
                 let side = 4.0 * a * b + PI * end * end;
+                let volume = disk * (2.0 * b + 4.0 * end / 3.0);
+                // Los extremos son dos semiesferas o dos tapas planas.
+                let ends = disk * 4.0 * end / 3.0 / volume;
+                let across = (1.0 - ends) * (a * a / 4.0 + b * b / 3.0)
+                    + ends * (0.4 * a * a + b * b + 0.75 * a * b);
+                let along = (1.0 - ends) * a * a / 2.0 + ends * 0.4 * a * a;
+                let tips = if geom.shape == Shape::Capsule {
+                    disk * b.powi(3)
+                } else {
+                    8.0 / 15.0 * a.powi(5)
+                };
+                let paddle = a * b.powi(4) + tips;
                 (
                     DVec3::new(a, a, b),
                     DVec3::new(side, side, disk),
-                    disk * (2.0 * b + 4.0 * end / 3.0),
+                    volume,
+                    DVec3::new(across, across, along),
+                    DVec3::new(paddle, paddle, 0.0),
                 )
             }
             Shape::Plane | Shape::Mesh(_) | Shape::Terrain(_) | Shape::Other => return None,
         };
-        (volume > 0.0).then_some(Self { volume, shape: geom.shape, size, areas })
+        (volume > 0.0).then_some(Self { volume, shape: geom.shape, size, areas, inertia, paddle })
     }
 
     pub fn area(&self, direction: DVec3) -> f64 {
