@@ -41,7 +41,7 @@ fn vector(key: u64, i: u64) -> Vec3 {
     Vec3::from_array([0, 1, 2].map(|axis| random(&[key, i, axis])))
 }
 
-/// Partículas repartidas al azar por toda la rejilla, hasta los bordes.
+/// Partículas repartidas al azar por toda la grilla, hasta los bordes.
 fn particles(grid: Grid, per_world: usize) -> Vec<Particle> {
     let room = Vec3::from_array(grid.size.map(|nodes| nodes as f32 - 2.001));
     let signed = |key, i| 2.0 * vector(key, i) - 1.0;
@@ -133,7 +133,7 @@ fn scatter_gives_the_same_as_by_hand() {
         let most = expected.iter().map(|node| node.mass).fold(0.0, f32::max);
         for compute in targets() {
             let mut scatter = Scatter::new(&compute, grid, &particles, ROOMY).unwrap();
-            // Repetirlo tiene que dar lo mismo: la rejilla se vacía cada vez.
+            // Repetirlo tiene que dar lo mismo: la grilla se vacía cada vez.
             scatter.run();
             let once = scatter.read().unwrap();
             scatter.run();

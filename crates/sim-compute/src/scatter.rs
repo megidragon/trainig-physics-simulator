@@ -1,4 +1,4 @@
-//! Reparto de la masa y la cantidad de movimiento de las partículas a una rejilla, como en
+//! Reparto de la masa y la cantidad de movimiento de las partículas a una grilla, como en
 //! MLS-MPM: cada una llega a los 27 nodos más cercanos, con pesos cuadráticos.
 //!
 //! Dos partículas vecinas suman en los mismos nodos, así que no se pueden repartir a la vez sin
@@ -7,7 +7,7 @@
 //! - **En la CPU** los bloques se dividen en ocho colores. Los de un mismo color no comparten
 //!   nodos, y cada hilo suma los suyos directamente.
 //! - **En la GPU** cada bloque se suma aparte, en la memoria propia de un grupo de hilos, y
-//!   después pasa a la rejilla. Suma con enteros: no todas las GPU tienen sumas atómicas en coma
+//!   después pasa a la grilla. Suma con enteros: no todas las GPU tienen sumas atómicas en coma
 //!   flotante, y con enteros el resultado no depende del orden.
 
 use anyhow::{Context, Result, ensure};
@@ -57,7 +57,7 @@ pub struct Limits {
     pub momentum: f32,
 }
 
-/// Las partículas de todos los mundos y la rejilla en la que se reparten.
+/// Las partículas de todos los mundos y la grilla en la que se reparten.
 pub struct Scatter {
     compute: Compute,
     grid: Grid,
@@ -94,7 +94,7 @@ impl Scatter {
         })
     }
 
-    /// Vacía la rejilla y reparte todas las partículas. No espera a que termine.
+    /// Vacía la grilla y reparte todas las partículas. No espera a que termine.
     pub fn run(&mut self) {
         let [nx, ny, nz] = self.grid.size;
         let [bx, by, bz] = blocks(self.grid.size);
@@ -214,7 +214,7 @@ pub(crate) fn sort(grid: Grid, particles: &[Particle]) -> Result<(Vec<Packed>, V
         ensure!(
             position.cmpge(Vec3::splat(0.5)).all() && position.cmplt(last).all(),
             "{}: está en {position}, y tiene que quedar entre 0.5 y {last} para llegar solo a \
-             nodos de la rejilla",
+             nodos de la grilla",
             name(i, per_world)
         );
         let [x, y, z] = (position - 0.5).to_array().map(|first| first as usize / SIDE);

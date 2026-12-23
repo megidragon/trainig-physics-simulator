@@ -79,7 +79,7 @@ impl Scatter {
     }
 }
 
-/// La rejilla, para escribirla desde varios hilos.
+/// La grilla, para escribirla desde varios hilos.
 struct Nodes(*mut Vec4);
 
 // SAFETY: solo la usa `add`, que exige que nadie más toque los mismos nodos.

@@ -30,7 +30,7 @@ pub use heat::Heat;
 pub use scatter::{Limits, Node, Particle, Scatter};
 pub use target::{Compute, Target};
 
-/// Rejilla regular, igual en todos los mundos.
+/// Grilla regular, igual en todos los mundos.
 ///
 /// Los nodos se guardan mundo por mundo. Dentro de cada uno, `x` avanza más rápido que `y`, e
 /// `y` más rápido que `z`.
@@ -59,11 +59,11 @@ impl Grid {
         anyhow::ensure!(self.worlds > 0, "hace falta al menos un mundo");
         anyhow::ensure!(
             nx.min(ny).min(nz) >= 3,
-            "la rejilla necesita al menos 3 nodos por eje y tiene {nx} × {ny} × {nz}"
+            "la grilla necesita al menos 3 nodos por eje y tiene {nx} × {ny} × {nz}"
         );
         anyhow::ensure!(
             self.nodes() <= i32::MAX as usize / 4,
-            "la rejilla tiene {} nodos y el máximo es {}: usa menos mundos o celdas más grandes",
+            "la grilla tiene {} nodos y el máximo es {}: usa menos mundos o celdas más grandes",
             self.nodes(),
             i32::MAX / 4
         );

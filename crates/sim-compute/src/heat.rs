@@ -118,7 +118,7 @@ fn cell(now: &mut [f32], next: &mut [f32], at: usize, row: usize, plane: usize, 
 }
 
 /// En la CPU, cada hilo recorre un grupo de filas seguidas. Los pasos van en un solo
-/// lanzamiento, porque lanzar cuesta más que un paso en una rejilla chica.
+/// lanzamiento, porque lanzar cuesta más que un paso en una grilla chica.
 #[cube(launch_unchecked)]
 fn on_cores(
     a: &mut [f32],

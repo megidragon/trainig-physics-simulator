@@ -32,7 +32,7 @@ fn main() -> Result<()> {
     for (worlds, side) in [(1, 32), (64, 32), (1, 64), (1, 128), (1, 256)] {
         heat(Grid { worlds, size: [side; 3] }, threads, &targets)?;
     }
-    println!("\nReparto a la rejilla, en millones de partículas por segundo\n{HEADER}");
+    println!("\nReparto a la grilla, en millones de partículas por segundo\n{HEADER}");
     for (worlds, side) in [(1, 32), (16, 32), (1, 64), (1, 96)] {
         let grid = Grid { worlds, size: [side; 3] };
         if let Err(error) = scatter(grid, threads, &targets) {
@@ -113,7 +113,7 @@ fn scatter(grid: Grid, threads: usize, targets: &[Compute]) -> Result<()> {
     Ok(())
 }
 
-const HEADER: &str = "    rejilla                          seguidos        de a uno     diferencia";
+const HEADER: &str = "    grilla                          seguidos        de a uno     diferencia";
 
 /// Millones de elementos por segundo.
 struct Speed {
