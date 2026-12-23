@@ -30,6 +30,12 @@ impl Camera {
         self.distance = (radius / (FIELD_OF_VIEW * 0.5).sin()).clamp(0.5, 200.0);
     }
 
+    /// Mira desde un giro y una altura, en radianes.
+    #[allow(dead_code)] // La usa el ejemplo `foto`.
+    pub fn look_from(&mut self, yaw: f32, pitch: f32) {
+        (self.yaw, self.pitch) = (yaw, pitch);
+    }
+
     fn outward(&self) -> Vec3 {
         let (sy, cy) = self.yaw.sin_cos();
         let (sp, cp) = self.pitch.sin_cos();

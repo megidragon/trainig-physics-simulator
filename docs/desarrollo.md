@@ -27,6 +27,7 @@ La instalación es la de la [guía de uso](uso.md#instalación). Todo se compila
 | Documentación del código, en el navegador | `cargo doc --release --workspace --no-deps --open` |
 | Medir el rendimiento de la base | `cargo run --release -p sim-rigid --example p1_lotes modelos/humanoide.xml` |
 | Medir cuánto cuesta una capa | `cargo run --release -p sim-lab --example costo_capas` |
+| Fotografiar una escena o una sesión grabada, sin abrir ventanas | `cargo run --release -p sim-panel --example foto -- experimentos/11-musculos.toml foto.png --en 0,0.6,1.2` |
 
 `simulador.local.toml` no limita a las pruebas ni a la compilación. Para usar solo una parte de la CPU, se antepone `taskset` con los hilos permitidos y se indica `-j`:
 
@@ -143,7 +144,7 @@ Las pruebas del panel pueden guardar una imagen de cada paso, útil para revisar
 mkdir -p /tmp/capturas && CAPTURAS=/tmp/capturas cargo test --release -p sim-panel
 ```
 
-En Windows, las pruebas del panel eligen por su cuenta el dibujante por software, que no llega a tiempo. Hay que pedirles Vulkan:
+En Windows, las pruebas del panel y el ejemplo `foto` eligen por su cuenta el dibujante por software, que no llega a tiempo. Hay que pedirles Vulkan:
 
 ```bash
 WGPU_BACKEND=vulkan cargo test --release --workspace

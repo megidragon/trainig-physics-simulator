@@ -36,9 +36,11 @@ fn main() {
 fn place_library(library: &Path) {
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     // Lo que se ejecuta con Cargo, como las pruebas, la encuentra en `out`. Para abrir el
-    // programa sin Cargo tiene que estar en target/<perfil>.
+    // programa sin Cargo tiene que estar en target/<perfil>, y para un ejemplo, en su carpeta.
     let profile = out.ancestors().find(|folder| folder.ends_with("build")).and_then(Path::parent);
-    for folder in [Some(out.as_path()), profile].into_iter().flatten() {
+    let examples = profile.map(|profile| profile.join("examples"));
+    for folder in [Some(out.as_path()), profile, examples.as_deref()].into_iter().flatten() {
+        fs::create_dir_all(folder).unwrap();
         let target = folder.join("mujoco.dll");
         // Si un simulador la está usando, no se puede reemplazar, y ya es la misma.
         if fs::copy(library, &target).is_err() && !target.exists() {
