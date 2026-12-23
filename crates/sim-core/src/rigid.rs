@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use anyhow::Result;
 
 use crate::{BodyBatch, Channel, NamedMeasure, WrenchBatch};
@@ -64,6 +66,11 @@ pub struct RigidInfo {
     pub bodies: Vec<Body>,
     /// Formas que componen los cuerpos: sirven para chocar, dibujar y calcular fuerzas.
     pub geoms: Vec<Geom>,
+    /// Superficies que usan las formas [`Shape::Mesh`] y [`Shape::Terrain`]. Solo sirven
+    /// para dibujar, y pueden ser grandes: las copias de esta descripción las comparten.
+    pub meshes: Arc<[Mesh]>,
+    /// Cables, tendones y músculos con recorrido en el espacio.
+    pub tendons: Vec<Tendon>,
     pub joints: Vec<Joint>,
     /// Sensores que define el modelo.
     pub sensors: Vec<Sensor>,
@@ -92,8 +99,33 @@ pub enum Shape {
     Ellipsoid,
     Cylinder,
     Box,
-    /// Existe en la simulación, pero el visor todavía no sabe dibujarla.
+    /// Superficie cualquiera, por su lugar en [`RigidInfo::meshes`].
+    Mesh(usize),
+    /// Relieve del suelo, también en [`RigidInfo::meshes`].
+    Terrain(usize),
+    /// Existe en la simulación, pero no se sabe dibujar.
     Other,
+}
+
+/// Superficie de triángulos, en el marco de su forma.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Mesh {
+    pub vertices: Vec<[f32; 3]>,
+    /// Una por vértice.
+    pub normals: Vec<[f32; 3]>,
+    /// Vértices de cada triángulo, en sentido antihorario visto desde fuera.
+    pub triangles: Vec<[u32; 3]>,
+}
+
+/// Cable, tendón o músculo. Por dónde pasa en cada instante está en [`WorldView::tendons`].
+#[derive(Clone, Debug)]
+pub struct Tendon {
+    /// En metros. Solo sirve para dibujarlo.
+    pub radius: f32,
+    /// Rojo, verde, azul y opacidad, de 0 a 1.
+    pub color: [f32; 4],
+    /// Como en [`Geom::visible`].
+    pub visible: bool,
 }
 
 /// Una forma unida a un cuerpo.
@@ -102,7 +134,8 @@ pub struct Geom {
     pub shape: Shape,
     /// Índice en [`RigidInfo::bodies`].
     pub body: usize,
-    /// Semiejes en metros, o radio y semilargo en cápsulas y cilindros.
+    /// Semiejes en metros, o radio y semilargo en cápsulas y cilindros. En una malla, los de
+    /// la caja que la contiene; en un relieve, sus semilados y su altura.
     pub size: [f32; 3],
     /// Rojo, verde, azul y opacidad, de 0 a 1.
     pub color: [f32; 4],
@@ -194,6 +227,8 @@ pub struct WorldView {
     pub positions: Vec<[f32; 3]>,
     /// Rotación de cada geometría, por filas.
     pub rotations: Vec<[f32; 9]>,
+    /// Tramos rectos de los tendones visibles.
+    pub tendons: Vec<Segment>,
     /// Centro de masa de la primera criatura u objeto, en metros.
     pub com: [f64; 3],
     /// Velocidad de ese centro de masa, en m/s.
@@ -204,4 +239,12 @@ pub struct WorldView {
     pub kinetic_energy: f64,
     /// Puntos de contacto activos.
     pub contacts: usize,
+}
+
+/// Tramo recto de un tendón, en un instante.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Segment {
+    /// Su lugar en [`RigidInfo::tendons`].
+    pub tendon: usize,
+    pub ends: [[f32; 3]; 2],
 }

@@ -6,7 +6,7 @@
 #include <mujoco/mujoco.h>
 
 typedef struct {
-  int nq, nv, nu, nbody, ngeom, njnt, nsensor, nstate;
+  int nq, nv, nu, nbody, ngeom, njnt, nsensor, nmesh, nhfield, ntendon, nstate;
   double timestep;
 } SbSizes;
 
@@ -19,9 +19,28 @@ typedef struct {
 
 typedef struct {
   int type, body, group;
+  int data;  // malla o relieve que usa, o -1
   double size[3], pos[3], quat[4];
   float rgba[4];
 } SbGeom;
+
+typedef struct {
+  int vertices, normals, faces;
+  const float *vertex, *normal;  // de a 3
+  const int *face, *face_normal;  // de a 3, contando desde el comienzo de esta malla
+} SbMesh;
+
+typedef struct {
+  int rows, columns;
+  double size[3];     // semilados y altura máxima
+  const float* data;  // rows x columns, de 0 a 1
+} SbTerrain;
+
+typedef struct {
+  int group;
+  double radius;
+  float rgba[4];
+} SbTendon;
 
 typedef struct {
   int type, body, qpos, dof, limited;
@@ -35,6 +54,9 @@ typedef struct {
 typedef struct {
   const double* geom_pos;  // ngeom x 3
   const double* geom_mat;  // ngeom x 9, por filas
+  const int *tendon_first, *tendon_points;  // ntendon
+  const int* point_object;                  // -2 si ahí el recorrido se corta
+  const double* point;                      // de a 3
   double com[3], velocity[3];
   double potential, kinetic;
   int contacts;
@@ -72,6 +94,9 @@ void sb_sizes(const mjModel* m, SbSizes* out) {
   out->ngeom = (int)m->ngeom;
   out->njnt = (int)m->njnt;
   out->nsensor = (int)m->nsensor;
+  out->nmesh = (int)m->nmesh;
+  out->nhfield = (int)m->nhfield;
+  out->ntendon = (int)m->ntendon;
   out->nstate = mj_stateSize(m, mjSTATE_INTEGRATION);
   out->timestep = m->opt.timestep;
 }
@@ -84,6 +109,13 @@ void sb_body(const mjModel* m, int i, SbBody* out) {
   out->dofs = m->body_dofnum[m->body_weldid[i]];
 }
 
+// MuJoCo da prioridad al material salvo que el objeto defina su propio color.
+static void pick_color(const mjModel* m, const float* own, int material, float out[4]) {
+  int is_default = own[0] == 0.5f && own[1] == 0.5f && own[2] == 0.5f && own[3] == 1.0f;
+  const float* color = material >= 0 && is_default ? m->mat_rgba + 4 * material : own;
+  for (int k = 0; k < 4; k++) out[k] = color[k];
+}
+
 void sb_geom(const mjModel* m, int i, SbGeom* out) {
   out->type = m->geom_type[i];
   out->body = m->geom_bodyid[i];
@@ -91,11 +123,31 @@ void sb_geom(const mjModel* m, int i, SbGeom* out) {
   mju_copy3(out->size, m->geom_size + 3 * i);
   mju_copy3(out->pos, m->geom_pos + 3 * i);
   mju_copy4(out->quat, m->geom_quat + 4 * i);
-  // MuJoCo da prioridad al material salvo que la geometría defina su propio color.
-  const float* color = m->geom_rgba + 4 * i;
-  int is_default = color[0] == 0.5f && color[1] == 0.5f && color[2] == 0.5f && color[3] == 1.0f;
-  if (m->geom_matid[i] >= 0 && is_default) color = m->mat_rgba + 4 * m->geom_matid[i];
-  for (int k = 0; k < 4; k++) out->rgba[k] = color[k];
+  out->data = m->geom_dataid[i];
+  pick_color(m, m->geom_rgba + 4 * i, m->geom_matid[i], out->rgba);
+}
+
+void sb_mesh(const mjModel* m, int i, SbMesh* out) {
+  out->vertices = m->mesh_vertnum[i];
+  out->normals = m->mesh_normalnum[i];
+  out->faces = m->mesh_facenum[i];
+  out->vertex = m->mesh_vert + 3 * (size_t)m->mesh_vertadr[i];
+  out->normal = m->mesh_normal + 3 * (size_t)m->mesh_normaladr[i];
+  out->face = m->mesh_face + 3 * (size_t)m->mesh_faceadr[i];
+  out->face_normal = m->mesh_facenormal + 3 * (size_t)m->mesh_faceadr[i];
+}
+
+void sb_terrain(const mjModel* m, int i, SbTerrain* out) {
+  out->rows = m->hfield_nrow[i];
+  out->columns = m->hfield_ncol[i];
+  mju_copy3(out->size, m->hfield_size + 4 * i);
+  out->data = m->hfield_data + m->hfield_adr[i];
+}
+
+void sb_tendon(const mjModel* m, int i, SbTendon* out) {
+  out->group = m->tendon_group[i];
+  out->radius = m->tendon_width[i];
+  pick_color(m, m->tendon_rgba + 4 * i, m->tendon_matid[i], out->rgba);
 }
 
 void sb_joint(const mjModel* m, int i, SbJoint* out) {
@@ -230,6 +282,10 @@ void sb_view_update(mjBatch* b, int world, mjData* d, SbView* out) {
   int body = m->nbody > 1 ? 1 : 0;
   out->geom_pos = d->geom_xpos;
   out->geom_mat = d->geom_xmat;
+  out->tendon_first = d->ten_wrapadr;
+  out->tendon_points = d->ten_wrapnum;
+  out->point_object = d->wrap_obj;
+  out->point = d->wrap_xpos;
   mju_copy3(out->com, d->subtree_com + 3 * body);
   mju_copy3(out->velocity, d->subtree_linvel + 3 * body);
   out->potential = d->energy[0];

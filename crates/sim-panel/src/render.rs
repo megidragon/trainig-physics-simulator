@@ -1,13 +1,17 @@
 //! Dibuja la escena en una textura que egui muestra como imagen.
 
-use std::f32::consts::{PI, TAU};
+use std::{
+    f32::consts::{PI, TAU},
+    ops::Range,
+    sync::{Arc, Weak},
+};
 
 use eframe::{egui_wgpu::RenderState, wgpu};
 use glam::{
-    Mat4, Vec3,
+    Mat3, Mat4, Quat, Vec3,
     camera::rh::{proj, view},
 };
-use sim_core::{Geom, RigidInfo, Shape, WorldView};
+use sim_core::{Geom, Mesh, RigidInfo, Segment, Shape, Tendon, WorldView};
 use wgpu::util::DeviceExt;
 
 use crate::camera::Camera;
@@ -47,17 +51,20 @@ struct Frame {
     background: [f32; 4],
 }
 
-/// Mallas distintas. Las demás formas son deformaciones de estas.
+/// Sólidos distintos. Las demás formas son deformaciones de estos.
 #[derive(Clone, Copy)]
-enum Mesh {
+enum Solid {
     Plane,
     Box,
     Sphere,
     Capsule,
     Cylinder,
+    /// Una cápsula con pocas caras: un cuerpo puede tener miles de tramos.
+    Tendon,
 }
 
-const MESHES: [Mesh; 5] = [Mesh::Plane, Mesh::Box, Mesh::Sphere, Mesh::Capsule, Mesh::Cylinder];
+const SOLIDS: [Solid; 6] =
+    [Solid::Plane, Solid::Box, Solid::Sphere, Solid::Capsule, Solid::Cylinder, Solid::Tendon];
 
 struct Target {
     size: [u32; 2],
@@ -66,22 +73,38 @@ struct Target {
     depth: wgpu::TextureView,
 }
 
+/// Vértices e índices de varias superficies, ya en la tarjeta gráfica.
+struct Shapes {
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+    /// Rango de índices y primer vértice de cada una.
+    ranges: Vec<(Range<u32>, i32)>,
+}
+
+/// Cómo se dibuja un grupo de superficies: a la vista y en las sombras.
+struct Pipelines {
+    scene: wgpu::RenderPipeline,
+    shadow: wgpu::RenderPipeline,
+}
+
 pub struct Renderer {
     state: RenderState,
-    pipeline: wgpu::RenderPipeline,
-    shadow_pipeline: wgpu::RenderPipeline,
+    /// Las caras de atrás de un sólido nunca se ven.
+    closed: Pipelines,
+    /// Una malla puede estar abierta, o tener caras al revés: se dibujan las dos.
+    open: Pipelines,
     frame: wgpu::Buffer,
     frame_group: wgpu::BindGroup,
     shadow_view: wgpu::TextureView,
     shadow_group: wgpu::BindGroup,
-    vertices: wgpu::Buffer,
-    indices: wgpu::Buffer,
-    /// Rango de índices y primer vértice de cada malla.
-    ranges: Vec<(std::ops::Range<u32>, i32)>,
+    solids: Shapes,
+    /// Las mallas de cada modelo a la vista. Se sueltan cuando se cierra su simulación.
+    models: Vec<(Weak<[Mesh]>, Shapes)>,
     instances: wgpu::Buffer,
     target: Option<Target>,
     texture: Option<egui::TextureId>,
-    batches: [Vec<Instance>; MESHES.len()],
+    /// Qué dibujar con cada sólido y, después, con cada malla del modelo.
+    batches: Vec<Vec<Instance>>,
 }
 
 impl Renderer {
@@ -183,7 +206,7 @@ impl Renderer {
                 attributes: &instance_attributes,
             }),
         ];
-        let pipeline = |label, entry, groups: &[_], samples, color: Option<_>| {
+        let pipeline = |label, entry, groups: &[_], samples, color: Option<_>, cull_mode| {
             let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some(label),
                 bind_group_layouts: groups,
@@ -198,10 +221,7 @@ impl Renderer {
                     compilation_options: Default::default(),
                     buffers: &buffers,
                 },
-                primitive: wgpu::PrimitiveState {
-                    cull_mode: Some(wgpu::Face::Back),
-                    ..Default::default()
-                },
+                primitive: wgpu::PrimitiveState { cull_mode, ..Default::default() },
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: DEPTH,
                     depth_write_enabled: Some(true),
@@ -222,47 +242,30 @@ impl Renderer {
                 cache: None,
             })
         };
-        let main = pipeline(
-            "escena",
-            "vs_main",
-            &[Some(&frame_layout), Some(&shadow_layout)],
-            SAMPLES,
-            Some([Some(COLOR.into())]),
-        );
-        let shadow = pipeline("sombras", "vs_shadow", &[Some(&frame_layout)], 1, None);
-
-        let (mut vertices, mut indices, mut ranges) = (Vec::new(), Vec::new(), Vec::new());
-        for mesh in MESHES {
-            let (v, i) = build(mesh);
-            let first = indices.len() as u32;
-            ranges.push((first..first + i.len() as u32, vertices.len() as i32));
-            vertices.extend(v);
-            indices.extend(i);
-        }
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("vértices"),
-            contents: bytemuck::cast_slice(&vertices),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("índices"),
-            contents: bytemuck::cast_slice(&indices),
-            usage: wgpu::BufferUsages::INDEX,
-        });
+        let pipelines = |cull| Pipelines {
+            scene: pipeline(
+                "escena",
+                "vs_main",
+                &[Some(&frame_layout), Some(&shadow_layout)],
+                SAMPLES,
+                Some([Some(COLOR.into())]),
+                cull,
+            ),
+            shadow: pipeline("sombras", "vs_shadow", &[Some(&frame_layout)], 1, None, cull),
+        };
         Self {
             instances: instance_buffer(device, 256),
-            pipeline: main,
-            shadow_pipeline: shadow,
+            closed: pipelines(Some(wgpu::Face::Back)),
+            open: pipelines(None),
             frame,
             frame_group,
             shadow_view,
             shadow_group,
-            vertices,
-            indices,
-            ranges,
+            solids: Shapes::new(device, SOLIDS.into_iter().map(build)),
+            models: Vec::new(),
             target: None,
             texture: None,
-            batches: Default::default(),
+            batches: Vec::new(),
             state,
         }
     }
@@ -281,7 +284,10 @@ impl Renderer {
         let size = size.map(|s| s.clamp(1, limit));
         let id = self.resize(size);
 
+        let model = self.model(&info.meshes);
         self.batches.iter_mut().for_each(Vec::clear);
+        let count = SOLIDS.len() + info.meshes.len();
+        self.batches.resize_with(count.max(self.batches.len()), Vec::new);
         for (n, (view, &offset)) in views.iter().zip(offsets).enumerate() {
             for (i, geom) in info.geoms.iter().enumerate() {
                 // El suelo es el mismo para todos los mundos: basta con uno.
@@ -291,8 +297,12 @@ impl Renderer {
                 if let Some((mesh, instance)) =
                     instance(geom, view.positions[i], view.rotations[i], offset)
                 {
-                    self.batches[mesh as usize].push(instance);
+                    self.batches[mesh].push(instance);
                 }
+            }
+            for segment in &view.tendons {
+                let instance = strand(&info.tendons[segment.tendon], segment, offset);
+                self.batches[Solid::Tendon as usize].push(instance);
             }
         }
         let all = self.batches.concat();
@@ -321,9 +331,8 @@ impl Renderer {
                 depth_stencil_attachment: Some(depth_attachment(&self.shadow_view, true)),
                 ..Default::default()
             });
-            pass.set_pipeline(&self.shadow_pipeline);
             pass.set_bind_group(0, &self.frame_group, &[]);
-            self.draw_batches(&mut pass, true);
+            self.draw_batches(&mut pass, model, true);
         }
         {
             let clear = wgpu::Color { r: r.into(), g: g.into(), b: b.into(), a: 1.0 };
@@ -341,28 +350,49 @@ impl Renderer {
                 depth_stencil_attachment: Some(depth_attachment(&target.depth, false)),
                 ..Default::default()
             });
-            pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.frame_group, &[]);
             pass.set_bind_group(1, &self.shadow_group, &[]);
-            self.draw_batches(&mut pass, false);
+            self.draw_batches(&mut pass, model, false);
         }
         queue.submit([encoder.finish()]);
         id
     }
 
-    fn draw_batches(&self, pass: &mut wgpu::RenderPass<'_>, shadows: bool) {
-        pass.set_vertex_buffer(0, self.vertices.slice(..));
+    /// Las mallas de un modelo, por su lugar en `models`. Se copian una sola vez a la tarjeta.
+    fn model(&mut self, meshes: &Arc<[Mesh]>) -> Option<usize> {
+        self.models.retain(|(owner, _)| owner.strong_count() > 0);
+        if meshes.is_empty() {
+            return None;
+        }
+        let same =
+            |(owner, _): &(Weak<[Mesh]>, _)| std::ptr::addr_eq(owner.as_ptr(), Arc::as_ptr(meshes));
+        Some(self.models.iter().position(same).unwrap_or_else(|| {
+            let shapes = Shapes::new(&self.state.device, meshes.iter().map(vertices));
+            self.models.push((Arc::downgrade(meshes), shapes));
+            self.models.len() - 1
+        }))
+    }
+
+    fn draw_batches(&self, pass: &mut wgpu::RenderPass<'_>, model: Option<usize>, shadows: bool) {
         pass.set_vertex_buffer(1, self.instances.slice(..));
-        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+        let (solids, meshes) = self.batches.split_at(SOLIDS.len());
+        let model = model.map(|i| (&self.models[i].1, &self.open, meshes));
         let mut first = 0;
-        for (mesh, batch) in MESHES.into_iter().zip(&self.batches) {
-            let last = first + batch.len() as u32;
-            // El suelo recibe sombras pero no las produce.
-            if !batch.is_empty() && !(shadows && matches!(mesh, Mesh::Plane)) {
-                let (indices, base) = self.ranges[mesh as usize].clone();
-                pass.draw_indexed(indices, base, first..last);
+        for (shapes, pipelines, batches) in
+            [Some((&self.solids, &self.closed, solids)), model].into_iter().flatten()
+        {
+            pass.set_pipeline(if shadows { &pipelines.shadow } else { &pipelines.scene });
+            pass.set_vertex_buffer(0, shapes.vertices.slice(..));
+            pass.set_index_buffer(shapes.indices.slice(..), wgpu::IndexFormat::Uint32);
+            for (n, ((indices, base), batch)) in shapes.ranges.iter().zip(batches).enumerate() {
+                let last = first + batch.len() as u32;
+                // El suelo recibe sombras pero no las produce.
+                let floor = std::ptr::eq(shapes, &self.solids) && n == Solid::Plane as usize;
+                if !batch.is_empty() && !indices.is_empty() && !(shadows && floor) {
+                    pass.draw_indexed(indices.clone(), *base, first..last);
+                }
+                first = last;
             }
-            first = last;
         }
     }
 
@@ -408,35 +438,98 @@ impl Renderer {
     }
 }
 
+impl Shapes {
+    fn new(device: &wgpu::Device, parts: impl Iterator<Item = (Vec<Vertex>, Vec<u32>)>) -> Self {
+        let limit = device.limits().max_buffer_size as usize;
+        let (mut vertices, mut indices, mut ranges) = (Vec::new(), Vec::new(), Vec::new());
+        for (v, i) in parts {
+            let first = indices.len() as u32;
+            // Lo que no entra en la tarjeta queda sin dibujar, en lugar de cerrar el panel.
+            let fits = (vertices.len() + v.len()) * size_of::<Vertex>() <= limit
+                && (indices.len() + i.len()) * size_of::<u32>() <= limit;
+            if !fits {
+                ranges.push((first..first, 0));
+                continue;
+            }
+            ranges.push((first..first + i.len() as u32, vertices.len() as i32));
+            vertices.extend(v);
+            indices.extend(i);
+        }
+        let buffer = |label, contents, usage| {
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some(label),
+                contents,
+                usage,
+            })
+        };
+        Self {
+            vertices: buffer(
+                "vértices",
+                bytemuck::cast_slice(&vertices),
+                wgpu::BufferUsages::VERTEX,
+            ),
+            indices: buffer("índices", bytemuck::cast_slice(&indices), wgpu::BufferUsages::INDEX),
+            ranges,
+        }
+    }
+}
+
+fn vertices(mesh: &Mesh) -> (Vec<Vertex>, Vec<u32>) {
+    let vertices = mesh.vertices.iter().zip(&mesh.normals);
+    let vertices = vertices.map(|(&position, &normal)| Vertex { position, normal, cap: 0.0 });
+    (vertices.collect(), mesh.triangles.concat())
+}
+
+/// Tramo de un tendón.
+fn strand(tendon: &Tendon, segment: &Segment, offset: Vec3) -> Instance {
+    let [a, b] = segment.ends.map(Vec3::from);
+    let axis = (b - a).normalize_or(Vec3::Z);
+    let r = tendon.radius;
+    Instance {
+        center: ((a + b) * 0.5 + offset).extend(a.distance(b) * 0.5).into(),
+        rotation: Mat3::from_quat(Quat::from_rotation_arc(Vec3::Z, axis))
+            .transpose()
+            .to_cols_array(),
+        scale: [r, r, r, 0.0],
+        color: tendon.color,
+    }
+}
+
+/// Con qué se dibuja una forma, por su lugar en `Renderer::batches`, y cómo.
 fn instance(
     geom: &Geom,
     position: [f32; 3],
     rotation: [f32; 9],
     offset: Vec3,
-) -> Option<(Mesh, Instance)> {
+) -> Option<(usize, Instance)> {
     let [a, b, c] = geom.size;
-    let (mesh, scale, half) = match geom.shape {
+    let (solid, scale, half) = match geom.shape {
         Shape::Plane => {
             // En MuJoCo, un plano de tamaño cero es infinito.
             let side = |s: f32| if s > 0.0 { s } else { PLANE_EXTENT };
-            (Mesh::Plane, [side(a), side(b), 1.0], 0.0)
+            (Solid::Plane, [side(a), side(b), 1.0], 0.0)
         }
-        Shape::Box => (Mesh::Box, [a, b, c], 0.0),
-        Shape::Sphere => (Mesh::Sphere, [a; 3], 0.0),
-        Shape::Ellipsoid => (Mesh::Sphere, [a, b, c], 0.0),
-        Shape::Capsule => (Mesh::Capsule, [a; 3], b),
-        Shape::Cylinder => (Mesh::Cylinder, [a, a, b], 0.0),
+        Shape::Box => (Solid::Box, [a, b, c], 0.0),
+        Shape::Sphere => (Solid::Sphere, [a; 3], 0.0),
+        Shape::Ellipsoid => (Solid::Sphere, [a, b, c], 0.0),
+        Shape::Capsule => (Solid::Capsule, [a; 3], b),
+        Shape::Cylinder => (Solid::Cylinder, [a, a, b], 0.0),
+        Shape::Mesh(_) | Shape::Terrain(_) => (Solid::Box, [1.0; 3], 0.0),
         Shape::Other => return None,
     };
+    let batch = match geom.shape {
+        Shape::Mesh(i) | Shape::Terrain(i) => SOLIDS.len() + i,
+        _ => solid as usize,
+    };
     let center = Vec3::from(position) + offset;
-    let plane = if matches!(mesh, Mesh::Plane) { 1.0 } else { 0.0 };
+    let plane = if matches!(solid, Solid::Plane) { 1.0 } else { 0.0 };
     let instance = Instance {
         center: center.extend(half).into(),
         rotation,
         scale: [scale[0], scale[1], scale[2], plane],
         color: geom.color,
     };
-    Some((mesh, instance))
+    Some((batch, instance))
 }
 
 /// Encuadra las sombras alrededor de lo que mira la cámara.
@@ -498,7 +591,7 @@ fn instance_buffer(device: &wgpu::Device, count: usize) -> wgpu::Buffer {
 }
 
 /// Malla de tamaño unitario, con las caras visibles en sentido antihorario.
-fn build(mesh: Mesh) -> (Vec<Vertex>, Vec<u32>) {
+fn build(solid: Solid) -> (Vec<Vertex>, Vec<u32>) {
     let (mut vertices, mut indices) = (Vec::new(), Vec::new());
     let mut quad = |corners: [Vec3; 4], normals: [Vec3; 4], caps: [f32; 4]| {
         let first = vertices.len() as u32;
@@ -508,13 +601,13 @@ fn build(mesh: Mesh) -> (Vec<Vertex>, Vec<u32>) {
         }
         indices.extend([0, 1, 2, 0, 2, 3].map(|i| first + i));
     };
-    match mesh {
-        Mesh::Plane => {
+    match solid {
+        Solid::Plane => {
             let corner = |x, y| Vec3::new(x, y, 0.0);
             let corners = [corner(-1., -1.), corner(1., -1.), corner(1., 1.), corner(-1., 1.)];
             quad(corners, [Vec3::Z; 4], [0.0; 4]);
         }
-        Mesh::Box => {
+        Solid::Box => {
             for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
                 for n in [axis, -axis] {
                     let u = Vec3::new(axis.z, axis.x, axis.y);
@@ -523,31 +616,30 @@ fn build(mesh: Mesh) -> (Vec<Vertex>, Vec<u32>) {
                 }
             }
         }
-        Mesh::Sphere | Mesh::Capsule => {
-            const AROUND: usize = 32;
-            const RINGS: usize = 16;
+        Solid::Sphere | Solid::Capsule | Solid::Tendon => {
+            let (around, rings) = if matches!(solid, Solid::Tendon) { (8, 4) } else { (32, 16) };
             let point = |ring: usize, i: usize| {
                 let (polar, turn) =
-                    (PI * ring as f32 / RINGS as f32, TAU * i as f32 / AROUND as f32);
+                    (PI * ring as f32 / rings as f32, TAU * i as f32 / around as f32);
                 Vec3::new(polar.sin() * turn.cos(), polar.sin() * turn.sin(), polar.cos())
             };
-            let stretch = if matches!(mesh, Mesh::Capsule) { 1.0 } else { 0.0 };
+            let stretch = if matches!(solid, Solid::Sphere) { 0.0 } else { 1.0 };
             let mut band = |top: usize, bottom: usize, cap_top: f32, cap_bottom: f32| {
-                for i in 0..AROUND {
+                for i in 0..around {
                     let p =
                         [point(top, i), point(bottom, i), point(bottom, i + 1), point(top, i + 1)];
                     quad(p, p, [cap_top, cap_bottom, cap_bottom, cap_top]);
                 }
             };
-            for ring in 0..RINGS {
-                let cap = if ring < RINGS / 2 { stretch } else { -stretch };
+            for ring in 0..rings {
+                let cap = if ring < rings / 2 { stretch } else { -stretch };
                 band(ring, ring + 1, cap, cap);
             }
             if stretch > 0.0 {
-                band(RINGS / 2, RINGS / 2, 1.0, -1.0);
+                band(rings / 2, rings / 2, 1.0, -1.0);
             }
         }
-        Mesh::Cylinder => {
+        Solid::Cylinder => {
             const AROUND: usize = 40;
             for i in 0..AROUND {
                 let side = |i: usize| {
@@ -571,8 +663,8 @@ mod tests {
     /// Una cara al revés no se dibuja, y a simple vista puede pasar inadvertida.
     #[test]
     fn faces_look_outwards() {
-        for mesh in MESHES {
-            let (vertices, indices) = build(mesh);
+        for solid in SOLIDS {
+            let (vertices, indices) = build(solid);
             for t in indices.as_chunks::<3>().0 {
                 let [a, b, c] = [t[0], t[1], t[2]].map(|i| {
                     let v = vertices[i as usize];
@@ -582,7 +674,11 @@ mod tests {
                 let normal = Vec3::from(vertices[t[0] as usize].normal)
                     + Vec3::from(vertices[t[1] as usize].normal)
                     + Vec3::from(vertices[t[2] as usize].normal);
-                assert!(face.length() < 1e-6 || face.dot(normal) > 0.0, "malla {}", mesh as usize);
+                assert!(
+                    face.length() < 1e-6 || face.dot(normal) > 0.0,
+                    "sólido {}",
+                    solid as usize
+                );
             }
         }
     }

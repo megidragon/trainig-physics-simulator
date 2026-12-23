@@ -2840,6 +2840,7 @@ dependencies = [
  "cc",
  "glam",
  "sim-core",
+ "tempfile",
 ]
 
 [[package]]

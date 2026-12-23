@@ -6,6 +6,7 @@
 //! límite de CPU de `sim-lab`.
 
 mod ffi;
+mod mesh;
 
 use std::{
     ffi::{CStr, CString, c_char, c_int},
@@ -19,7 +20,7 @@ use ffi::{Component, Named};
 use glam::{DQuat, DVec3};
 use sim_core::{
     Actuator, Body, BodyBatch, Channel, Geom, Joint, JointKind, Quantity, RigidBackend, RigidInfo,
-    Sensor, Shape, Variation, WorldView, WrenchBatch, rng,
+    Segment, Sensor, Shape, Tendon, Variation, WorldView, WrenchBatch, rng,
 };
 
 const VARIATION_STREAM: u64 = 0x7661_7269_6163;
@@ -496,6 +497,23 @@ impl RigidBackend for Mujoco {
             out.rotations.extend(
                 rotations.as_chunks::<9>().0.iter().map(|r| std::array::from_fn(|i| r[i] as f32)),
             );
+            out.tendons.clear();
+            for (tendon, _) in self.info.tendons.iter().enumerate().filter(|(_, t)| t.visible) {
+                let first = *view.tendon_first.add(tendon) as usize;
+                let count = *view.tendon_points.add(tendon) as usize;
+                if count == 0 {
+                    continue;
+                }
+                let objects = std::slice::from_raw_parts(view.point_object.add(first), count);
+                let points = std::slice::from_raw_parts(view.point.add(first * 3), count * 3);
+                let points = points.as_chunks::<3>().0;
+                for (objects, ends) in objects.windows(2).zip(points.windows(2)) {
+                    if !objects.contains(&ffi::PULLEY) {
+                        let ends = [ends[0], ends[1]].map(|p| p.map(|x| x as f32));
+                        out.tendons.push(Segment { tendon, ends });
+                    }
+                }
+            }
             out.com = view.com;
             out.velocity = view.velocity;
             out.potential_energy = view.potential;
@@ -552,16 +570,20 @@ fn describe(model: &Model, sizes: &ffi::Sizes, worlds: usize) -> (RigidInfo, Vec
             let body = geom.body as usize;
             let offset = DVec3::from(geom.pos) - DVec3::from(bodies[body].com);
             let [w, x, y, z] = geom.quat;
+            let shape = shape(&geom, sizes);
+            let size = match shape {
+                Shape::Terrain(_) => mesh::terrain_size(raw, geom.data),
+                _ => DVec3::from(geom.size).as_vec3().into(),
+            };
             let q = DQuat::from_xyzw(x, y, z, w).normalize().as_quat();
             Geom {
-                shape: shape(geom.kind),
+                shape,
                 body,
-                size: DVec3::from(geom.size).as_vec3().into(),
+                size,
                 color: geom.rgba,
                 offset: offset.as_vec3().into(),
                 rotation: [q.w, q.x, q.y, q.z],
-                // Convención de MuJoCo: del grupo 3 en adelante son auxiliares.
-                visible: geom.group < 3 && geom.rgba[3] > 0.0,
+                visible: visible(geom.group, geom.rgba),
             }
         })
         .collect();
@@ -598,6 +620,18 @@ fn describe(model: &Model, sizes: &ffi::Sizes, worlds: usize) -> (RigidInfo, Vec
             len: unsafe { ffi::sb_sensor_len(raw, i) } as usize,
         })
         .collect();
+    let tendons = (0..sizes.ntendon)
+        .map(|i| {
+            let mut tendon = ffi::Tendon::default();
+            // SAFETY: índice dentro de rango.
+            unsafe { ffi::sb_tendon(raw, i, &mut tendon) };
+            Tendon {
+                radius: tendon.radius as f32,
+                color: tendon.rgba,
+                visible: visible(tendon.group, tendon.rgba),
+            }
+        })
+        .collect();
     let info = RigidInfo {
         worlds,
         dt: sizes.timestep,
@@ -606,6 +640,8 @@ fn describe(model: &Model, sizes: &ffi::Sizes, worlds: usize) -> (RigidInfo, Vec
             .map(|(i, b)| Body { name: name(Named::Body, i), mass: b.mass, movable: b.dofs > 0 })
             .collect(),
         geoms,
+        meshes: mesh::read(raw, sizes),
+        tendons,
         joints,
         sensors,
         actuators,
@@ -614,14 +650,23 @@ fn describe(model: &Model, sizes: &ffi::Sizes, worlds: usize) -> (RigidInfo, Vec
     (info, bodies.iter().map(|b| b.root as usize).collect())
 }
 
-fn shape(kind: c_int) -> Shape {
-    match kind {
+/// Convención de MuJoCo: del grupo 3 en adelante son auxiliares.
+fn visible(group: c_int, color: [f32; 4]) -> bool {
+    group < 3 && color[3] > 0.0
+}
+
+/// Los relieves van después de las mallas en la lista de superficies.
+fn shape(geom: &ffi::Geom, sizes: &ffi::Sizes) -> Shape {
+    match geom.kind {
         0 => Shape::Plane,
+        1 if geom.data >= 0 => Shape::Terrain((sizes.nmesh + geom.data) as usize),
         2 => Shape::Sphere,
         3 => Shape::Capsule,
         4 => Shape::Ellipsoid,
         5 => Shape::Cylinder,
         6 => Shape::Box,
+        // Las que se calculan con una función de distancia también traen su superficie.
+        7 | 8 if geom.data >= 0 => Shape::Mesh(geom.data as usize),
         _ => Shape::Other,
     }
 }

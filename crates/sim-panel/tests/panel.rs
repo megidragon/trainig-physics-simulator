@@ -476,3 +476,71 @@ fn a_module_is_imported_and_started() {
     capture(&mut window, "16-modulo-quitado");
     assert!(!states.path().join("modulos/ejemplo").exists());
 }
+
+/// Cuántos puntos de la escena tienen ese color dominante.
+fn count_color(image: &[u8], channel: usize) -> usize {
+    let strong = |p: &&[u8; 4]| {
+        let others = (0..3).filter(|&c| c != channel).map(|c| p[c]).max().unwrap();
+        p[channel] > 60 && p[channel] as u32 > others as u32 * 3
+    };
+    image.as_chunks::<4>().0.iter().filter(strong).count()
+}
+
+#[test]
+fn meshes_terrains_and_tendons_are_drawn() {
+    // Una hoja plegada, que se ve de los dos lados, sobre una loma y colgada de un cable.
+    let scene = |group: u32| {
+        format!(
+            r#"<mujoco><asset>
+            <mesh name="hoja" vertex="-.4 0 -.3  0 .1 -.3  .4 0 -.3  0 0 .3" face="0 1 3 1 2 3"
+              inertia="shell"/>
+            <hfield name="loma" nrow="3" ncol="3" size="1 1 .3 .1" elevation="0 0 0 0 1 0 0 0 0"/>
+            </asset><worldbody><light pos="0 0 3"/>
+            <geom type="hfield" hfield="loma" rgba="0 0 1 1" group="{group}"/>
+            <site name="techo" pos="0 0 2"/>
+            <body pos="0 0 1"><joint type="hinge" axis="0 0 1" damping="0"/>
+            <geom type="mesh" mesh="hoja" rgba="1 0 0 1" group="{group}" mass="1"/>
+            <site name="borde" pos="0 0 .3"/></body>
+            <body pos="0 0 1"><geom size=".02" rgba="1 1 1 1" mass="1"/></body></worldbody>
+            <tendon><spatial width=".03" rgba="0 1 0 1" group="{group}">
+            <site site="techo"/><site site="borde"/></spatial></tendon></mujoco>"#
+        )
+    };
+    let (folder, states) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    for (name, group) in [("visible", 0), ("oculto", 4)] {
+        std::fs::write(folder.path().join(format!("{name}.xml")), scene(group)).unwrap();
+        let text = format!("nombre = \"{name}\"\nmodelo = \"{name}.xml\"\nmundos = 4");
+        std::fs::write(folder.path().join(format!("{name}.toml")), text).unwrap();
+    }
+    let size = [1440.0, 900.0];
+    let mut window = open_folder(folder.path(), states.path(), size, Catalog::builtin());
+    window.run_steps(2);
+    let mut colors = |name: &str| {
+        click(&mut window, name);
+        start(&mut window);
+        run_for(&mut window, 0.5);
+        let image = capture(&mut window, &format!("17-{name}"));
+        [0, 1, 2].map(|c| count_color(&image, c))
+    };
+    // Ida y vuelta entre un modelo con mallas y otro sin nada que dibujar.
+    let shown = colors("visible");
+    let hidden = colors("oculto");
+    assert!(shown.iter().all(|&n| n > 300), "se ven {shown:?} puntos");
+    assert!(hidden.iter().all(|&n| n == 0), "se ven {hidden:?} puntos");
+}
+
+#[test]
+fn an_arm_with_muscles() {
+    let states = tempfile::tempdir().unwrap();
+    let mut window = open(states.path());
+    window.run_steps(2);
+    click(&mut window, "Brazo con músculos");
+    start(&mut window);
+    run_for(&mut window, 1.6);
+    capture(&mut window, "18-musculos");
+    run_for(&mut window, 1.0);
+    let image = capture(&mut window, "19-musculos");
+    let muscle = |p: &&[u8; 4]| p[0] > 70 && p[0] as u32 > p[1] as u32 * 2;
+    let count = image.as_chunks::<4>().0.iter().filter(muscle).count();
+    assert!(count > 500, "los músculos ocupan {count} puntos");
+}
