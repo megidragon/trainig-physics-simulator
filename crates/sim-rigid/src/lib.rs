@@ -7,6 +7,9 @@
 
 mod ffi;
 mod mesh;
+mod scene;
+
+pub use scene::Added;
 
 use std::{
     ffi::{CStr, CString, c_char, c_int},
@@ -48,11 +51,7 @@ impl Model {
     /// Compila un modelo en formato MJCF o URDF.
     pub fn from_file(path: &Path) -> Result<Self> {
         init();
-        ensure!(path.is_file(), "no existe el modelo {}", path.display());
-        let text = path.to_str().context("la ruta del modelo no es UTF-8")?;
-        // Windows antepone \\?\ a las rutas completas, y MuJoCo no lo entiende.
-        let text = text.strip_prefix(r"\\?\").unwrap_or(text);
-        let c_path = CString::new(text)?;
+        let c_path = model_path(path)?;
         let mut error = [0 as c_char; 1024];
         // SAFETY: la ruta termina en cero y el búfer de error tiene el tamaño indicado.
         let model =
@@ -534,6 +533,14 @@ fn init() {
     static INIT: Once = Once::new();
     // SAFETY: fija un manejador global una sola vez, antes de cualquier otro uso.
     INIT.call_once(|| unsafe { ffi::sb_init() });
+}
+
+/// La ruta de un modelo como la espera MuJoCo.
+fn model_path(path: &Path) -> Result<CString> {
+    ensure!(path.is_file(), "no existe el modelo {}", path.display());
+    let text = path.to_str().context("la ruta del modelo no es UTF-8")?;
+    // Windows antepone \\?\ a las rutas completas, y MuJoCo no lo entiende.
+    Ok(CString::new(text.strip_prefix(r"\\?\").unwrap_or(text))?)
 }
 
 fn message(buffer: &[c_char]) -> String {
