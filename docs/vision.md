@@ -65,7 +65,7 @@ La separación en capas existe para **ahorrar recursos**. Para entrenar un pez h
 
 ### Supuestos a confirmar
 
-- La GPU NVIDIA de destino todavía no está definida. Se probará **más adelante, en otro ordenador**. Hasta entonces se desarrolla solo para CPU, sin cerrar el paso a la GPU: ver [CPU y GPU](arquitectura.md#cpu-y-gpu).
+- La GPU NVIDIA de destino todavía no está definida. Para las pruebas hay un segundo equipo, con una **RTX 3060**. Hasta terminarlas se desarrolla solo para CPU, sin cerrar el paso a la GPU: ver [CPU y GPU](arquitectura.md#cpu-y-gpu).
 - El entrenamiento se hace en Python y el motor en Rust. Ver [D7](decisiones.md#d7-entrenamiento-en-python-motor-en-rust).
 
 ## Criterios de éxito del proyecto

@@ -7,8 +7,8 @@ Cada decisión indica su estado y **qué la haría cambiar**. Las marcadas como 
 | [D1](#d1-rust-como-lenguaje-del-motor) | Rust como lenguaje del motor | Aceptada |
 | [D2](#d2-no-escribir-un-solver-de-cuerpos-rígidos) | No escribir un solver de cuerpos rígidos | Aceptada |
 | [D3](#d3-mujoco-para-la-capa-base-en-cpu) | MuJoCo para la capa base en CPU | Aceptada |
-| [D4](#d4-backend-nvidia-de-la-capa-base) | Backend NVIDIA: MuJoCo Warp como favorito | Abierta (P3), en otro ordenador |
-| [D5](#d5-cubecl-para-los-kernels-propios) | CubeCL para los kernels propios | Propuesta (P2 y P3) |
+| [D4](#d4-backend-nvidia-de-la-capa-base) | Backend NVIDIA: MuJoCo Warp como favorito | Abierta (P3) |
+| [D5](#d5-cubecl-para-los-kernels-propios) | CubeCL para los kernels propios | Confirmada en parte por P2. Falta P3 |
 | [D6](#d6-niveles-de-fidelidad-por-capa) | Niveles de fidelidad por capa | Aceptada |
 | [D7](#d7-entrenamiento-en-python-motor-en-rust) | Entrenamiento en Python, motor en Rust | Aceptada |
 | [D8](#d8-panel-nativo-con-egui-y-visor-propio) | Panel nativo con egui y visor propio | Aceptada |
@@ -62,7 +62,7 @@ Cada decisión indica su estado y **qué la haría cambiar**. Las marcadas como 
 
 ## D4. Backend NVIDIA de la capa base
 
-**Estado: abierta.** Requiere una NVIDIA real, que se probará más adelante en otro ordenador. Mientras tanto se desarrolla solo para CPU, detrás del contrato `RigidBackend`.
+**Estado: abierta.** La cierra la prueba [P3](plan.md#p3-capa-base-en-nvidia), y ya hay un equipo con NVIDIA donde hacerla. Mientras tanto se desarrolla solo para CPU, detrás del contrato `RigidBackend`.
 
 **Favorito:** MuJoCo Warp, porque comparte modelo y formulación con el modo CPU.
 **Alternativa:** Nexus, que se integra directamente en Rust y permite agregar cuerpos, pero usa otro solver y es experimental.
@@ -79,7 +79,9 @@ Cada decisión indica su estado y **qué la haría cambiar**. Las marcadas como 
 
 **Por qué.** Es la única opción evaluada que cubre los tres destinos con Rust estable. [Comparación](investigacion/02-cpu-gpu.md#opciones-para-escribir-kernels).
 
-**Costo asumido.** Está en fase alfa y su API cambia. Se fija la versión y se la confina a `sim-compute`.
+**Confirmada en parte por P2.** Los mismos kernels dan lo mismo en CUDA, Vulkan y CPU, y en la CPU rinden al menos lo que la versión escrita a mano. [Mediciones](investigacion/02-cpu-gpu.md#resultado-de-la-prueba-p2). Falta saber si puede usar memoria CUDA ajena, que es parte de [P3](plan.md#p3-capa-base-en-nvidia).
+
+**Costo asumido.** Está en fase alfa y su API cambia. Se fija la versión y se la confina a `sim-compute`. En Windows con las herramientas de GNU, las que usa este proyecto, solo funciona Vulkan: una capa que use CubeCL necesitará allí la versión a mano, o cambiar de herramientas.
 
 **Cambiaría si:**
 

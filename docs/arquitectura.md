@@ -160,7 +160,7 @@ Las raíces y otros procesos lentos usan un **reloj biológico** con su propio f
 
 ## CPU y GPU
 
-**Hoy solo hay CPU.** NVIDIA se desarrollará más adelante y en otro ordenador. Para que ese trabajo no obligue a rehacer lo anterior:
+**Hoy la simulación corre solo en CPU.** Hay [kernels que corren en la GPU](investigacion/02-cpu-gpu.md#resultado-de-la-prueba-p2), pero ninguna capa los usa todavía. Para que NVIDIA no obligue a rehacer lo anterior:
 
 - La capa base está detrás de un único contrato, `RigidBackend`. Ni las capas, ni los experimentos, ni el panel nombran a MuJoCo.
 - Los datos que cruzan ese contrato son arreglos f32 contiguos, `[mundo × cuerpo]`, listos para copiarse o compartirse con una GPU.

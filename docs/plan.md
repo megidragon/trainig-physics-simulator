@@ -1,6 +1,6 @@
 # Plan de acción
 
-**Dónde estamos:** la prueba P1 y la fase 1 están terminadas en CPU. Además se adelantaron el panel, el visor y los estados guardados, el viento de la fase 6 y el agua en calma de la fase 4. Lo siguiente es la [fase 2](#fase-2-primeras-criaturas).
+**Dónde estamos:** las pruebas P1, P2 y P4 y la fase 1 están terminadas. Además se adelantaron el panel, el visor y los estados guardados, el agua en calma de la fase 4, la arena de la 5 y el viento de la 6. Está en marcha la [fase 2](#fase-2-primeras-criaturas): el péndulo ya aprendió, y faltan las demás criaturas.
 
 Las fases se cierran por **criterio de salida**, no por fecha. Los umbrales numéricos son objetivos iniciales y se ajustan con las mediciones de la fase 0.
 
@@ -11,7 +11,7 @@ Las fases se cierran por **criterio de salida**, no por fecha. Los umbrales num�
 | [0. Viabilidad](#fase-0-pruebas-de-viabilidad) | Decisiones D3, D4 y D5 confirmadas o cambiadas | | Solo P3 |
 | [1. Núcleo](#fase-1-núcleo) | Mundos en lote, tiempo, guardado, modo sin visor | 0 (P1) | No |
 | [2. Primeras criaturas](#fase-2-primeras-criaturas) | Un cuadrúpedo y un humanoide aprenden a caminar | 1 | Recomendable |
-| [3. Backend NVIDIA](#fase-3-backend-nvidia) | La misma escena corre en CPU y en CUDA. En otro ordenador, más adelante | 1 y P3 | **Sí** |
+| [3. Backend NVIDIA](#fase-3-backend-nvidia) | La misma escena corre en CPU y en CUDA | 1 y P3 | **Sí** |
 | [4. Agua](#fase-4-agua) | Un pez aprende a nadar | 2 | No |
 | [5. Suelo](#fase-5-suelo) | Una lombriz excava túneles que persisten | 2 | Recomendable |
 | [6. Atmósfera](#fase-6-atmósfera) | Viento, turbulencia y lluvia | 2 | No |
@@ -19,11 +19,11 @@ Las fases se cierran por **criterio de salida**, no por fecha. Los umbrales num�
 | [8. Ecosistema](#fase-8-ecosistema-y-alta-fidelidad) | Hormiguero, raíces, partículas | 3, 5 y 6 | **Sí** |
 | [Módulos y conexiones](#módulos-y-conexiones) | Añadir piezas de otras personas y conectar cerebros externos | 1 | No |
 
-Las fases 4, 5 y 6 son independientes entre sí y se pueden reordenar según interés. La 3 debería cerrarse **antes de la 5**, porque los vóxeles son la primera capa con kernels pesados y conviene diseñarlos con CUDA ya funcionando. Como NVIDIA se probará más adelante en otro ordenador, por ahora se avanza solo con CPU y la fase 3 queda pendiente.
+Las fases 4, 5 y 6 son independientes entre sí y se pueden reordenar según interés. La 3 debería cerrarse **antes de la 5**, porque los vóxeles son la primera capa con kernels pesados y conviene diseñarlos con CUDA ya funcionando. Ya hay un equipo con NVIDIA, así que [P3](#p3-capa-base-en-nvidia) se puede hacer cuando convenga. Hasta entonces la fase 3 espera y se avanza con CPU.
 
 ## Fase 0. Pruebas de viabilidad
 
-Cada prueba responde una pregunta que podría invalidar el diseño. P2 y P3 solo hacen falta para la GPU, así que se posponen junto con ella. P4 se hace al empezar la fase 2.
+Cada prueba responde una pregunta que podría invalidar el diseño. Solo falta P3.
 
 ### P1. MuJoCo por lotes desde Rust
 
@@ -37,6 +37,8 @@ Cada prueba responde una pregunta que podría invalidar el diseño. P2 y P3 solo
 
 ### P2. Un kernel, tres destinos
 
+**Aceptada el 2026-12-23.** [Resultados](investigacion/02-cpu-gpu.md#resultado-de-la-prueba-p2). Se hizo con una RTX 3060. Queda sin probar la GPU Intel.
+
 - Escribir con CubeCL dos kernels representativos: difusión de calor en 3D, y reparto de partículas a grilla sin sumas atómicas en coma flotante.
 - Ejecutarlos en CPU y en la GPU Intel vía Vulkan. Comparar con una versión hecha a mano con rayon.
 
@@ -46,11 +48,11 @@ Cada prueba responde una pregunta que podría invalidar el diseño. P2 y P3 solo
 
 - Correr el mismo humanoide en MuJoCo Warp y en Nexus con 4096 mundos.
 - Modificar las fuerzas externas desde un kernel propio **sin pasar por la CPU**.
-- Ejecutar los kernels de P2 en CUDA.
+- Ejecutar los kernels de P2 en CUDA. **Hecho**, junto con P2.
 
 **Se acepta si** al menos un candidato permite compartir memoria. El resultado cierra D4.
 
-Se puede hacer en cualquier equipo con NVIDIA, propio o alquilado por horas.
+Hay un equipo donde hacerla, con una RTX 3060 de 12 GB. Sirve cualquier otro con NVIDIA.
 
 ### P4. Puente con Python
 
@@ -227,13 +229,12 @@ Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una
 | Entrenar en CPU es demasiado lento | Ciclos de prueba largos | Criaturas simples aquí, y modo mixto para el humanoide |
 | Alcance excesivo | Muchas capas a medias | Una capa por vez. No se abre otra sin cerrar sus criterios |
 | El contrato de módulos se fija demasiado pronto | Módulos de otras personas que dejan de funcionar | No publicarlo como estable hasta que lo usen el viento y al menos dos módulos distintos |
-| Disco casi lleno (30 GB libres) | Compilaciones que fallan | Un solo perfil de compilación. Liberar espacio antes de instalar PyTorch en la fase 2 |
+| Disco casi lleno en el equipo con Intel (30 GB libres) | Compilaciones que fallan | Un solo perfil de compilación, y lo que más ocupa, en el equipo con NVIDIA |
 
 ## Próximos pasos
 
 Para repartir el trabajo entre varias personas o agentes, la lista de [tareas](tareas.md) está ordenada por dependencias.
 
 1. Enseñar a [human-brain-little](investigacion/09-cerebro-real.md) a llevar el cubo con los [intentos repetidos](cerebros.md#una-tarea-llevar-un-cubo), y ver si los aciertos aumentan.
-2. Liberar espacio en disco: PyTorch ocupa varios GB.
-3. El péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.
-4. Cuadrúpedo caminando con una red en lugar del ritmo fijo actual.
+2. Cuadrúpedo caminando con una red en lugar del ritmo fijo actual.
+3. La prueba [P3](#p3-capa-base-en-nvidia), que decide cómo llevar la capa base a NVIDIA.

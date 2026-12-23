@@ -142,7 +142,7 @@ Consejos aprendidos con el viento:
 
 ## Agregar el backend de NVIDIA
 
-Todavía no se empezó. Se hará en otro ordenador, y primero hay que cerrar [D4](decisiones.md#d4-backend-nvidia-de-la-capa-base). Lo que ya está preparado:
+Todavía no se empezó. Primero hay que cerrar [D4](decisiones.md#d4-backend-nvidia-de-la-capa-base). Lo que ya está preparado:
 
 - El contrato es `RigidBackend`, en `sim-core/src/rigid.rs`. El nuevo backend se elige en `Experiment::assemble`, el único lugar que nombra a MuJoCo.
 - Los datos que cruzan el contrato son arreglos contiguos de todos los mundos.

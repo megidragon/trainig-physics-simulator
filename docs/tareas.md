@@ -6,7 +6,7 @@ Trabajo que cada persona o agente puede tomar por su cuenta, ordenado por lo que
 - [Reglas para no chocar](#reglas-para-no-chocar)
 - [Mapa de dependencias](#mapa-de-dependencias)
 - [Nivel 1: se pueden tomar ya](#nivel-1-se-pueden-tomar-ya)
-- [Niveles 2 a 6: esperan a otras](#niveles-2-a-6-esperan-a-otras)
+- [Niveles 2 a 5: esperan a otras](#niveles-2-a-5-esperan-a-otras)
 
 **El camino más corto a que un cerebro recoja y mueva un objeto** es [`entrenar-cubo`](#entrenar-cubo). El cerebro real [ya está conectado](investigacion/09-cerebro-real.md), y tiene un [cuerpo como el suyo](../cuerpo-humano/README.md), con escenas para aprender por pasos.
 
@@ -30,7 +30,7 @@ Trabajo que cada persona o agente puede tomar por su cuenta, ordenado por lo que
 4. **Trabajar solo en su terreno**, con commits pequeños.
 5. **Entregar** cuando se cumpla lo que dice «Terminada cuando» y pasen las comprobaciones: `cargo fmt`, clippy sin avisos y todas las pruebas. Se abre un pull request que diga qué se midió, qué quedó fuera y qué no se pudo probar.
 
-Una tarea de los niveles 2 a 6 se puede empezar cuando todas las que espera ya están en `main`.
+Una tarea de los niveles 2 a 5 se puede empezar cuando todas las que espera ya están en `main`.
 
 ## Reglas para no chocar
 
@@ -51,7 +51,7 @@ Cada flecha va de lo que hace falta primero a lo que depende de ello. La de `nvi
 
 ```mermaid
 graph LR
-    kernels --> nvidia-prueba --> nvidia
+    nvidia-prueba --> nvidia
     andar --> humanoide
     modulos-codigo --> herramientas
     nvidia --> voxeles
@@ -64,7 +64,7 @@ graph LR
     excavar --> ecosistema
     clima --> ecosistema
     classDef libre fill:#0f5b66,stroke:#0f5b66,color:#ffffff
-    class andar,superficie,kernels,quimica,modulos-codigo libre
+    class andar,superficie,nvidia-prueba,quimica,modulos-codigo libre
 ```
 
 ## Nivel 1: se pueden tomar ya
@@ -77,7 +77,7 @@ No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a 
 | [`andar`](#andar) | El cuadrúpedo camina y la serpiente avanza | Cualquiera, con PyTorch. Mejor con muchos núcleos | `humanoide` |
 | [`nadar`](#nadar) | Un pez aprende a llegar a un objetivo | Cualquiera, con PyTorch | |
 | [`superficie`](#superficie) | Olas, corrientes y ver el agua | Con Vulkan | `clima`, `reacciones` |
-| [`kernels`](#kernels) | El mismo cálculo en CPU y en GPU | Con una GPU que tenga Vulkan | `nvidia-prueba` |
+| [`nvidia-prueba`](#nvidia-prueba) | El humanoide en dos motores de NVIDIA | **Con NVIDIA** | `nvidia` |
 | [`quimica`](#quimica) | Calor y reacciones, aislados | Cualquiera | `reacciones` |
 | [`modulos-codigo`](#modulos-codigo) | Capas y medidores de otras personas | Cualquiera | `herramientas` |
 
@@ -115,12 +115,13 @@ Olas y corrientes que cambian según el lugar, y ver el agua en el panel. Es el 
 - **Qué cuidar:** sin olas, el resultado tiene que ser idéntico al actual, y los estados guardados tienen que seguir abriéndose. Mirar no cambia la simulación.
 - **Terminada cuando** un cuerpo flota sobre una ola, y el panel la dibuja.
 
-### `kernels`
+### `nvidia-prueba`
 
-La prueba [P2](plan.md#p2-un-kernel-tres-destinos): escribir una sola vez un cálculo pesado y ejecutarlo en CPU y en GPU. Contexto en [CPU y GPU](investigacion/02-cpu-gpu.md#qué-falta-comprobar).
+La prueba [P3](plan.md#p3-capa-base-en-nvidia): correr el mismo humanoide en MuJoCo Warp y en Nexus, y cambiar sus fuerzas desde un kernel propio sin pasar por la CPU. Los kernels [ya corren en CUDA](investigacion/02-cpu-gpu.md#resultado-de-la-prueba-p2). Falta saber si pueden usar la memoria de otra librería.
 
-- **Terreno:** un crate nuevo, `crates/sim-compute`, y `docs/investigacion/02-cpu-gpu.md`.
-- **Terminada cuando** los resultados coinciden dentro de una tolerancia declarada, y la versión de CPU alcanza al menos la mitad del rendimiento de una escrita a mano. Un resultado negativo también cierra la tarea: obliga a revisar la decisión [D5](decisiones.md#d5-cubecl-para-los-kernels-propios).
+- **Terreno:** `crates/sim-compute` y un documento nuevo en `docs/investigacion/`.
+- **Qué cuidar:** en Windows, con las herramientas de GNU, CUDA no funciona. La prueba P2 usó Ubuntu dentro de Windows (WSL 2). Las GPU no siempre repiten el mismo resultado: se compara con tolerancia.
+- **Terminada cuando** al menos un candidato comparte memoria sin pasar por la CPU, y se cierra la decisión [D4](decisiones.md#d4-backend-nvidia-de-la-capa-base). Si no lo logra ninguno, también se cierra: obliga a revisar [D1](decisiones.md#d1-rust-como-lenguaje-del-motor).
 
 ### `quimica`
 
@@ -137,7 +138,7 @@ Capas, controles y medidores de otras personas, en WebAssembly: la etapa [M4](pl
 - **Qué cuidar:** el código de fuera nunca toca archivos ni red, y el resultado no depende de los hilos. Un estado incluye el código que usa.
 - **Terminada cuando** se cumplen los criterios de M4.
 
-## Niveles 2 a 6: esperan a otras
+## Niveles 2 a 5: esperan a otras
 
 El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son independientes entre sí, salvo que se indique otra cosa.
 
@@ -145,31 +146,25 @@ El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
-| `nvidia-prueba` | [P3](plan.md#p3-capa-base-en-nvidia): el humanoide en dos motores de NVIDIA. **Necesita NVIDIA** | `kernels` | Al menos un candidato comparte memoria sin pasar por la CPU, y se cierra la decisión [D4](decisiones.md#d4-backend-nvidia-de-la-capa-base) |
 | `herramientas` | Importadores, exportadores y lo que ve cada ojo, etapa [M5](plan.md#módulos-y-conexiones) | `modulos-codigo` | Alguien que no conoce el proyecto crea una capa siguiendo solo la documentación |
 | `clima` | Temperatura, humedad y lluvia por mundo | `superficie` | La lluvia alimenta el agua. Que humedezca el suelo se comprueba después de `voxeles` |
 | `humanoide` | El humanoide aprende a caminar | `andar`. `nvidia` no es imprescindible, pero en CPU puede ser muy lento | Camina 10 metros |
+| `nvidia` | La [fase 3](plan.md#fase-3-backend-nvidia): la misma escena en CPU y en NVIDIA. **Necesita NVIDIA** | `nvidia-prueba` | Se cumplen los criterios de esa fase |
 
 ### Nivel 3
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
-| `nvidia` | La [fase 3](plan.md#fase-3-backend-nvidia): la misma escena en CPU y en NVIDIA. **Necesita NVIDIA** | `nvidia-prueba` | Se cumplen los criterios de esa fase |
-
-### Nivel 4
-
-| Código | Tarea | Espera a | Terminada cuando |
-|---|---|---|---|
 | `voxeles` | Suelo que se excava, se deposita y se desmorona | `nvidia` | Un túnel en suelo cohesivo se mantiene y en arena seca colapsa, sin perder masa |
 
-### Nivel 5
+### Nivel 4
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
 | `excavar` | Una lombriz y un topo aprenden a abrir túneles | `voxeles` | La lombriz avanza anclándose y deja un túnel |
 | `reacciones` | Fuego, cambios de fase, y sodio con agua dentro de una escena | `quimica`, `superficie`, `voxeles` | Se cumplen los criterios de la [fase 7](plan.md#fase-7-química) |
 
-### Nivel 6
+### Nivel 5
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
