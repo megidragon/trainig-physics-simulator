@@ -4,7 +4,7 @@ Diseño general del motor. Una parte ya está construida y el resto es la direcc
 
 Para usar el simulador, ver la [guía de uso](uso.md). Para modificarlo, la [guía de desarrollo](desarrollo.md).
 
-**Construido:** `sim-core`, `sim-rigid`, `sim-air` (nivel V0), `sim-water` (nivel A0), `sim-brain`, `sim-tasks`, `sim-lab`, `sim-panel`, `sim-cli` y `sim-py`, solo en CPU.
+**Construido:** `sim-core`, `sim-rigid`, `sim-air` (nivel V1), `sim-water` (nivel A0), `sim-brain`, `sim-tasks`, `sim-lab`, `sim-env`, `sim-panel`, `sim-cli` y `sim-py`, solo en CPU.
 
 ## Principios
 
@@ -55,7 +55,7 @@ Las flechas indican "es usado por". Cada recuadro es un crate de un mismo worksp
 
 - `sim-compute` es el único que conoce CubeCL. Si hay que reemplazarlo, el cambio queda contenido ahí.
 - `sim-lab` es el único que elige el backend de la capa base. El panel y la línea de comandos no saben cuál es.
-- `sim-py` usa `sim-lab` directamente hasta que exista `sim-env`.
+- `sim-py` usa `sim-lab` para mover un experimento sin entrenar, y `sim-env` para entrenar.
 - `sim-panel` es el único que conoce la interfaz y el motor gráfico, para que sus dependencias no condicionen al resto. Entrenar en un servidor no requiere compilarlo.
 
 ## Capas y niveles de fidelidad

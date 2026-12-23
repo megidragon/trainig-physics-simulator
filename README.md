@@ -18,6 +18,7 @@ Cada fenómeno físico (suelo, agua, clima, química) es una capa independiente.
 - Se conecta con un cerebro que vive en otro programa, y repite sus sesiones sin él.
 - Mide si una tarea se logró, como llevar un objeto a su destino, y la repite sola contando los aciertos.
 - Importa cuerpos y experimentos de otras personas, desde una carpeta, un `.zip` o GitHub, y [los une](docs/experimentos.md#agrega) en una misma escena.
+- Se maneja [desde Python](docs/investigacion/03-aprendizaje.md#usar-el-módulo), en Linux, con recompensas y reinicios por mundo para entrenar redes.
 - Da el mismo resultado con cualquier velocidad y cantidad de hilos, con visor o sin él.
 
 ## Inicio rápido
@@ -64,6 +65,7 @@ La [guía de uso](docs/uso.md) explica el panel, los estados guardados, cómo li
 | Plano inclinado | La fricción decide qué bloque resbala |
 | Péndulo doble | Caos con energía constante |
 | Pelotas en el viento | El mismo viento sobre tres masas distintas |
+| Turbulencia y ráfagas | Las mismas pelotas con un viento que cambia con la altura y a golpes |
 | Cuadrúpedo al trote | Marcha con un ritmo fijo, sin red neuronal |
 | Humanoide sin entrenar | Movimientos al azar: el punto de partida del aprendizaje |
 | Cerebro externo | Un humanoide movido por otro programa. Incluye uno de ejemplo en Python |

@@ -119,7 +119,7 @@ Las primeras cuatro filas leen el ángulo y la velocidad de cada articulación. 
 
 ### Entrenar por lotes
 
-`sim_py.Environment` recibe un experimento, una lista de canales físicos en el orden de las columnas y un límite de pasos por episodio. Un paso aplica la misma orden durante `ticks` pasos de física. El entrenador sustituye el control y los intentos del archivo. Cada fila de órdenes sigue el orden de `env.motors`.
+`sim_py.Environment` recibe un experimento, una lista de canales físicos en el orden de las columnas y un límite de pasos por episodio. Un paso aplica la misma orden durante `ticks` pasos de física. El entrenador sustituye el control y los intentos del archivo. Cada fila de órdenes sigue el orden de `env.motors`, que indica también los límites de cada motor.
 
 ```python
 import numpy as np
@@ -144,9 +144,14 @@ El simulador llama a `evaluar` una vez por lote, antes de reiniciar. Debe devolv
 - `corte` indica que se agotó el tiempo. Para estimar el valor restante se usa `final`, que contiene la última observación de cada transición.
 - `obs` ya tiene la nueva pose en las filas de `fracaso | corte`. Los demás mundos continúan. Trata las observaciones como datos de lectura, pues cuando nadie termina ambas matrices comparten memoria.
 
-Los factores positivos `mass` y `friction` se fijan al crear el lote y se conservan entre episodios. Multiplican respectivamente masas e inercias y los tres coeficientes de fricción del modelo. MuJoCo recalcula sus constantes. Las capas siguen recibiendo la descripción nominal. Por ahora se entrena con un único modelo por experimento y canales físicos del motor. Para leer medidas o abrir escenas combinadas sigue disponible `Simulator`.
+Los factores positivos `mass` y `friction` se fijan al crear el lote y se conservan entre episodios. Multiplican respectivamente masas e inercias y los tres coeficientes de fricción del modelo. MuJoCo recalcula sus constantes, y cada mundo se mueve bit a bit como un modelo con esos valores.
 
-La [prueba de episodios](../../crates/sim-py/tests/puente.py) intercala fracasos y cortes en 2048 mundos durante doce pasos. También compara las velocidades con uno y tres hilos al cambiar la masa y la fricción.
+- **Las capas usan la masa del modelo,** no la variada. Con las esferas del experimento del agua no hubo problemas hasta un décimo de la masa. Con 0,03 el agua las lanzó a velocidades absurdas.
+- **Se leen los canales del motor, no las medidas.** Lo que haga falta de ellas se calcula en `evaluar`. Para leerlas está `Simulator`.
+- **Un mundo con valores inválidos detiene a todos:** `step` da un error, y hay que llamar a `reset()`.
+- **Sirven los experimentos de los módulos instalados** y las escenas que unen varios modelos.
+
+La [prueba de episodios](../../crates/sim-py/tests/puente.py) intercala fracasos y cortes en 2048 mundos durante doce pasos. También compara las velocidades con uno y tres hilos al cambiar la masa y la fricción. [Otra prueba](../../crates/sim-env/tests/igual.rs) comprueba que todos los experimentos se mueven igual que con el simulador, también al volver a empezar. Con 1024 humanoides y 4 ticks por paso, cada llamada tardó 27,6 ms, frente a 25,0 con `Simulator`.
 
 ### Qué le falta al núcleo
 

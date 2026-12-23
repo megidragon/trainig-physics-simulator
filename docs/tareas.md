@@ -18,10 +18,10 @@ Trabajo que cada persona o agente puede tomar por su cuenta, ordenado por lo que
    git ls-remote --heads origin 'tarea/*'
    ```
 
-2. **Reservarla** publicando esa rama antes de empezar. Por ejemplo, para `agua`:
+2. **Reservarla** publicando esa rama antes de empezar. Por ejemplo, para `superficie`:
 
    ```bash
-   git switch -c tarea/agua && git push -u origin tarea/agua
+   git switch -c tarea/superficie && git push -u origin tarea/superficie
    ```
 
    Sin permiso de escritura en el repositorio, se hace desde una copia propia y se reserva con un pull request en borrador, con el código en el título.
@@ -52,13 +52,11 @@ Cada flecha va de lo que hace falta primero a lo que depende de ello. La de `nvi
 ```mermaid
 graph LR
     kernels --> nvidia-prueba --> nvidia
-    entornos --> pendulo
     pendulo --> andar
     pendulo --> nadar
     modulos-codigo --> herramientas
     suelo --> voxeles
     nvidia --> voxeles
-    viento --> clima
     superficie --> clima
     andar --> humanoide
     nvidia -.-> humanoide
@@ -70,7 +68,7 @@ graph LR
     excavar --> ecosistema
     clima --> ecosistema
     classDef libre fill:#0f5b66,stroke:#0f5b66,color:#ffffff
-    class entornos,superficie,kernels,viento,quimica,suelo,modulos-codigo libre
+    class pendulo,superficie,kernels,quimica,suelo,modulos-codigo libre
 ```
 
 ## Nivel 1: se pueden tomar ya
@@ -80,10 +78,9 @@ No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a 
 | Código | Tarea | Equipo | Abre paso a |
 |---|---|---|---|
 | [`entrenar-cubo`](#entrenar-cubo) | Enseñar al cerebro a llevar el cubo | Donde esté ese cerebro. Mejor con NVIDIA | |
-| [`entornos`](#entornos) | Recompensas y reinicios para entrenar desde Python | Cualquiera | `pendulo` |
+| [`pendulo`](#pendulo) | Un entrenador en Python y un péndulo que aprende | Cualquiera, con PyTorch | `andar`, `nadar`, `excavar` |
 | [`superficie`](#superficie) | Olas, corrientes y ver el agua | Con Vulkan | `clima`, `reacciones` |
 | [`kernels`](#kernels) | El mismo cálculo en CPU y en GPU | Con una GPU que tenga Vulkan | `nvidia-prueba` |
-| [`viento`](#viento) | Turbulencia y ráfagas | Cualquiera | `clima` |
 | [`quimica`](#quimica) | Calor y reacciones, aislados | Cualquiera | `reacciones` |
 | [`suelo`](#suelo) | Fuerza que opone el suelo granular | Cualquiera | `voxeles` |
 | [`modulos-codigo`](#modulos-codigo) | Capas y medidores de otras personas | Cualquiera | `herramientas` |
@@ -98,13 +95,13 @@ Enseñar a human-brain-little a llevar el cubo, de lo fácil a lo difícil: acer
 - **Qué cuidar:** comparar siempre con el brazo sin cerebro. Solo con descolgarse, ya acerca la mano al cubo.
 - **Terminada cuando** se publica la curva de aciertos, mejore o no. Nadie sabe todavía si lo aprende.
 
-### `entornos`
+### `pendulo`
 
-Lo que necesita un entrenador: qué siente y qué ordena, recompensas y reinicio por mundo, con masa y fricción distintas en cada uno. Se apoya en el [módulo de Python](investigacion/03-aprendizaje.md#usar-el-módulo), que ya avanza todos los mundos.
+Un entrenador en Python, con PPO, y un péndulo que aprende a equilibrarse. Valida todo el circuito de entrenamiento. Se apoya en [`Environment`](investigacion/03-aprendizaje.md#entrenar-por-lotes), que ya da recompensas y reinicia cada mundo por separado.
 
-- **Terreno:** un crate nuevo, `crates/sim-env`, `crates/sim-py` y `docs/investigacion/03-aprendizaje.md`.
-- **Qué cuidar:** el simulador no reinicia un mundo sin avisar a quien aprende. Leer canales sueltos sin pasar por un medidor [necesita un cambio en el núcleo](investigacion/03-aprendizaje.md#qué-le-falta-al-núcleo), que decide quien coordina.
-- **Terminada cuando** miles de mundos terminan y reinician por separado, y se distingue el fracaso del corte por tiempo.
+- **Terreno:** una carpeta nueva, `entrenamiento/`, y `docs/investigacion/03-aprendizaje.md`. El cuerpo es el del experimento `13`.
+- **Qué cuidar:** un corte por tiempo no es un fracaso, y confundirlos sesga lo que aprende. PyTorch ocupa varios GB, y no debe hacer falta para usar el simulador.
+- **Terminada cuando** se resuelve en CPU con varias semillas, y se publica la curva de cada una.
 
 ### `superficie`
 
@@ -120,14 +117,6 @@ La prueba [P2](plan.md#p2-un-kernel-tres-destinos): escribir una sola vez un cá
 
 - **Terreno:** un crate nuevo, `crates/sim-compute`, y `docs/investigacion/02-cpu-gpu.md`.
 - **Terminada cuando** los resultados coinciden dentro de una tolerancia declarada, y la versión de CPU alcanza al menos la mitad del rendimiento de una escrita a mano. Un resultado negativo también cierra la tarea: obliga a revisar la decisión [D5](decisiones.md#d5-cubecl-para-los-kernels-propios).
-
-### `viento`
-
-Viento según la altura, turbulencia y ráfagas: el nivel [V1](investigacion/06-atmosfera.md#v1-en-detalle).
-
-- **Terreno:** `crates/sim-air`, `sim-lab/tests/viento.rs`, el experimento `10` y `docs/investigacion/06-atmosfera.md`.
-- **Qué cuidar:** el azar sale de `sim_core::rng`. Con los valores de hoy, el resultado tiene que ser idéntico al actual, y los estados guardados tienen que seguir abriéndose.
-- **Terminada cuando** el espectro de la turbulencia coincide con el modelo teórico.
 
 ### `quimica`
 
@@ -160,24 +149,23 @@ El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
-| `pendulo` | Entrenador en Python, y un péndulo que aprende a equilibrarse | `entornos` | Se resuelve en CPU. Valida todo el circuito de entrenamiento |
 | `nvidia-prueba` | [P3](plan.md#p3-capa-base-en-nvidia): el humanoide en dos motores de NVIDIA. **Necesita NVIDIA** | `kernels` | Al menos un candidato comparte memoria sin pasar por la CPU, y se cierra la decisión [D4](decisiones.md#d4-backend-nvidia-de-la-capa-base) |
 | `herramientas` | Importadores, exportadores y lo que ve cada ojo, etapa [M5](plan.md#módulos-y-conexiones) | `modulos-codigo` | Alguien que no conoce el proyecto crea una capa siguiendo solo la documentación |
-| `clima` | Temperatura, humedad y lluvia por mundo | `viento`, `superficie` | La lluvia alimenta el agua. Que humedezca el suelo se comprueba después de `voxeles` |
+| `clima` | Temperatura, humedad y lluvia por mundo | `superficie` | La lluvia alimenta el agua. Que humedezca el suelo se comprueba después de `voxeles` |
+| `andar` | El cuadrúpedo camina y la serpiente avanza, con redes entrenadas | `pendulo` | El cuadrúpedo va hacia donde se le pide 20 segundos sin caerse |
+| `nadar` | Un pez aprende a llegar a un objetivo | `pendulo` | Lo alcanza en al menos el 90 % de los intentos |
 
 ### Nivel 3
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
-| `andar` | El cuadrúpedo camina y la serpiente avanza, con redes entrenadas | `pendulo` | El cuadrúpedo va hacia donde se le pide 20 segundos sin caerse |
-| `nadar` | Un pez aprende a llegar a un objetivo | `pendulo` | Lo alcanza en al menos el 90 % de los intentos |
 | `nvidia` | La [fase 3](plan.md#fase-3-backend-nvidia): la misma escena en CPU y en NVIDIA. **Necesita NVIDIA** | `nvidia-prueba` | Se cumplen los criterios de esa fase |
+| `humanoide` | El humanoide aprende a caminar | `andar`. `nvidia` no es imprescindible, pero en CPU puede ser muy lento | Camina 10 metros |
 
 ### Nivel 4
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
-| `humanoide` | El humanoide aprende a caminar | `andar`. `nvidia` no es imprescindible, pero en CPU puede ser muy lento | Camina 10 metros |
 | `voxeles` | Suelo que se excava, se deposita y se desmorona | `suelo`, `nvidia` | Un túnel en suelo cohesivo se mantiene y en arena seca colapsa, sin perder masa |
 
 ### Nivel 5

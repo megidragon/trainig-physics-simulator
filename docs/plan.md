@@ -1,6 +1,6 @@
 # Plan de acción
 
-**Dónde estamos:** la prueba P1 y la fase 1 están terminadas en CPU. Además se adelantaron el panel, el visor y los estados guardados, el viento constante de la fase 6 y el agua en calma de la fase 4. Lo siguiente es la [fase 2](#fase-2-primeras-criaturas).
+**Dónde estamos:** la prueba P1 y la fase 1 están terminadas en CPU. Además se adelantaron el panel, el visor y los estados guardados, el viento de la fase 6 y el agua en calma de la fase 4. Lo siguiente es la [fase 2](#fase-2-primeras-criaturas).
 
 Las fases se cierran por **criterio de salida**, no por fecha. Los umbrales numéricos son objetivos iniciales y se ajustan con las mediciones de la fase 0.
 
@@ -85,10 +85,10 @@ Se puede hacer en cualquier equipo con NVIDIA, propio o alquilado por horas.
 
 ## Fase 2. Primeras criaturas
 
-- `sim-env`: observaciones, acciones, recompensas y reinicio automático por mundo.
-- `sim-py` y un entrenador PPO.
+- `sim-env`: observaciones, acciones, recompensas y reinicio automático por mundo. **Hecho.**
+- `sim-py`, que ya está, y un entrenador PPO.
 - Entrenamiento visible desde el panel: recompensa por episodio y políticas guardadas.
-- Variación de masa y fricción entre mundos.
+- Variación de masa y fricción entre mundos. **Hecho.**
 - Criaturas, de menor a mayor dificultad: péndulo, saltador, cuadrúpedo, serpiente, humanoide. **Los cuerpos ya están.** Falta que aprendan a moverse.
 
 **Criterios de salida**
@@ -150,13 +150,13 @@ Es la fase con **mayor incertidumbre técnica**. Conviene empezar por el modelo 
 ## Fase 6. Atmósfera
 
 - **V0:** viento constante. Hecho en la fase 1.
-- **V1:** viento según la altura, turbulencia y ráfagas.
+- **V1:** viento según la altura, turbulencia y ráfagas. **Hecho.**
 - Clima por mundo: temperatura, humedad, lluvia.
 - Lluvia que humedece el suelo y alimenta el agua, si esas capas están activas.
 
 **Criterios de salida**
 
-- [ ] El espectro de la turbulencia coincide con el modelo teórico.
+- [x] El espectro de la turbulencia coincide con el modelo teórico.
 - [ ] El cuadrúpedo resiste ráfagas que tiran a la versión entrenada sin viento.
 - [ ] La lluvia cambia la estabilidad de un túnel. Requiere la fase 5; si aún no está cerrada, este punto se verifica al cerrarla.
 
@@ -235,5 +235,5 @@ Para repartir el trabajo entre varias personas o agentes, la lista de [tareas](t
 
 1. Enseñar a [human-brain-little](investigacion/09-cerebro-real.md) a llevar el cubo con los [intentos repetidos](cerebros.md#una-tarea-llevar-un-cubo), y ver si los aciertos aumentan.
 2. Liberar espacio en disco: PyTorch ocupa varios GB.
-3. `sim-env` y el péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.
+3. El péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.
 4. Cuadrúpedo caminando con una red en lugar del ritmo fijo actual.

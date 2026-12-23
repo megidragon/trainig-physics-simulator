@@ -60,14 +60,15 @@ Para usar el mismo controlador en Ubuntu, selecciona Lavapipe con `export VK_DRI
 |---|---|---|
 | `sim-core` | Contratos y reglas: mundos, tiempo, capas, controles, canales, medidores, estados. No conoce MuJoCo ni el panel | `simulation.rs`, `layer.rs`, `control.rs`, `channel.rs`, `meter.rs`, `rigid.rs`, `snapshot.rs` |
 | `sim-rigid` | Capa base con MuJoCo, detrás del contrato `RigidBackend` | `lib.rs`, `mesh.rs`, `scene.rs`, `csrc/bridge.c`, `csrc/scene.c` |
-| `sim-air` | Capa de viento | `lib.rs` |
+| `sim-air` | Capa de viento | `lib.rs`, `weather.rs` |
 | `sim-water` | Capa de agua | `lib.rs`, `immersion.rs` |
 | `sim-brain` | Conexión con un cerebro externo, archivo de nervios, vista y grabaciones | `brain.rs`, `link.rs`, `nerves.rs`, `eye.rs`, `recording.rs` |
 | `sim-tasks` | Medidores de tareas: llegar, mantenerse erguido, mirar y sostener | `lib.rs` |
 | `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra módulos, estados y el límite de CPU | `experiment.rs`, `modules.rs`, `library.rs`, `session.rs`, `states.rs`, `machine.rs` |
+| `sim-env` | Episodios para entrenar: recompensas, reinicio por mundo, y masa y fricción distintas en cada uno | `lib.rs` |
 | `sim-panel` | Ventana, controles y visor 3D. Ejecutable `simulador` | `app.rs`, `form.rs`, `modules.rs`, `viewport.rs`, `render.rs`, `theme.rs` |
 | `sim-cli` | Ejecución sin visor. Ejecutable `simulador-cli` | `main.rs` |
-| `sim-py` | El simulador [desde Python](investigacion/03-aprendizaje.md#usar-el-módulo). Solo en Linux | `lib.rs`, `batch.rs` |
+| `sim-py` | El simulador [desde Python](investigacion/03-aprendizaje.md#usar-el-módulo). Solo en Linux | `lib.rs`, `batch.rs`, `environment.rs` |
 
 Cada crate depende solo de los anteriores en la tabla. `sim-lab` es el único que sabe qué motor y qué capas existen.
 
@@ -151,18 +152,21 @@ Lo que habrá que resolver:
 | `sim-core`, dentro del código | Descripción y validación de los parámetros, distribución del azar, ida y vuelta de los estados, detección de cualquier byte dañado, ejemplo de capa |
 | `sim-rigid/tests/fuerzas.rs` | Cada mundo recibe su fuerza, las velocidades coinciden con el movimiento, errores claros |
 | `sim-rigid/tests/canales.rs` | Lo que se siente coincide con el movimiento, la gravedad y el peso, y leerlo no cambia ni un bit. Reiniciar un mundo no toca los demás |
+| `sim-rigid/tests/variar.rs` | Un mundo con otra masa o fricción se mueve y se siente bit a bit como un modelo con esos valores |
 | `sim-brain`, dentro del código | Traducción de los nervios, dónde ve un ojo cada cosa y mensajes de error |
 | `sim-tasks`, dentro del código | Que cada medidor distinga lo logrado de lo casi logrado, y los lados |
 | `sim-lab/tests/cerebro.rs` | Con un cerebro de ensayo: un minuto repetido bit a bit, lentitud, cortes, estados a mitad de un turno, sesiones que no se traban. Que medir no cambia nada y llega al cerebro. Con Python instalado, los dos ejemplos: el brazo deja el cubo en su lugar, y repetir la grabación da lo mismo |
 | `sim-lab/tests/fisica.rs` | Caída libre, plano inclinado, energía del péndulo, velocidad límite en el aire, estabilidad del arrastre, equilibrio del cuadrúpedo |
 | `sim-water`, dentro del código | Volumen sumergido de cada forma, y cuánto frena el agua a lo que gira |
 | `sim-lab/tests/agua.rs` | Flotación según Arquímedes, velocidad límite al hundirse, que nada gane energía ni se balancee sin parar, y arrastre de la corriente |
+| `sim-lab/tests/viento.rs` | Espectro de la turbulencia contra la teoría, viento según la altura, forma de las ráfagas y continuación en medio de una |
 | `sim-lab/tests/intentos.rs` | Cada mundo repite la tarea por su cuenta, y el resultado no depende de los hilos, de las pausas ni de los demás mundos |
 | `sim-lab/tests/estados.rs` | Mismo resultado con cualquier cantidad de hilos, velocidad o visor; continuar un estado equivale a no parar |
 | `sim-lab/tests/catalogo.rs` | Mensajes de error de capas, medidores y controles, la misma capa dos veces, capas agregadas desde fuera y con memoria, configuración de los estados antiguos |
 | `sim-lab/tests/combinar.rs` | Una criatura y un escenario de dos módulos en la misma escena, y su estado sin ninguno. Una pieza agregada se mueve igual que sola, y lo que nombra es siempre suyo |
 | `sim-lab/tests/equipo.rs` | Límite de CPU. Solo en Linux |
-| `sim-py/tests/python.rs` | Desde Python se llega al mismo resultado, bit a bit, y los datos no se copian. Solo en Linux, y con NumPy: si falta, avisa y no comprueba nada |
+| `sim-env/tests/igual.rs` | El entrenador mueve todos los experimentos igual que el simulador, también al volver a empezar |
+| `sim-py/tests/python.rs` | Episodios que terminan por separado en 2048 mundos, y qué pasa si falla quien evalúa. Desde Python se llega al mismo resultado, bit a bit, y los datos no se copian. Solo en Linux, y con NumPy: si falta, avisa y no comprueba nada |
 | `sim-panel`, dentro del código | Cámara, mallas, sombras y formato de números |
 | `sim-panel/tests/panel.rs` | El panel de punta a punta, con clics simulados y sin abrir ventanas. Necesita Vulkan |
 
