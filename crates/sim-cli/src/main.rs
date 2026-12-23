@@ -6,7 +6,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use sim_core::{RigidInfo, WorldView};
+use sim_core::{NamedMeasure, RigidInfo, WorldView};
 use sim_lab::{Catalog, Experiment, StateStore, machine, open_recording, open_state};
 
 const HELP: &str = "\
@@ -132,6 +132,23 @@ fn main() -> Result<()> {
             "altura en todos los mundos: media {:.3} m, mínima {low:.3} m",
             heights.iter().sum::<f64>() / count as f64
         );
+    }
+    let measured = simulation.measure()?;
+    let named = &simulation.info().measures;
+    for (i, NamedMeasure { measure, .. }) in named.iter().enumerate() {
+        let values = measured.iter().skip(i).step_by(named.len());
+        if measure.flag {
+            let done = values.filter(|value| **value > 0.0).count();
+            println!("{}: en {done} de {count}", measure.name);
+        } else {
+            let mean = values.sum::<f32>() / count as f32;
+            println!(
+                "{}: {mean:.3} {}{}",
+                measure.name,
+                measure.unit,
+                if count > 1 { " de media" } else { "" }
+            );
+        }
     }
     match simulation.unstable_worlds() {
         0 => {}

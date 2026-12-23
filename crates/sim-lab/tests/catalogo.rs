@@ -28,6 +28,8 @@ fn errors_say_where_and_what() {
         ("[capas.viento]\nvelocidad = 3", "velocidad: debe ser una lista de 3 números"),
         ("[capas.viento]\ndensidad = -1", "densidad: no puede ser menor que 0"),
         ("[capas.viento]\ndensidad = inf", "densidad: debe ser un número finito"),
+        ("[medidas.tarea]", "el medidor tarea no existe: disponibles: llevar"),
+        ("[medidas.tarea]\nusa = \"llevar\"", "en medidas.tarea: falta objeto"),
         ("[control]\ntipo = \"red\"", "el control red no existe: disponibles: ninguno, azar"),
         ("[control]\ntipo = \"azar\"\namplitud = 2", "en control: amplitud: no puede ser mayor"),
         ("[control]\ntipo = \"senoidal\"\nfrecuencia = 1", "en control: falta amplitud"),

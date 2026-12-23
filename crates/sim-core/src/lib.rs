@@ -10,6 +10,7 @@ mod channel;
 mod control;
 mod exchange;
 mod layer;
+mod meter;
 mod rigid;
 pub mod rng;
 mod simulation;
@@ -20,6 +21,7 @@ pub use channel::{Channel, ChannelInfo, Quantity, similar};
 pub use control::{ControlContext, Controller, Readiness, builtin_controls};
 pub use exchange::{BodyBatch, WrenchBatch};
 pub use layer::{Layer, LayerContext};
+pub use meter::{Measure, Meter, Meters, NamedMeasure, builtin_meters};
 pub use rigid::{
     Actuator, Body, Geom, Joint, JointKind, RigidBackend, RigidInfo, Sensor, Shape, Variation,
     WorldView,

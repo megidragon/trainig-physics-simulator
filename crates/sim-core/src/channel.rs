@@ -27,6 +27,8 @@ pub enum Quantity {
     MuscleLength,
     MuscleVelocity,
     MuscleForce,
+    /// Lo que calcula un medidor.
+    Measure,
 }
 
 /// Uno o varios números consecutivos de una magnitud.
@@ -98,6 +100,10 @@ impl RigidInfo {
             ] {
                 add(format!("musculo/{}/{what}", actuator.name), unit, quantity, i, 1);
             }
+        }
+        for (i, named) in self.measures.iter().enumerate() {
+            let unit = if named.measure.flag { "1 si se cumple" } else { named.measure.unit };
+            add(named.channel.clone(), unit, Measure, i, 1);
         }
         list
     }

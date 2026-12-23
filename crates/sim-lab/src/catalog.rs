@@ -1,13 +1,14 @@
 use anyhow::{Context, Result, ensure};
-use sim_core::{Controller, Kind, Layer};
+use sim_core::{Controller, Kind, Layer, Meter};
 
-/// Las capas y los controles que un experimento puede usar.
+/// Las capas, los controles y los medidores que un experimento puede usar.
 ///
 /// Es el único lugar donde se conecta una capa: el lector de experimentos y el panel la
 /// conocen por su descripción.
 pub struct Catalog {
     layers: Vec<Kind<dyn Layer>>,
     controls: Vec<Kind<dyn Controller>>,
+    meters: Vec<Kind<dyn Meter>>,
 }
 
 impl Catalog {
@@ -15,7 +16,7 @@ impl Catalog {
     pub fn builtin() -> Self {
         let mut controls = sim_core::builtin_controls();
         controls.extend([sim_brain::brain(), sim_brain::replay()]);
-        Self { layers: vec![sim_air::wind()], controls }
+        Self { layers: vec![sim_air::wind()], controls, meters: sim_core::builtin_meters() }
     }
 
     /// Agrega una capa. Su identificador no puede estar en uso.
@@ -28,6 +29,11 @@ impl Catalog {
         add(&mut self.controls, kind)
     }
 
+    /// Agrega un medidor. Su identificador no puede estar en uso.
+    pub fn add_meter(&mut self, kind: Kind<dyn Meter>) -> Result<()> {
+        add(&mut self.meters, kind)
+    }
+
     /// Todas las capas, en el orden en que se agregaron.
     pub fn layers(&self) -> &[Kind<dyn Layer>] {
         &self.layers
@@ -36,6 +42,15 @@ impl Catalog {
     /// Todos los controles, en el orden en que se agregaron.
     pub fn controls(&self) -> &[Kind<dyn Controller>] {
         &self.controls
+    }
+
+    /// Todos los medidores, en el orden en que se agregaron.
+    pub fn meters(&self) -> &[Kind<dyn Meter>] {
+        &self.meters
+    }
+
+    pub fn meter(&self, id: &str) -> Result<&Kind<dyn Meter>> {
+        find(&self.meters, id).with_context(|| format!("el medidor {id} no existe"))
     }
 
     pub fn layer(&self, id: &str) -> Result<&Kind<dyn Layer>> {

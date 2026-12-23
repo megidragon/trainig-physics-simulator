@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail, ensure};
 
 use crate::{
-    ControlContext, Controller, Layer, LayerContext, Readiness, RigidBackend, RigidInfo, Snapshot,
-    Variation, WorldView, WrenchBatch,
+    Channel, ControlContext, Controller, Layer, LayerContext, Meters, Quantity, Readiness,
+    RigidBackend, RigidInfo, Snapshot, Variation, WorldView, WrenchBatch,
 };
 
 /// Un conjunto de mundos que avanzan juntos, con su capa base y sus capas opcionales.
@@ -14,6 +14,11 @@ use crate::{
 pub struct Simulation {
     rigid: Box<dyn RigidBackend>,
     layers: Vec<(String, Box<dyn Layer>)>,
+    meters: Meters,
+    /// Lo que leen todos los medidores.
+    meter_reads: Vec<Channel>,
+    /// La del motor, con las medidas.
+    info: RigidInfo,
     control: Box<dyn Controller>,
     variation: Variation,
     seed: u64,
@@ -29,15 +34,17 @@ impl Simulation {
     /// Une las partes y deja todos los mundos en el instante cero.
     ///
     /// Cada capa lleva un nombre propio, que identifica su estado en los archivos
-    /// guardados. Se calculan en el orden recibido.
+    /// guardados. Se calculan en el orden recibido. El control puede leer las medidas como
+    /// un canal más.
     pub fn new(
         mut rigid: Box<dyn RigidBackend>,
         layers: Vec<(String, Box<dyn Layer>)>,
+        meters: Meters,
         control: Box<dyn Controller>,
         variation: Variation,
         seed: u64,
     ) -> Result<Self> {
-        let info = rigid.info();
+        let info = rigid.info().with_meters(&meters);
         let controls = vec![0.0; info.worlds * info.actuators.len()];
         let mut wrench = WrenchBatch::default();
         if !layers.is_empty() {
@@ -45,10 +52,14 @@ impl Simulation {
             rigid.track_bodies()?;
         }
         let width: usize = control.reads().iter().map(|channel| channel.len).sum();
-        let inputs = vec![0.0; rigid.info().worlds * width];
+        let inputs = vec![0.0; info.worlds * width];
+        let meter_reads = meters.iter().flat_map(|(_, meter)| meter.reads()).copied().collect();
         let mut simulation = Self {
             rigid,
             layers,
+            meters,
+            meter_reads,
+            info,
             control,
             variation,
             seed,
@@ -63,7 +74,7 @@ impl Simulation {
     }
 
     pub fn info(&self) -> &RigidInfo {
-        self.rigid.info()
+        &self.info
     }
 
     /// Pasos dados desde el inicio.
@@ -123,14 +134,12 @@ impl Simulation {
                             break;
                         }
                     }
-                    if !self.inputs.is_empty() {
-                        self.rigid.read(self.control.reads(), &mut self.inputs)?;
-                    }
+                    self.sense()?;
                     self.controls.fill(0.0);
                     let ctx = ControlContext {
                         tick: self.tick,
                         seed: self.seed,
-                        info: self.rigid.info(),
+                        info: &self.info,
                         inputs: &self.inputs,
                     };
                     self.control.decide(&ctx, &mut self.controls).context("en el control")?;
@@ -144,7 +153,7 @@ impl Simulation {
                     tick: self.tick,
                     dt,
                     seed: self.seed,
-                    info: self.rigid.info(),
+                    info: &self.info,
                     bodies: self.rigid.bodies(),
                 };
                 for (name, layer) in &mut self.layers {
@@ -159,6 +168,64 @@ impl Simulation {
             left -= chunk;
         }
         Ok(ticks - left)
+    }
+
+    /// Lee lo que pidió el control.
+    fn sense(&mut self) -> Result<()> {
+        let reads = self.control.reads();
+        if reads.is_empty() {
+            return Ok(());
+        }
+        let is_measure = |channel: &Channel| channel.quantity == Quantity::Measure;
+        if !reads.iter().any(is_measure) {
+            return self.rigid.read(reads, &mut self.inputs);
+        }
+        // El motor no conoce las medidas: se leen aparte y se ponen en su lugar.
+        let physical: Vec<_> = reads.iter().filter(|c| !is_measure(c)).copied().collect();
+        let width: usize = physical.iter().map(|channel| channel.len).sum();
+        let mut values = vec![0.0; self.info.worlds * width];
+        self.rigid.read(&physical, &mut values)?;
+        let measured = self.measure()?;
+        let (mut values, mut inputs) = (values.as_slice(), self.inputs.as_mut_slice());
+        for world in measured.chunks_exact(self.info.measures.len()) {
+            for channel in self.control.reads() {
+                let (place, rest) = inputs.split_at_mut(channel.len);
+                inputs = rest;
+                if is_measure(channel) {
+                    place[0] = world[channel.index];
+                } else {
+                    let (value, rest) = values.split_at(channel.len);
+                    place.copy_from_slice(value);
+                    values = rest;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Lo que dicen los medidores ahora: una fila por mundo, en el orden de
+    /// [`RigidInfo::measures`]. No altera la simulación.
+    pub fn measure(&mut self) -> Result<Vec<f32>> {
+        let (worlds, count) = (self.info.worlds, self.info.measures.len());
+        let mut out = vec![0.0; worlds * count];
+        if count == 0 {
+            return Ok(out);
+        }
+        let width: usize = self.meter_reads.iter().map(|channel| channel.len).sum();
+        let mut inputs = vec![0.0; worlds * width];
+        self.rigid.read(&self.meter_reads, &mut inputs)?;
+        for world in 0..worlds {
+            let mut inputs = &inputs[world * width..][..width];
+            let mut out = &mut out[world * count..][..count];
+            for (_, meter) in &self.meters {
+                let len = meter.reads().iter().map(|channel| channel.len).sum();
+                let (own, rest) = inputs.split_at(len);
+                let (place, others) = out.split_at_mut(meter.measures().len());
+                meter.measure(own, place);
+                (inputs, out) = (rest, others);
+            }
+        }
+        Ok(out)
     }
 
     /// Si la última llamada a [`run`](Self::run) se detuvo porque el control terminó.

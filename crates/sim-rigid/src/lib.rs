@@ -18,8 +18,8 @@ use anyhow::{Context, Result, anyhow, bail, ensure};
 use ffi::{Component, Named};
 use glam::{DQuat, DVec3};
 use sim_core::{
-    Actuator, Body, BodyBatch, Channel, Geom, Joint, JointKind, RigidBackend, RigidInfo, Sensor,
-    Shape, Variation, WorldView, WrenchBatch, rng,
+    Actuator, Body, BodyBatch, Channel, Geom, Joint, JointKind, Quantity, RigidBackend, RigidInfo,
+    Sensor, Shape, Variation, WorldView, WrenchBatch, rng,
 };
 
 const VARIATION_STREAM: u64 = 0x7661_7269_6163;
@@ -363,6 +363,7 @@ impl RigidBackend for Mujoco {
     fn read(&mut self, channels: &[Channel], out: &mut [f32]) -> Result<()> {
         let width: usize = channels.iter().map(|c| c.len).sum();
         assert_eq!(out.len(), self.info.worlds * width);
+        assert!(channels.iter().all(|c| c.quantity != Quantity::Measure), "no es del motor");
         let channels: Vec<_> = channels
             .iter()
             .map(|c| ffi::Channel {
@@ -572,6 +573,7 @@ fn describe(model: &Model, sizes: &ffi::Sizes, worlds: usize) -> (RigidInfo, Vec
         joints,
         sensors,
         actuators,
+        measures: Vec::new(),
     };
     (info, bodies.iter().map(|b| b.root as usize).collect())
 }

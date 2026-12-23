@@ -42,6 +42,9 @@ pub struct Experiment {
     /// Capas activas sobre la base, por nombre. Una capa ausente no se crea.
     #[serde(default, deserialize_with = "active")]
     pub capas: BTreeMap<String, LayerConfig>,
+    /// Medidores activos, por nombre. Lo que miden son los canales `medida/<nombre>/…`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub medidas: BTreeMap<String, LayerConfig>,
 }
 
 /// Diferencias iniciales entre mundos, en radianes o metros según la articulación.
@@ -66,10 +69,10 @@ impl Default for ControlConfig {
     }
 }
 
-/// Una capa activa y sus valores.
+/// Una capa o un medidor activos, y sus valores.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct LayerConfig {
-    /// Capa del [`Catalog`]. Sin él, es la que se llama igual que la sección. Permite
+    /// Pieza del [`Catalog`]. Sin él, es la que se llama igual que la sección. Permite
     /// usar la misma varias veces, con otros nombres.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usa: Option<String>,
@@ -81,6 +84,16 @@ impl LayerConfig {
     /// Identificador en el catálogo. `name` es el de la sección.
     pub fn kind<'a>(&'a self, name: &'a str) -> &'a str {
         self.usa.as_deref().unwrap_or(name)
+    }
+
+    fn complete(&mut self, name: &str, spec: &Spec) -> Result<()> {
+        ensure!(
+            !name.is_empty()
+                && name.chars().all(|c| matches!(c, 'a'..='z' | '0'..='9' | '-' | '_')),
+            "el nombre solo admite minúsculas sin tildes, números y guiones"
+        );
+        self.usa.take_if(|usa| usa == name);
+        spec.complete(&mut self.valores)
     }
 }
 
@@ -111,6 +124,9 @@ impl Experiment {
         for (name, layer) in &mut experiment.capas {
             resolve(catalog.layer(layer.kind(name))?.spec(), &mut layer.valores, folder);
         }
+        for (name, meter) in &mut experiment.medidas {
+            resolve(catalog.meter(meter.kind(name))?.spec(), &mut meter.valores, folder);
+        }
         Ok(experiment)
     }
 
@@ -129,14 +145,12 @@ impl Experiment {
         let ControlConfig { tipo, valores } = &mut self.control;
         catalog.control(tipo)?.spec().complete(valores).context("en control")?;
         for (name, layer) in &mut self.capas {
-            ensure!(
-                !name.is_empty()
-                    && name.chars().all(|c| matches!(c, 'a'..='z' | '0'..='9' | '-' | '_')),
-                "capas.{name}: el nombre solo admite minúsculas sin tildes, números y guiones"
-            );
-            let kind = catalog.layer(layer.kind(name))?;
-            kind.spec().complete(&mut layer.valores).with_context(|| format!("en capas.{name}"))?;
-            layer.usa.take_if(|usa| usa == name);
+            let spec = catalog.layer(layer.kind(name))?.spec();
+            layer.complete(name, spec).with_context(|| format!("en capas.{name}"))?;
+        }
+        for (name, meter) in &mut self.medidas {
+            let spec = catalog.meter(meter.kind(name))?.spec();
+            meter.complete(name, spec).with_context(|| format!("en medidas.{name}"))?;
         }
         Ok(())
     }
@@ -183,11 +197,22 @@ impl Experiment {
                 Ok((name.clone(), built.with_context(|| format!("en capas.{name}"))?))
             })
             .collect::<Result<Vec<_>>>()?;
+        let meters = self
+            .medidas
+            .iter()
+            .map(|(name, meter)| {
+                let built = catalog.meter(meter.kind(name))?.build(&meter.valores, info);
+                Ok((name.clone(), built.with_context(|| format!("en medidas.{name}"))?))
+            })
+            .collect::<Result<_>>()?;
         let ControlConfig { tipo, valores } = &self.control;
-        let control = catalog.control(tipo)?.build(valores, info).context("en control")?;
+        let control = catalog
+            .control(tipo)?
+            .build(valores, &info.with_meters(&meters))
+            .context("en control")?;
         let variation =
             Variation { position: self.variacion.posicion, velocity: self.variacion.velocidad };
-        Simulation::new(Box::new(rigid), layers, control, variation, self.semilla)
+        Simulation::new(Box::new(rigid), layers, meters, control, variation, self.semilla)
     }
 }
 

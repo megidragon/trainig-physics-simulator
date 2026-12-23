@@ -1,6 +1,6 @@
 use anyhow::Result;
 
-use crate::{BodyBatch, Channel, WrenchBatch};
+use crate::{BodyBatch, Channel, NamedMeasure, WrenchBatch};
 
 /// Motor de cuerpos rígidos: la capa base, siempre activa.
 ///
@@ -24,6 +24,7 @@ pub trait RigidBackend: Send {
     fn bodies(&self) -> &BodyBatch;
 
     /// Lee `channels` en todos los mundos: una fila por mundo, con los canales seguidos.
+    /// No admite medidas.
     /// Se calcula sobre una copia, así que leer no altera la simulación.
     fn read(&mut self, channels: &[Channel], out: &mut [f32]) -> Result<()>;
 
@@ -64,6 +65,8 @@ pub struct RigidInfo {
     pub sensors: Vec<Sensor>,
     /// Motores o músculos, en el orden de los controles.
     pub actuators: Vec<Actuator>,
+    /// Lo que calculan los medidores del experimento. El motor no las conoce.
+    pub measures: Vec<NamedMeasure>,
 }
 
 /// Cuerpo rígido.
