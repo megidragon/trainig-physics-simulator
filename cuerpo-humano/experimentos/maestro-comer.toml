@@ -1,6 +1,6 @@
 # Lo escribe generar.py: los cambios van ahí, no aquí.
 nombre = "Comer de la mesa, con maestro"
-descripcion = "Tomar de la mesa algo de comer y llevarlo a la boca, una y otra vez. Antes de iniciar, ponga en marcha el entrenador: python -m entrenamiento.fisica"
+descripcion = "Tomar de la mesa algo de comer y llevarlo a la boca, una y otra vez. Antes de iniciar, ponga en marcha el entrenador: python -m entrenamiento.fisica mostrar comer"
 modelo = "../modelos/mesa.xml"
 pose = "sentado"
 

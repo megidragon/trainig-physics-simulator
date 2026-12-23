@@ -1,6 +1,6 @@
 # Lo escribe generar.py: los cambios van ahí, no aquí.
 nombre = "Ir hasta la meta, con maestro"
-descripcion = "Caminar hasta la meta, que cada vez está en otro lugar. Antes de iniciar, ponga en marcha el entrenador: python -m entrenamiento.fisica"
+descripcion = "Caminar hasta la meta, que cada vez está en otro lugar. Antes de iniciar, ponga en marcha el entrenador: python -m entrenamiento.fisica mostrar ir"
 modelo = "../modelos/habitacion.xml"
 pose = "ante_la_meta"
 

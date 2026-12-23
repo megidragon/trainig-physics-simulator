@@ -1,0 +1,45 @@
+# Lo escribe generar.py: los cambios van ahí, no aquí.
+nombre = "Buscar la meta"
+descripcion = "La meta está detrás: hay que darse la vuelta y caminar hasta ella. Antes de iniciar, ponga en marcha el cerebro: python -m cerebro.interfaz"
+modelo = "../modelos/habitacion.xml"
+pose = "de_espaldas"
+
+[control]
+tipo = "cerebro"
+direccion = "127.0.0.1:8765"
+nervios = "../nervios/habitacion.toml"
+cada_ms = 20
+grabar = true
+
+[medidas.de-pie]
+usa = "erguido"
+cuerpo = "torax"
+altura = 1.1
+inclinacion = 25
+
+[medidas.cabeza]
+usa = "erguido"
+cuerpo = "cabeza"
+altura = 1.35
+inclinacion = 30
+
+[medidas.meta]
+usa = "llegar"
+cuerpo = "pelvis"
+destino = "meta"
+radio = 0.4
+plano = true
+
+[medidas.rumbo]
+usa = "mirar"
+cuerpo = "pelvis"
+objeto = "meta"
+margen = 15
+
+[intentos]
+logro = "medida/meta/logrado"
+segundos = 40
+tras_lograrlo = 1
+
+[variacion.objetos]
+meta = [0.5, 1.6, 0]

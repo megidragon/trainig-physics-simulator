@@ -1,6 +1,6 @@
 # Lo escribe generar.py: los cambios van ahí, no aquí.
 nombre = "De pie, con maestro"
-descripcion = "De pie y suelto, con un andador que puede sostenerlo: aguantar, dar pasos y caminar. Antes de iniciar, ponga en marcha el entrenador: python -m entrenamiento.fisica"
+descripcion = "De pie y suelto, con un andador que puede sostenerlo: aguantar, dar pasos y caminar. Antes de iniciar, ponga en marcha el entrenador: python -m entrenamiento.fisica mostrar andar"
 modelo = "../modelos/habitacion.xml"
 pose = "de_pie"
 

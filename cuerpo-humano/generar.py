@@ -19,6 +19,7 @@ AQUI = Path(__file__).parent
 # Sentado: la cadera a esta altura deja los pies planos en el suelo.
 ASIENTO = 0.53
 MESA_ALTO = 0.64
+CAMA = 4.2  # a cuántos metros por detrás está la colchoneta
 SENTADO = {**en_los_dos(cadera=83.5, rodilla=83.5, hombro=2, codo=97, muneca=5), **MANO_LISTA}
 # Lo que la mano derecha alcanza por encima de la mesa va en una curva, no en una recta, y llega
 # girada hacia dentro: lo que tiene que agarrar está girado igual.
@@ -109,14 +110,16 @@ def habitacion():
     nodo(meta, "geom", type="cylinder", pos="0 0 0.02", size="0.18 0.02", mass="8", rgba=TELA)
     nodo(meta, "geom", type="cylinder", pos="0 0 0.65", size="0.03 0.61", mass="1", rgba=TELA)
     nodo(meta, "geom", type="sphere", pos="0 0 1.33", size="0.09", mass="0.2", rgba=NARANJA)
-    cama = nodo(mundo, "body", name="colchoneta", pos="-2.2 0 0.06")
+    # Lejos: quien empieza de espaldas a la meta necesita sitio para darse la vuelta.
+    cama = nodo(mundo, "body", name="colchoneta", pos=f"{-CAMA} 0 0.06")
     nodo(cama, "geom", size="1.0 0.45 0.06", class_="mueble", rgba=AZUL, solref="0.03 1")
     listo = {**en_los_dos(cadera=8, rodilla=12, tobillo=4, codo=15), **MANO_LISTA}
     derecho = [0, 0, CADERA_ALTO - 0.006, 1, 0, 0, 0]
-    # La meta, delante, o muy lejos para poder caminar sin tropezar con ella.
+    # La meta, delante, detrás, o muy lejos para poder caminar sin tropezar con ella.
     postura(modelo, "ante_la_meta", listo, {"cuerpo": derecho})
+    postura(modelo, "de_espaldas", {**listo, "andador_giro": 180}, {"cuerpo": [*derecho[:3], 0, 0, 0, 1]})
     postura(modelo, "de_pie", listo, {"cuerpo": derecho, "meta": [60, 0, 0, 1, 0, 0, 0]})
-    boca_arriba = [-1.95, 0, 0.12 + 0.11, 0.5**0.5, 0, -(0.5**0.5), 0]
+    boca_arriba = [0.25 - CAMA, 0, 0.12 + 0.11, 0.5**0.5, 0, -(0.5**0.5), 0]
     postura(modelo, "acostado", {**en_los_dos(cadera=8, rodilla=10, codo=20), **MANO_LISTA}, {"cuerpo": boca_arriba})
     escribir(modelo, AQUI / "modelos" / "habitacion.xml", "Suelto en una habitación, con un andador.")
 
@@ -183,14 +186,15 @@ ENTREGA = {
     "llevar": ["mano", "distancia", "altura", "logrado"],
 }
 
-# Nombre, escena, pose, título, qué se ve, intentos y variación.
+# Nombre, escena, pose, título, qué se ve, la lección que se muestra con el maestro, intentos y variación.
 EXPERIMENTOS = [
-    ("sentado", "sentado", "sentado", "Sentado", "Sentado, con alguien que le ofrece una cosa: sostener la cabeza, mirar, tocar, agarrar y llevar a la boca.", None, None),
-    ("mover", "mesa", "sentado", "Mover un cubo", "Tomar el cubo de la mesa y dejarlo sobre la bandeja, una y otra vez.", ("tarea", 12), {"cubo": [0.015, 0.005, 0]}),
-    ("comer", "mesa", "sentado", "Comer de la mesa", "Tomar de la mesa algo de comer y llevarlo a la boca, una y otra vez.", ("boca", 15), {"cubo": [0.015, 0.005, 0]}),
-    ("de-pie", "habitacion", "de_pie", "De pie", "De pie y suelto, con un andador que puede sostenerlo: aguantar, dar pasos y caminar.", None, None),
-    ("ir", "habitacion", "ante_la_meta", "Ir hasta la meta", "Caminar hasta la meta, que cada vez está en otro lugar.", ("meta", 40), {"meta": [0.5, 1.6, 0]}),
-    ("acostado", "habitacion", "acostado", "Acostado", "Boca arriba en una colchoneta: descansar y dormir.", None, None),
+    ("sentado", "sentado", "sentado", "Sentado", "Sentado, con alguien que le ofrece una cosa: sostener la cabeza, mirar, tocar, agarrar y llevar a la boca.", "tocar", None, None),
+    ("mover", "mesa", "sentado", "Mover un cubo", "Tomar el cubo de la mesa y dejarlo sobre la bandeja, una y otra vez.", "mover", ("tarea", 12), {"cubo": [0.015, 0.005, 0]}),
+    ("comer", "mesa", "sentado", "Comer de la mesa", "Tomar de la mesa algo de comer y llevarlo a la boca, una y otra vez.", "comer", ("boca", 15), {"cubo": [0.015, 0.005, 0]}),
+    ("de-pie", "habitacion", "de_pie", "De pie", "De pie y suelto, con un andador que puede sostenerlo: aguantar, dar pasos y caminar.", "andar", None, None),
+    ("ir", "habitacion", "ante_la_meta", "Ir hasta la meta", "Caminar hasta la meta, que cada vez está en otro lugar.", "ir", ("meta", 40), {"meta": [0.5, 1.6, 0]}),
+    ("buscar", "habitacion", "de_espaldas", "Buscar la meta", "La meta está detrás: hay que darse la vuelta y caminar hasta ella.", "buscar", ("meta", 40), {"meta": [0.5, 1.6, 0]}),
+    ("acostado", "habitacion", "acostado", "Acostado", "Boca arriba en una colchoneta: descansar y dormir.", "dormir", None, None),
 ]
 
 
@@ -215,12 +219,12 @@ def nervios_con_maestro(escena):
     )
 
 
-def experimento(id, escena, pose, titulo, descripcion, intentos, variacion):
+def experimento(id, escena, pose, titulo, descripcion, leccion, intentos, variacion):
     for maestro in (False, True):
         cuales = f"maestro-{escena}" if maestro else id if id in SOLO else escena
         cabecera = "Lo escribe generar.py: los cambios van ahí, no aquí."
         como = (
-            "Antes de iniciar, ponga en marcha el entrenador: python -m entrenamiento.fisica"
+            f"Antes de iniciar, ponga en marcha el entrenador: python -m entrenamiento.fisica mostrar {leccion}"
             if maestro else "Antes de iniciar, ponga en marcha el cerebro: python -m cerebro.interfaz"
         )
         lineas = [

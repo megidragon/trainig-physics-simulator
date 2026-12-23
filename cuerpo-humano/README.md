@@ -41,6 +41,7 @@ cargo run --release --bin simulador-cli -- cuerpo-humano/experimentos/sentado.to
 | Comer de la mesa | Lo mismo | Si el cubo llega a la boca. Se repite solo |
 | De pie | El cuerpo suelto, con un andador que lleva parte del peso | Altura e inclinación |
 | Ir hasta la meta | Lo mismo, y una meta que cambia de lugar | Si llega. Se repite solo |
+| Buscar la meta | Lo mismo, con la meta detrás | Si se da la vuelta y llega. Se repite solo |
 | Acostado | Una colchoneta | Altura e inclinación |
 
 Cada uno tiene además su versión [con maestro](#con-maestro).
@@ -68,10 +69,10 @@ Lo que no es del cuerpo, como la digestión, el cansancio o el sueño, lo simula
 
 ## Con maestro
 
-En los experimentos «con maestro», otro programa puede llevar el cuerpo con la fuerza que quiera, desde guiarlo por completo hasta soltarlo. Los usa el entrenador de human-brain-little:
+En los experimentos «con maestro», otro programa puede llevar el cuerpo con la fuerza que quiera, desde guiarlo por completo hasta soltarlo. Los usa el entrenador de human-brain-little. Para ver una lección, se pone en marcha en la carpeta de ese proyecto, y luego se inicia aquí el experimento que diga:
 
 ```bash
-python -m entrenamiento.fisica
+python -m entrenamiento.fisica mostrar comer
 ```
 
 ![El maestro le lleva la mano hasta el cubo, lo agarra y se lo acerca a la boca](imagenes/comer.webp)

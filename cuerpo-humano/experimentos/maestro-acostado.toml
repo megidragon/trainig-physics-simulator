@@ -1,6 +1,6 @@
 # Lo escribe generar.py: los cambios van ahí, no aquí.
 nombre = "Acostado, con maestro"
-descripcion = "Boca arriba en una colchoneta: descansar y dormir. Antes de iniciar, ponga en marcha el entrenador: python -m entrenamiento.fisica"
+descripcion = "Boca arriba en una colchoneta: descansar y dormir. Antes de iniciar, ponga en marcha el entrenador: python -m entrenamiento.fisica mostrar dormir"
 modelo = "../modelos/habitacion.xml"
 pose = "acostado"
 
