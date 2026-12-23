@@ -227,7 +227,7 @@ Se escribe primero en un archivo temporal, así que una interrupción no deja un
 
 El panel es una aplicación de escritorio. Cada simulación publica copias de su estado unas 60 veces por segundo y el panel dibuja la última: si dibujar es lento, la simulación no espera.
 
-Muestra uno o varios mundos elegidos, no los miles que se entrenan. Hoy dibuja cuerpos. Fuerzas, contactos y campos (temperatura, humedad, compactación) se agregan con las capas que los necesiten.
+Muestra uno o varios mundos elegidos, no los miles que se entrenan. Hoy dibuja cuerpos, también los hechos con mallas, relieves del suelo y tendones. Las mallas se copian una sola vez a la tarjeta gráfica, y en cada imagen solo viajan las posiciones. Fuerzas, contactos y campos (temperatura, humedad, compactación) se agregan con las capas que los necesiten.
 
 Una simulación observada y otra sin visor, con la misma semilla, dan **el mismo resultado** en CPU. Es una prueba automática, igual que cambiar la velocidad o pausar.
 

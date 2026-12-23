@@ -39,7 +39,7 @@ taskset -c 0-7 cargo test --release --workspace -j 8
 | Crate | Responsabilidad | Archivos principales |
 |---|---|---|
 | `sim-core` | Contratos y reglas: mundos, tiempo, capas, controles, canales, medidores, estados. No conoce MuJoCo ni el panel | `simulation.rs`, `layer.rs`, `control.rs`, `channel.rs`, `meter.rs`, `rigid.rs`, `snapshot.rs` |
-| `sim-rigid` | Capa base con MuJoCo, detrás del contrato `RigidBackend` | `lib.rs`, `csrc/bridge.c` |
+| `sim-rigid` | Capa base con MuJoCo, detrás del contrato `RigidBackend` | `lib.rs`, `mesh.rs`, `csrc/bridge.c` |
 | `sim-air` | Capa de viento | `lib.rs` |
 | `sim-brain` | Conexión con un cerebro externo, archivo de nervios y grabaciones | `brain.rs`, `link.rs`, `nerves.rs`, `recording.rs` |
 | `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra módulos, estados y el límite de CPU | `experiment.rs`, `modules.rs`, `library.rs`, `session.rs`, `states.rs`, `machine.rs` |

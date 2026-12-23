@@ -111,7 +111,7 @@ Cada decisión indica su estado y **qué la haría cambiar**. Las marcadas como 
 **Por qué egui y wgpu:**
 
 - Los controles y la escena comparten ventana, proceso y tarjeta gráfica. No hay que copiar imágenes ni coordinar dos programas.
-- Lo que hay que dibujar es poco: seis formas, sombras y una cuadrícula. Un motor de juegos trae mucho más de lo necesario y tarda más en compilar.
+- Lo que hay que dibujar es poco: seis formas, mallas de un solo color, sombras y una cuadrícula. Un motor de juegos trae mucho más de lo necesario y tarda más en compilar.
 - El panel se prueba de punta a punta sin abrir ventanas, con clics y capturas reales.
 
 **Alternativa.** Panel web. Permitiría controlar un equipo remoto, algo útil cuando la GPU esté en otro ordenador, pero agrega un servidor y el envío de cada cuadro por red.

@@ -313,4 +313,4 @@ Un cerebro externo queda fuera de estas garantías, porque es otro programa. Par
 - **Velocidad.** En las pruebas, una capa como módulo rinde lo mismo que una incluida. [Mediciones](investigacion/08-modulos.md#mediciones).
 - **Solo CPU.** WebAssembly no se ejecuta en la tarjeta gráfica. En el futuro modo NVIDIA, una capa de este tipo obligaría a copiar datos en cada tick, así que se avisará antes de iniciar. Las capas pesadas para GPU se integran en el propio simulador, como explica la [guía de desarrollo](desarrollo.md#agregar-una-capa).
 - **Las capas no se hablan entre sí.** Se combinan sumando sus fuerzas. Compartir datos, como la densidad del agua o la humedad, llega con las fases de [agua](plan.md#fase-4-agua) y [suelo](plan.md#fase-5-suelo), y los módulos lo recibirán en una versión nueva del contrato.
-- **Cuerpos con huesos y tendones.** Se simulan, pero el visor todavía no dibuja mallas ni tendones. Hace falta para ver un cuerpo anatómico, y está en el plan.
+- **Aspecto.** El visor dibuja huesos, tendones y músculos, pero no texturas. Los colores salen del modelo.
