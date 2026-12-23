@@ -1,10 +1,13 @@
-use crate::failure;
+use crate::{
+    batch::{Options, load},
+    failure, motors,
+};
 use numpy::{
     AllowTypeChange, PyArray1, PyArray2, PyArrayLike1, PyArrayLike2, PyArrayMethods,
     PyUntypedArrayMethods,
 };
-use pyo3::{exceptions::PyValueError, prelude::*};
-use sim_lab::{Catalog, Experiment, machine};
+use pyo3::{exceptions::PyValueError, prelude::*, types::PyDict};
+use sim_lab::machine;
 use std::{
     path::PathBuf,
     sync::{Mutex, PoisonError},
@@ -19,8 +22,7 @@ pub struct Environment {
     inner: Mutex<sim_env::Environment>,
     #[pyo3(get)]
     worlds: usize,
-    #[pyo3(get)]
-    motors: Vec<String>,
+    motors: Py<PyDict>,
 }
 
 fn matrix(py: Python, values: Vec<f32>, n: usize) -> PyResult<Matrix> {
@@ -48,20 +50,25 @@ impl Environment {
         let inner = py
             .detach(|| -> anyhow::Result<_> {
                 machine::apply_local_settings(".".as_ref())?;
-                let mut e = Experiment::load(&experiment, &Catalog::builtin())?;
-                e.mundos = worlds.unwrap_or(e.mundos);
-                e.semilla = seed.unwrap_or(e.semilla);
-                e.hilos = threads.unwrap_or(e.hilos);
-                sim_env::Environment::new(e, &reads, ticks, limit, mass, friction)
+                let options = Options { worlds, seed, threads, ticks };
+                let (catalog, e) = load(&experiment, &options)?;
+                sim_env::Environment::new(e, &catalog, &reads, ticks, limit, mass, friction)
             })
             .map_err(|e| PyValueError::new_err(format!("{e:#}")))?;
         Ok(Self {
             worlds: inner.info().worlds,
-            motors: inner.info().actuators.iter().map(|m| m.name.clone()).collect(),
+            motors: motors(py, inner.info())?.unbind(),
             inner: Mutex::new(inner),
         })
     }
 
+    /// Los motores, en el orden de las órdenes, como en Simulator: {nombre: (mínimo, máximo)}.
+    #[getter]
+    fn motors<'py>(&self, py: Python<'py>) -> Bound<'py, PyDict> {
+        self.motors.bind(py).clone()
+    }
+
+    /// Vuelve al comienzo en todos los mundos y devuelve lo que sienten.
     fn reset(&mut self, py: Python) -> PyResult<Matrix> {
         let inner = self.inner.get_mut().unwrap_or_else(PoisonError::into_inner);
         matrix(py, py.detach(|| inner.reset()).map_err(failure)?, self.worlds)
@@ -75,7 +82,7 @@ impl Environment {
         commands: PyArrayLike2<'py, f32, AllowTypeChange>,
         evaluate: &Bound<'py, PyAny>,
     ) -> PyResult<Transition> {
-        if commands.shape() != [self.worlds, self.motors.len()] {
+        if commands.shape() != [self.worlds, self.motors.bind(py).len()] {
             return Err(PyValueError::new_err(
                 "se necesita una fila por mundo y una columna por motor",
             ));

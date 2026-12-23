@@ -22,6 +22,7 @@ use pyo3::{
     prelude::*,
     types::{PyDict, PySlice},
 };
+use sim_core::RigidInfo;
 use sim_lab::machine;
 
 /// Todos los mundos de un experimento, movidos desde Python.
@@ -115,11 +116,7 @@ impl Simulator {
     /// tiene límite.
     #[getter]
     fn motors<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
-        let motors = PyDict::new(py);
-        for motor in &self.batch().info().actuators {
-            motors.set_item(&motor.name, motor.range.map(|[low, high]| (low, high)))?;
-        }
-        Ok(motors)
+        motors(py, self.batch().info())
     }
 
     /// Cantidad de mundos.
@@ -159,6 +156,14 @@ impl Simulator {
     fn batch(&self) -> std::sync::MutexGuard<'_, Batch> {
         self.batch.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+fn motors<'py>(py: Python<'py>, info: &RigidInfo) -> PyResult<Bound<'py, PyDict>> {
+    let motors = PyDict::new(py);
+    for motor in &info.actuators {
+        motors.set_item(&motor.name, motor.range.map(|[low, high]| (low, high)))?;
+    }
+    Ok(motors)
 }
 
 /// NumPy pasa a ser el dueño de la memoria, sin copiarla.

@@ -1,12 +1,14 @@
 //! Episodios por mundo. La política y la función de recompensa reciben el lote entero.
 
 use anyhow::{Context, Result, ensure};
-use sim_core::{
-    Channel, JointKind, Layer, LayerContext, RigidBackend, RigidInfo, Variation, WrenchBatch,
-};
+use sim_core::{Channel, Layer, LayerContext, RigidBackend, RigidInfo, Variation, WrenchBatch};
 use sim_lab::{Catalog, Experiment};
-use sim_rigid::{Model, Mujoco};
+use sim_rigid::Mujoco;
 
+/// Todos los mundos de un experimento, cada uno en su propio episodio.
+///
+/// Recorre las capas y el motor como [`sim_core::Simulation`], y las pruebas comparan los dos
+/// bit a bit. No la usa porque la recompensa se decide entre avanzar y volver a empezar.
 pub struct Environment {
     rigid: Mujoco,
     layers: Vec<Box<dyn Layer>>,
@@ -34,23 +36,18 @@ impl Environment {
     /// Los factores multiplican los valores del XML. Sin factores se usa el modelo original.
     pub fn new(
         mut e: Experiment,
+        catalog: &Catalog,
         names: &[String],
         ticks: u32,
         limit: u64,
         mass: Option<Vec<f64>>,
         friction: Option<Vec<f64>>,
     ) -> Result<Self> {
-        let catalog = Catalog::builtin();
-        e.complete(&catalog)?;
+        e.complete(catalog)?;
         ensure!(ticks > 0 && limit > 0, "los ticks y el límite deben ser positivos");
         ensure!(!names.is_empty(), "hace falta al menos un canal");
-        ensure!(e.agrega.is_empty(), "el entrenador necesita una escena en un solo modelo");
-        let mut model = Model::from_file(&e.modelo)?;
-        if let Some(dt) = e.paso {
-            model.set_timestep(dt)?;
-        }
         let n = e.mundos;
-        let mut rigid = Mujoco::new(model, n, e.hilos, e.pose.as_deref())?;
+        let mut rigid = Mujoco::new(e.compile()?, n, e.hilos, e.pose.as_deref())?;
         if mass.is_some() || friction.is_some() {
             rigid = rigid.with_physics(
                 &mass.unwrap_or_else(|| vec![1.; n]),
@@ -58,24 +55,20 @@ impl Environment {
             )?;
         }
         let info = rigid.info();
-        let reads = names.iter().map(|name| info.channel(name)).collect::<Result<Vec<_>>>()?;
-        let width = reads.iter().map(|c| c.len).sum();
-        let mut variation = Variation {
-            position: e.variacion.posicion,
-            velocity: e.variacion.velocidad,
-            objects: vec![],
+        let channel = |name: &String| {
+            ensure!(
+                !name.starts_with("medida/"),
+                "{name} es una medida, y aquí solo se leen los canales del motor"
+            );
+            info.channel(name)
         };
-        for (name, reach) in e.variacion.objetos {
-            let index = info
-                .joints
-                .iter()
-                .position(|j| j.kind == JointKind::Free && info.bodies[j.body].name == name)
-                .with_context(|| format!("{name} no es un cuerpo suelto"))?;
-            variation.objects.push((index, reach));
-        }
+        let reads = names.iter().map(channel).collect::<Result<Vec<_>>>()?;
+        let width = reads.iter().map(|c| c.len).sum();
+        let variation = e.variacion.resolve(info)?;
         let mut layers = Vec::new();
         for (name, config) in e.capas {
-            layers.push(catalog.layer(config.kind(&name))?.build(&config.valores, info)?);
+            let built = catalog.layer(config.kind(&name))?.build(&config.valores, info);
+            layers.push(built.with_context(|| format!("en capas.{name}"))?);
         }
         let wrench = WrenchBatch::new(n, info.bodies.len());
         if !layers.is_empty() {

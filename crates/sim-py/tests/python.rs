@@ -71,7 +71,9 @@ fn opens_the_experiments_of_a_module() {
     let (library, _) = Library::open(folder.path().join("modulos"));
     let module = root().join("ejemplos/modulo");
     library.fetch(module.to_str().unwrap()).unwrap().install().unwrap();
-    let code = "import sim_py; sim_py.Simulator('ejemplo/tentetieso:enderezarse').step()";
+    let code = "import sim_py; name = 'ejemplo/tentetieso:enderezarse'; \
+                sim_py.Simulator(name).step(); \
+                sim_py.Environment(name, ['articulacion/0/velocidad'], limit=5).reset()";
     let output = python.current_dir(folder.path()).args(["-c", code]).output().unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 }

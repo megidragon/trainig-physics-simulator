@@ -37,7 +37,7 @@ class Entrenamiento(unittest.TestCase):
         n = 2048
         env = sim_py.Environment(self.path, self.reads, worlds=n, limit=4, threads=2)
         initial = env.reset()
-        self.assertEqual(env.motors, ["empujar"])
+        self.assertEqual(env.motors, {"empujar": None})
         age = np.zeros(n, dtype=int)
         for step in range(12):
             age += 1
@@ -66,6 +66,8 @@ class Entrenamiento(unittest.TestCase):
         self.assertGreater(speed[0], speed[2])
         with self.assertRaises(ValueError):
             sim_py.Environment(self.path, self.reads, worlds=2, limit=1, mass=[1.])
+        with self.assertRaisesRegex(ValueError, "es una medida"):
+            sim_py.Environment(LLEVAR, ["medida/tarea/mano"], limit=1)
 
     def test_recuperar_un_evaluador_invalido(self):
         env = sim_py.Environment(self.path, self.reads, worlds=1, limit=1)

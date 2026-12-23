@@ -31,6 +31,27 @@ pub struct Options {
     pub ticks: u32,
 }
 
+/// Lee un experimento, también el de un módulo instalado, con los cambios pedidos.
+pub fn load(path: &Path, options: &Options) -> Result<(Catalog, Experiment)> {
+    let mut catalog = Catalog::builtin();
+    // Como la consola: también sirven los experimentos de los módulos instalados.
+    let (library, problems) = Library::open(MODULES);
+    catalog.set_library(library);
+    let module = path.to_str().and_then(|text| catalog.library().experiment(text));
+    let path = module.filter(|_| !path.exists()).unwrap_or_else(|| Ok(path.to_owned()));
+    let loaded = path.and_then(|path| Experiment::load(&path, &catalog));
+    let mut experiment = match problems.is_empty() {
+        true => loaded?,
+        false => loaded.with_context(|| {
+            format!("hay módulos que no se pudieron leer ({})", problems.join("; "))
+        })?,
+    };
+    experiment.mundos = options.worlds.unwrap_or(experiment.mundos);
+    experiment.semilla = options.seed.unwrap_or(experiment.semilla);
+    experiment.hilos = options.threads.unwrap_or(experiment.hilos);
+    Ok((catalog, experiment))
+}
+
 /// Todos los mundos de un experimento, movidos desde fuera.
 pub struct Batch {
     simulation: Simulation,
@@ -61,22 +82,7 @@ impl Batch {
     /// Sin `reads`, se lee todo lo que ofrece la escena.
     pub fn open(path: &Path, reads: Option<Vec<String>>, options: Options) -> Result<Self> {
         ensure!(options.ticks > 0, "hace falta avanzar al menos un tick por orden");
-        let mut catalog = Catalog::builtin();
-        // Como la consola: también sirven los experimentos de los módulos instalados.
-        let (library, problems) = Library::open(MODULES);
-        catalog.set_library(library);
-        let module = path.to_str().and_then(|text| catalog.library().experiment(text));
-        let path = module.filter(|_| !path.exists()).unwrap_or_else(|| Ok(path.to_owned()));
-        let loaded = path.and_then(|path| Experiment::load(&path, &catalog));
-        let mut experiment = match problems.is_empty() {
-            true => loaded?,
-            false => loaded.with_context(|| {
-                format!("hay módulos que no se pudieron leer ({})", problems.join("; "))
-            })?,
-        };
-        experiment.mundos = options.worlds.unwrap_or(experiment.mundos);
-        experiment.semilla = options.seed.unwrap_or(experiment.semilla);
-        experiment.hilos = options.threads.unwrap_or(experiment.hilos);
+        let (mut catalog, mut experiment) = load(path, &options)?;
         experiment.control = ControlConfig::default();
         // Volver a empezar sin avisarle a quien aprende le mezclaría dos intentos.
         experiment.intentos = None;
