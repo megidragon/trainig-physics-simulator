@@ -88,7 +88,7 @@ PYTHON=$PWD/.venv/bin/python cargo test --release -p sim-py
 
 **De 3.12 a 3.15**, según lo publicado en PyPI el 2026-12-23: PyTorch 2.16 ofrece paquetes para 3.11 a 3.15, y NumPy 2.5 exige 3.12. El módulo usa la interfaz estable de Python (abi3), así que uno solo sirve para todas esas versiones.
 
-Las pruebas del módulo pasan con Python 3.12, 3.13, 3.14 y 3.15. Una red de PyTorch 2.15 movió 64 humanoides leyendo la memoria del simulador, sin copia, con Python 3.14. No se probó PyTorch con las otras versiones ni con GPU.
+Las pruebas del módulo pasan con Python 3.12, 3.13, 3.14 y 3.15. Con Python 3.14, una red de PyTorch 2.15 movió 64 humanoides leyendo la memoria del simulador, sin copia. Con 3.15 y PyTorch 2.16 se entrenó el [péndulo](#entrenar-una-red). No se probó con GPU.
 
 ### Resultado de la prueba P4
 
@@ -152,6 +152,65 @@ Los factores positivos `mass` y `friction` se fijan al crear el lote y se conser
 - **Sirven los experimentos de los módulos instalados** y las escenas que unen varios modelos.
 
 La [prueba de episodios](../../crates/sim-py/tests/puente.py) intercala fracasos y cortes en 2048 mundos durante doce pasos. También compara las velocidades con uno y tres hilos al cambiar la masa y la fricción. [Otra prueba](../../crates/sim-env/tests/igual.rs) comprueba que todos los experimentos se mueven igual que con el simulador, también al volver a empezar. Con 1024 humanoides y 4 ticks por paso, cada llamada tardó 27,6 ms, frente a 25,0 con `Simulator`.
+
+### Entrenar una red
+
+En [`entrenamiento/`](../../entrenamiento) hay un entrenador con PPO y una tarea resuelta: sostener el péndulo del [carro](../../experimentos/13-carro.toml) hacia arriba durante 10 segundos, empujando solo el carro. Con el [módulo instalado](#usar-el-módulo) falta PyTorch. Esta es su versión para CPU, y todo el entorno ocupa 1,1 GB:
+
+```bash
+.venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+```
+
+```bash
+.venv/bin/python entrenamiento/entrenar.py pendulo --semilla 1
+```
+
+La red y su curva quedan en `runs/pendulo/semilla-1/`. PyTorch hace falta solo para entrenar: usar una red ya entrenada pide apenas NumPy.
+
+#### Ver lo que aprendió
+
+El proyecto incluye la red de la semilla 1. Se pone en marcha en una terminal:
+
+```bash
+.venv/bin/python entrenamiento/mostrar.py
+```
+
+Después se inicia **Péndulo en equilibrio** en el panel, a cualquier velocidad o tick a tick. La red se conecta como un [cerebro externo](../cerebros.md), así que la sesión se puede guardar y repetir sin ella. Para ver otra, se agrega su archivo al comando.
+
+#### Resultado
+
+![Cinco curvas: todas las semillas llegan a sostener el péndulo los 10 segundos](../imagenes/pendulo-curvas.svg)
+
+Cada curva es lo que dura, en promedio, un intento nuevo y sin explorar, en 256 mundos. **Resuelto** quiere decir que desde ahí todas las pruebas llegaron al final en al menos el 99 % de los intentos.
+
+| Semilla | Decisiones hasta resolverlo | Tiempo entrenando | Al terminar |
+|---|---:|---:|---:|
+| 1 | 147 mil | 5,0 s | 100 % |
+| 2 | 295 mil | 6,3 s | 100 % |
+| 3 | 295 mil | 5,2 s | 100 % |
+| 4 | 279 mil | 4,2 s | 100 % |
+| 5 | 164 mil | 4,2 s | 100 % |
+
+Se midió con 256 mundos y 8 hilos de un Core de 10 núcleos, sin tarjeta gráfica. El tiempo no incluye las pruebas intermedias, que tardan más que aprender: con ellas, cada semilla lleva cerca de un minuto. Sin red, el péndulo cae en poco más de un segundo.
+
+- **Aguanta más de lo que practicó.** Las cinco redes lo sostienen también durante un minuto, seis veces lo que duraba cada intento, y con un cuerpo de entre un cuarto y cuatro veces su masa.
+- **Da siempre lo mismo.** Con la misma semilla sale la misma red, bit a bit, con 2 o con 8 núcleos. Vale para un hilo de PyTorch, que es lo normal: con redes pequeñas, repartir el trabajo entre cuatro tarda igual y gasta casi el triple de CPU.
+- **Los cortes por tiempo aquí casi no importan.** Con tres semillas se probó a tomarlos por fracasos, que es el error clásico. Tardó lo mismo en resolverse, pero la red pasó a esperar menos de lo que de verdad gana: entre 0,75 y 0,94 sobre 1, cuando bien hecho da entre 0,99 y 1. En una tarea más difícil ese error puede pesar.
+- **Es una tarea fácil.** Un regulador clásico de cuatro números también la resuelve. Lo que demuestra es que el circuito completo funciona, no que el entrenador sirva para una criatura con muchas articulaciones. Eso está por verse.
+
+Para repetir la gráfica, después de entrenar las semillas que se quieran:
+
+```bash
+.venv/bin/python entrenamiento/curvas.py pendulo curvas.svg
+```
+
+#### Enseñar otra cosa
+
+Se agrega una `Tarea` en [`tareas.py`](../../entrenamiento/tareas.py): el experimento, los canales que siente, cuánto dura un intento, y una función que da el premio y dice si fracasó. El entrenador, [`ppo.py`](../../entrenamiento/ppo.py), no sabe nada de ninguna tarea.
+
+- **El premio conviene entre 0 y 1** por decisión. Así lo que la red espera ganar también queda en ese rango.
+- **Si el cuerpo pesa distinto en cada mundo,** lo que aprende tolera mejor las diferencias. El péndulo se entrenó con entre 0,8 y 1,2 veces su masa.
+- **La orden llega un turno tarde en el panel,** 20 ms en el péndulo, porque un cerebro externo responde mientras el cuerpo sigue. Al entrenar no hay demora. El péndulo lo tolera, y otro cuerpo podría no hacerlo.
 
 ### Qué le falta al núcleo
 

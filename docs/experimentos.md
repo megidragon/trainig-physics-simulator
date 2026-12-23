@@ -371,6 +371,7 @@ El tick es parte del experimento: cambiarlo cambia los resultados. La velocidad 
 | `14-saltador.toml` | Una pata que se recoge y se estira para saltar | 2 |
 | `15-serpiente.toml` | Una onda recorre el cuerpo, que avanza sobre rodillos | 6 |
 | `16-pez.toml` | Un pez sumergido que avanza con la cola. Usa el agua de MuJoCo, no la capa | 3 |
+| `18-equilibrio.toml` | Una red entrenada sostiene el péndulo del carro. [Hay que ponerla en marcha](investigacion/03-aprendizaje.md#ver-lo-que-aprendió) | 1 |
 
 ![Tres pelotas de distinta masa llevadas por el viento](imagenes/viento.webp)
 

@@ -86,14 +86,14 @@ Se puede hacer en cualquier equipo con NVIDIA, propio o alquilado por horas.
 ## Fase 2. Primeras criaturas
 
 - `sim-env`: observaciones, acciones, recompensas y reinicio automático por mundo. **Hecho.**
-- `sim-py`, que ya está, y un entrenador PPO.
+- `sim-py` y un [entrenador PPO](investigacion/03-aprendizaje.md#entrenar-una-red). **Hecho.**
 - Entrenamiento visible desde el panel: recompensa por episodio y políticas guardadas.
 - Variación de masa y fricción entre mundos. **Hecho.**
-- Criaturas, de menor a mayor dificultad: péndulo, saltador, cuadrúpedo, serpiente, humanoide. **Los cuerpos ya están.** Falta que aprendan a moverse.
+- Criaturas, de menor a mayor dificultad: péndulo, saltador, cuadrúpedo, serpiente, humanoide. **Los cuerpos ya están,** y el péndulo aprendió a sostenerse. Faltan los demás.
 
 **Criterios de salida**
 
-- [ ] El péndulo se resuelve en CPU en este equipo. Valida todo el circuito.
+- [x] El péndulo se resuelve en CPU en este equipo. Valida todo el circuito.
 - [ ] El cuadrúpedo camina hacia una dirección pedida sin caerse durante 20 segundos.
 - [ ] La serpiente avanza usando fricción distinta según la dirección.
 - [ ] El humanoide camina 10 metros.

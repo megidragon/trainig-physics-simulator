@@ -6,7 +6,7 @@ Motor de simulación 3D por capas, pensado como campo de aprendizaje para redes 
 
 Cada fenómeno físico (suelo, agua, clima, química) es una capa independiente. Una simulación activa solo las que necesita, y las que no usa no consumen recursos.
 
-**Estado:** funciona en CPU, con la capa base y las de viento, agua y arena. Un panel permite iniciar experimentos, observarlos y guardar estados. Faltan el entrenamiento, el resto de las capas y NVIDIA: ver el [plan](docs/plan.md).
+**Estado:** funciona en CPU, con la capa base y las de viento, agua y arena. Un panel permite iniciar experimentos, observarlos y guardar estados. La primera red ya aprendió a sostener un péndulo. Faltan criaturas que caminen y naden, el resto de las capas y NVIDIA: ver el [plan](docs/plan.md).
 
 ![Panel con 16 cuadrúpedos en marcha](docs/imagenes/panel.webp)
 
@@ -19,6 +19,7 @@ Cada fenómeno físico (suelo, agua, clima, química) es una capa independiente.
 - Mide si una tarea se logró, como llevar un objeto a su destino, y la repite sola contando los aciertos.
 - Importa cuerpos y experimentos de otras personas, desde una carpeta, un `.zip` o GitHub, y [los une](docs/experimentos.md#agrega) en una misma escena.
 - Se maneja [desde Python](docs/investigacion/03-aprendizaje.md#usar-el-módulo), en Linux, con recompensas y reinicios por mundo para entrenar redes.
+- [Entrena redes](docs/investigacion/03-aprendizaje.md#entrenar-una-red) con PPO: un péndulo aprende a sostenerse en unos segundos, sin tarjeta gráfica.
 - Da el mismo resultado con cualquier velocidad y cantidad de hilos, con visor o sin él.
 
 ## Inicio rápido
@@ -74,6 +75,7 @@ La [guía de uso](docs/uso.md) explica el panel, los estados guardados, cómo li
 | Objetos en la arena | Bolas y placas que se hunden según su peso y su ángulo, y una bola enterrada que sale sola al arrastrarla |
 | Brazo con músculos | Huesos y seis músculos que levantan una pesa |
 | Carro con péndulo, saltador, serpiente y pez | Cuerpos para entrenar, movidos con un ritmo fijo |
+| Péndulo en equilibrio | El mismo carro, movido por una red que aprendió a sostener el péndulo |
 
 Son archivos de texto. Para crear uno propio no hace falta programar ni compilar: ver [Crear experimentos](docs/experimentos.md).
 

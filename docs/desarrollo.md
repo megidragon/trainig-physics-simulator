@@ -28,6 +28,7 @@ La instalación es la de la [guía de uso](uso.md#instalación). Todo se compila
 | Documentación del código, en el navegador | `cargo doc --release --workspace --no-deps --open` |
 | Medir el rendimiento de la base | `cargo run --release -p sim-rigid --example p1_lotes modelos/humanoide.xml` |
 | Medir cuánto cuesta una capa | `cargo run --release -p sim-lab --example costo_capas` |
+| Entrenar el péndulo | `.venv/bin/python entrenamiento/entrenar.py pendulo`, con [PyTorch instalado](investigacion/03-aprendizaje.md#entrenar-una-red) |
 | Fotografiar una escena o una sesión grabada, sin abrir ventanas | `cargo run --release -p sim-panel --example foto -- experimentos/11-musculos.toml foto.png --en 0,0.6,1.2` |
 
 `simulador.local.toml` no limita a las pruebas ni a la compilación. Para usar solo una parte de la CPU, se antepone `taskset` con los hilos permitidos y se indica `-j`:
@@ -42,7 +43,7 @@ El [flujo de GitHub Actions](../.github/workflows/ci.yml) comprueba cada envío 
 
 Se usa Ubuntu 24.04 con Rust 1.95.0 y las versiones de `Cargo.lock`. El instalador comprueba la descarga de MuJoCo. Mesa proporciona Vulkan por software con Lavapipe para ejecutar las pruebas del panel sin una tarjeta gráfica. Las pruebas se ejecutan de una en una para que las que miden tiempo no compitan entre sí. Cada simulación sigue pudiendo usar varios hilos.
 
-Para repetir los controles en Linux, tras la [instalación](uso.md#instalación) y con Python 3.12 o posterior y NumPy 2 disponibles, ejecuta estos comandos desde la raíz del proyecto.
+Para repetir los controles en Linux, tras la [instalación](uso.md#instalación) y con Python 3.12 o posterior, NumPy 2 y PyTorch disponibles, ejecuta estos comandos desde la raíz del proyecto.
 
 ```bash
 cargo fmt --all -- --check
@@ -78,11 +79,13 @@ Cada crate depende solo de los anteriores en la tabla. `sim-lab` es el único qu
 | `experimentos`, `modelos` | Lo que se simula | Sí |
 | `nervios` | Traducción entre un cuerpo y un cerebro | Sí |
 | `ejemplos` | Dos cerebros en Python: uno mínimo y otro que resuelve una tarea | Sí |
+| `entrenamiento` | Entrenador en Python, tareas y redes ya entrenadas | Sí |
 | `docs` | Documentación | Sí |
 | `cuerpo-humano` | Módulo con una persona y sus escenas, para enseñar a un cerebro | Sí |
 | `scripts` | Instalación de MuJoCo | Sí |
 | `vendor` | MuJoCo descargado | No |
 | `estados` | Estados guardados | No |
+| `runs` | Redes y curvas de cada entrenamiento | No |
 | `target` | Archivos de compilación | No |
 
 ## Qué pasa en cada tick
@@ -171,6 +174,7 @@ Lo que habrá que resolver:
 | `sim-env/tests/masas.rs` | El viento, el agua y la arena tratan a cada mundo según lo que pesa en él |
 | `sim-env/tests/igual.rs` | El entrenador mueve todos los experimentos igual que el simulador, también al volver a empezar |
 | `sim-py/tests/python.rs` | Episodios que terminan por separado en 2048 mundos, y qué pasa si falla quien evalúa. Desde Python se llega al mismo resultado, bit a bit, y los datos no se copian. Solo en Linux, y con NumPy: si falta, avisa y no comprueba nada |
+| `entrenamiento/pruebas.py` | La red incluida sostiene el péndulo. El entrenador lo aprende de cero, da siempre la misma red y no toma un corte por un fracaso. La ejecuta `python.rs`, y sin PyTorch prueba solo la red |
 | `sim-panel`, dentro del código | Cámara, mallas, sombras y formato de números |
 | `sim-panel/tests/panel.rs` | El panel de punta a punta, con clics simulados y sin abrir ventanas. Necesita Vulkan |
 

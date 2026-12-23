@@ -47,19 +47,16 @@ Una tarea de los niveles 2 a 6 se puede empezar cuando todas las que espera ya e
 
 ## Mapa de dependencias
 
-Cada flecha va de lo que hace falta primero a lo que depende de ello. La de `nvidia` a `humanoide` es una ayuda, no una obligación. En color, las que se pueden tomar ya. `entrenar-cubo` no aparece porque no espera a ninguna ni condiciona a otra.
+Cada flecha va de lo que hace falta primero a lo que depende de ello. La de `nvidia` a `humanoide` es una ayuda, no una obligación. En color, las que se pueden tomar ya. `entrenar-cubo` y `nadar` no aparecen porque no esperan a ninguna ni condicionan a otra.
 
 ```mermaid
 graph LR
     kernels --> nvidia-prueba --> nvidia
-    pendulo --> andar
-    pendulo --> nadar
+    andar --> humanoide
     modulos-codigo --> herramientas
     nvidia --> voxeles
     superficie --> clima
-    andar --> humanoide
     nvidia -.-> humanoide
-    pendulo --> excavar
     voxeles --> excavar
     quimica --> reacciones
     superficie --> reacciones
@@ -67,17 +64,18 @@ graph LR
     excavar --> ecosistema
     clima --> ecosistema
     classDef libre fill:#0f5b66,stroke:#0f5b66,color:#ffffff
-    class pendulo,superficie,kernels,quimica,modulos-codigo libre
+    class andar,superficie,kernels,quimica,modulos-codigo libre
 ```
 
 ## Nivel 1: se pueden tomar ya
 
-No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a la vez.
+No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a la vez. La excepción son `andar` y `nadar`, que comparten el entrenador.
 
 | Código | Tarea | Equipo | Abre paso a |
 |---|---|---|---|
 | [`entrenar-cubo`](#entrenar-cubo) | Enseñar al cerebro a llevar el cubo | Donde esté ese cerebro. Mejor con NVIDIA | |
-| [`pendulo`](#pendulo) | Un entrenador en Python y un péndulo que aprende | Cualquiera, con PyTorch | `andar`, `nadar`, `excavar` |
+| [`andar`](#andar) | El cuadrúpedo camina y la serpiente avanza | Cualquiera, con PyTorch. Mejor con muchos núcleos | `humanoide` |
+| [`nadar`](#nadar) | Un pez aprende a llegar a un objetivo | Cualquiera, con PyTorch | |
 | [`superficie`](#superficie) | Olas, corrientes y ver el agua | Con Vulkan | `clima`, `reacciones` |
 | [`kernels`](#kernels) | El mismo cálculo en CPU y en GPU | Con una GPU que tenga Vulkan | `nvidia-prueba` |
 | [`quimica`](#quimica) | Calor y reacciones, aislados | Cualquiera | `reacciones` |
@@ -93,13 +91,21 @@ Enseñar a human-brain-little a llevar el cubo, de lo fácil a lo difícil: acer
 - **Qué cuidar:** comparar siempre con el brazo sin cerebro. Solo con descolgarse, ya acerca la mano al cubo.
 - **Terminada cuando** se publica la curva de aciertos, mejore o no. Nadie sabe todavía si lo aprende.
 
-### `pendulo`
+### `andar`
 
-Un entrenador en Python, con PPO, y un péndulo que aprende a equilibrarse. Valida todo el circuito de entrenamiento. Se apoya en [`Environment`](investigacion/03-aprendizaje.md#entrenar-por-lotes), que ya da recompensas y reinicia cada mundo por separado.
+Que el cuadrúpedo camine hacia donde se le pide y la serpiente avance, con redes entrenadas. El [entrenador](investigacion/03-aprendizaje.md#entrenar-una-red) ya resuelve el péndulo; aquí falta escribir las dos tareas y encontrar qué premiar.
 
-- **Terreno:** una carpeta nueva, `entrenamiento/`, y `docs/investigacion/03-aprendizaje.md`. El cuerpo es el del experimento `13`.
-- **Qué cuidar:** un corte por tiempo no es un fracaso, y confundirlos sesga lo que aprende. PyTorch ocupa varios GB, y no debe hacer falta para usar el simulador.
-- **Terminada cuando** se resuelve en CPU con varias semillas, y se publica la curva de cada una.
+- **Terreno:** `entrenamiento/tareas.py`, las redes en `entrenamiento/redes/`, y `docs/investigacion/03-aprendizaje.md`. Los cuerpos son los de los experimentos `05` y `15`. Para verlas, los experimentos `19` y `20`.
+- **Qué cuidar:** `nadar` usa los mismos archivos. Lo que haga falta en `ppo.py` se acuerda con quien la tenga, y el péndulo tiene que seguir aprendiendo.
+- **Terminada cuando** el cuadrúpedo va hacia donde se le pide durante 20 segundos sin caerse, y se publica la curva de varias semillas.
+
+### `nadar`
+
+Un pez que aprende a llegar a un objetivo, con el mismo entrenador.
+
+- **Terreno:** el de `andar`, con el cuerpo del experimento `16`. Para verlo, el experimento `21`.
+- **Qué cuidar:** ese pez usa el agua de MuJoCo, no la capa. Publicar también cuánto se ahorra al entrenar solo con base y agua.
+- **Terminada cuando** lo alcanza en al menos el 90 % de los intentos.
 
 ### `superficie`
 
@@ -142,15 +148,13 @@ El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son
 | `nvidia-prueba` | [P3](plan.md#p3-capa-base-en-nvidia): el humanoide en dos motores de NVIDIA. **Necesita NVIDIA** | `kernels` | Al menos un candidato comparte memoria sin pasar por la CPU, y se cierra la decisión [D4](decisiones.md#d4-backend-nvidia-de-la-capa-base) |
 | `herramientas` | Importadores, exportadores y lo que ve cada ojo, etapa [M5](plan.md#módulos-y-conexiones) | `modulos-codigo` | Alguien que no conoce el proyecto crea una capa siguiendo solo la documentación |
 | `clima` | Temperatura, humedad y lluvia por mundo | `superficie` | La lluvia alimenta el agua. Que humedezca el suelo se comprueba después de `voxeles` |
-| `andar` | El cuadrúpedo camina y la serpiente avanza, con redes entrenadas | `pendulo` | El cuadrúpedo va hacia donde se le pide 20 segundos sin caerse |
-| `nadar` | Un pez aprende a llegar a un objetivo | `pendulo` | Lo alcanza en al menos el 90 % de los intentos |
+| `humanoide` | El humanoide aprende a caminar | `andar`. `nvidia` no es imprescindible, pero en CPU puede ser muy lento | Camina 10 metros |
 
 ### Nivel 3
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
 | `nvidia` | La [fase 3](plan.md#fase-3-backend-nvidia): la misma escena en CPU y en NVIDIA. **Necesita NVIDIA** | `nvidia-prueba` | Se cumplen los criterios de esa fase |
-| `humanoide` | El humanoide aprende a caminar | `andar`. `nvidia` no es imprescindible, pero en CPU puede ser muy lento | Camina 10 metros |
 
 ### Nivel 4
 
@@ -162,7 +166,7 @@ El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
-| `excavar` | Una lombriz y un topo aprenden a abrir túneles | `pendulo`, `voxeles` | La lombriz avanza anclándose y deja un túnel |
+| `excavar` | Una lombriz y un topo aprenden a abrir túneles | `voxeles` | La lombriz avanza anclándose y deja un túnel |
 | `reacciones` | Fuego, cambios de fase, y sodio con agua dentro de una escena | `quimica`, `superficie`, `voxeles` | Se cumplen los criterios de la [fase 7](plan.md#fase-7-química) |
 
 ### Nivel 6
