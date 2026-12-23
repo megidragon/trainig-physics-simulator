@@ -175,7 +175,7 @@ Para probar otra copia sin instalarla, se indica su carpeta en `MUJOCO_DIR` al c
 
 ### Licencias
 
-El proyecto todavía no tiene licencia elegida: es una [tarea pendiente](plan.md#próximos-pasos). De terceros se usa:
+El proyecto usa [Apache 2.0](../LICENSE), la misma licencia que MuJoCo. Permite usarlo, modificarlo y redistribuirlo, e incluye una cesión expresa de patentes. Un modelo o una dependencia nuevos tienen que ser compatibles con ella. De terceros se usa:
 
 | Componente | Licencia |
 |---|---|

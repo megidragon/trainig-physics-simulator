@@ -26,7 +26,13 @@ Por ahora funciona en **Linux de 64 bits (x86_64)**. Hace falta:
 En Ubuntu, lo que no es Rust se instala con:
 
 ```bash
-sudo apt install build-essential curl mesa-vulkan-drivers libxkbcommon-x11-0
+sudo apt install git build-essential curl mesa-vulkan-drivers libxkbcommon-x11-0
+```
+
+Rust se instala desde [rustup.rs](https://rustup.rs). Con todo listo, se descarga el proyecto:
+
+```bash
+git clone https://github.com/megidragon/trainig-physics-simulator.git
 ```
 
 Después, una sola vez y desde la carpeta del proyecto, se descarga MuJoCo, el motor de cuerpos rígidos. Son 28 MB, se verifica su integridad y queda en `vendor/`, sin tocar el resto del sistema:

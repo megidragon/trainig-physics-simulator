@@ -1,6 +1,6 @@
 # Plan de acción
 
-**Dónde estamos:** la prueba P1 y la fase 1 están terminadas en CPU, salvo la integración continua y la licencia. Además se adelantaron el panel, el visor y los estados guardados, y el viento constante de la fase 6. Lo siguiente es la [fase 2](#fase-2-primeras-criaturas).
+**Dónde estamos:** la prueba P1 y la fase 1 están terminadas en CPU, salvo la integración continua. Además se adelantaron el panel, el visor y los estados guardados, y el viento constante de la fase 6. Lo siguiente es la [fase 2](#fase-2-primeras-criaturas).
 
 Las fases se cierran por **criterio de salida**, no por fecha. Los umbrales numéricos son objetivos iniciales y se ajustan con las mediciones de la fase 0.
 
@@ -62,7 +62,7 @@ Se puede hacer en cualquier equipo con NVIDIA, propio o alquilado por horas.
 
 ## Fase 1. Núcleo
 
-- Workspace de Rust. **Pendientes:** integración continua y elección de licencia.
+- Workspace de Rust. Licencia Apache 2.0. **Pendiente:** integración continua.
 - `sim-core`: mundos en lote, planificador, semillas, guardado y restauración.
 - Tiempo: modos ritmo, libre y ticks.
 - `sim-rigid` con MuJoCo.
@@ -200,8 +200,7 @@ Es la fase con **mayor incertidumbre técnica**. Conviene empezar por el modelo 
 
 ## Próximos pasos
 
-1. Elegir la licencia del proyecto.
-2. Liberar espacio en disco: PyTorch ocupa varios GB.
-3. Prueba P4: controlar una simulación desde Python.
-4. `sim-env` y el péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.
-5. Cuadrúpedo caminando con una red en lugar del ritmo fijo actual.
+1. Liberar espacio en disco: PyTorch ocupa varios GB.
+2. Prueba P4: controlar una simulación desde Python.
+3. `sim-env` y el péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.
+4. Cuadrúpedo caminando con una red en lugar del ritmo fijo actual.

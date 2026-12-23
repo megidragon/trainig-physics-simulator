@@ -8,26 +8,61 @@ Cada fenómeno físico (suelo, agua, clima, química) es una capa independiente.
 
 ![Panel con 16 cuadrúpedos en marcha](docs/imagenes/panel.webp)
 
-## Inicio rápido
-
-En Linux, con Rust 1.95 o posterior y un compilador de C:
-
-```bash
-scripts/instalar-mujoco.sh
-```
-
-```bash
-cargo run --release --bin simulador
-```
-
-La [guía de uso](docs/uso.md) explica la instalación completa, el panel, los estados guardados, la ejecución sin visor y qué hacer si algo falla.
-
 ## Qué hace hoy
 
 - Simula muchos mundos a la vez en CPU, con cuerpos articulados, contactos, fricción y viento.
 - Permite tener varios experimentos abiertos, cada uno a su velocidad: cámara lenta, tiempo real, sin límite o tick a tick.
 - Guarda estados completos y continúa desde ellos con resultado idéntico, bit a bit.
 - Da el mismo resultado con cualquier velocidad y cantidad de hilos, con visor o sin él.
+
+## Inicio rápido
+
+Hace falta Linux de 64 bits (x86_64), Git, `curl`, un compilador de C y [Rust](https://rustup.rs) 1.95 o posterior. El panel necesita además una tarjeta gráfica con Vulkan; sirve una integrada.
+
+1. Descargar el proyecto:
+
+   ```bash
+   git clone https://github.com/megidragon/trainig-physics-simulator.git
+   ```
+
+2. Entrar en su carpeta. Todo lo demás se ejecuta desde ahí:
+
+   ```bash
+   cd trainig-physics-simulator
+   ```
+
+3. Instalar MuJoCo, el motor de cuerpos rígidos, dentro del proyecto:
+
+   ```bash
+   scripts/instalar-mujoco.sh
+   ```
+
+4. Abrir el panel. La primera vez compila durante unos minutos:
+
+   ```bash
+   cargo run --release --bin simulador
+   ```
+
+También se puede simular sin ventana, a la máxima velocidad:
+
+```bash
+cargo run --release --bin simulador-cli -- experimentos/06-humanoide.toml --segundos 60 --mundos 256
+```
+
+La [guía de uso](docs/uso.md) explica el panel, los estados guardados, cómo limitar el uso de CPU y qué hacer si algo falla.
+
+## Experimentos incluidos
+
+| Experimento | Qué muestra |
+|---|---|
+| Caída libre | Cinco formas que caen, rebotan y ruedan |
+| Plano inclinado | La fricción decide qué bloque resbala |
+| Péndulo doble | Caos con energía constante |
+| Pelotas en el viento | El mismo viento sobre tres masas distintas |
+| Cuadrúpedo al trote | Marcha con un ritmo fijo, sin red neuronal |
+| Humanoide sin entrenar | Movimientos al azar: el punto de partida del aprendizaje |
+
+Son archivos de texto. Para crear uno propio no hace falta programar ni compilar: ver [Crear experimentos](docs/experimentos.md).
 
 ## Documentación
 
@@ -53,3 +88,9 @@ La [guía de uso](docs/uso.md) explica la instalación completa, el panel, los e
 | [Visión y objetivos](docs/vision.md) | Qué se quiere construir, requisitos, alcance y criterios de éxito |
 | [Plan de acción](docs/plan.md) | Fases, criterios de salida, riesgos y próximos pasos |
 | Investigación | [Motores de cuerpos rígidos](docs/investigacion/01-motores-rigidos.md), [CPU y GPU](docs/investigacion/02-cpu-gpu.md), [aprendizaje](docs/investigacion/03-aprendizaje.md), [suelo](docs/investigacion/04-suelo.md), [agua](docs/investigacion/05-agua.md), [viento y clima](docs/investigacion/06-atmosfera.md), [química](docs/investigacion/07-quimica.md) y [fuentes](docs/investigacion/fuentes.md) |
+
+## Licencia
+
+Copyright 2026 megidragon. Se distribuye con la [licencia Apache 2.0](LICENSE): se puede usar, modificar y redistribuir, también con fines comerciales, si se conservan la licencia y los avisos de autoría. Se ofrece sin garantías.
+
+El modelo [`humanoide.xml`](modelos/humanoide.xml) es de DeepMind Technologies Limited y también usa Apache 2.0. MuJoCo no está incluido: se descarga al instalar, con su propia licencia. El resto de los componentes está en la [guía de desarrollo](docs/desarrollo.md#licencias).
