@@ -79,6 +79,8 @@ pub struct Piece {
     pub id: String,
     pub name: String,
     pub file: PathBuf,
+    /// Si es un modelo de clase escenario: importa lo que tiene fijo al mundo.
+    pub scenery: bool,
 }
 
 /// Un módulo leído y comprobado. Sus archivos no salen de su carpeta.
@@ -149,13 +151,12 @@ struct ModelEntry {
     id: String,
     nombre: String,
     archivo: String,
-    #[serde(rename = "clase")]
-    _clase: Class,
+    clase: Class,
     #[serde(default, rename = "descripcion")]
     _descripcion: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 enum Class {
     Criatura,
@@ -241,7 +242,10 @@ impl Module {
             if kind == PieceKind::Model {
                 module.check_model(&file).with_context(of)?;
             }
-            module.pieces.push(Piece { kind, id: id.clone(), name: name.clone(), file });
+            let scenery = kind == PieceKind::Model
+                && modelo.iter().any(|e| e.id == *id && e.clase == Class::Escenario);
+            let (id, name) = (id.clone(), name.clone());
+            module.pieces.push(Piece { kind, id, name, file, scenery });
         }
         ensure!(!module.pieces.is_empty(), "no aporta ninguna pieza");
         for NervesEntry { id, modelo, .. } in nervios {

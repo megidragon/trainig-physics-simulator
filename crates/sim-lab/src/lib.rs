@@ -12,8 +12,8 @@ mod states;
 
 pub use catalog::Catalog;
 pub use experiment::{
-    AttemptsConfig, ControlConfig, Experiment, LayerConfig, VariationConfig, check_module,
-    list_experiments, list_module_experiments,
+    AddedConfig, AttemptsConfig, ControlConfig, Experiment, LayerConfig, Surroundings,
+    VariationConfig, check_module, list_experiments, list_module_experiments,
 };
 pub use library::{Candidate, Library};
 pub use modules::{Module, Piece, PieceKind, Version};
