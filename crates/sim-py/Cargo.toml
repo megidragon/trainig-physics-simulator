@@ -16,12 +16,13 @@ crate-type = ["cdylib", "rlib"]
 test = false
 doctest = false
 
-[dependencies]
+# En Windows queda vacío: nadie lo probó allí, y Python no encontraría `mujoco.dll`.
+[target.'cfg(unix)'.dependencies]
 sim-core.workspace = true
 sim-lab.workspace = true
 anyhow.workspace = true
 numpy.workspace = true
 pyo3.workspace = true
 
-[dev-dependencies]
+[target.'cfg(unix)'.dev-dependencies]
 tempfile.workspace = true

@@ -1,8 +1,10 @@
 """Lo que promete el módulo a quien lo usa. Lo ejecuta tests/python.rs."""
 
+import tempfile
 import threading
 import time
 import unittest
+from pathlib import Path
 
 import numpy as np
 import sim_py
@@ -46,6 +48,26 @@ class Puente(unittest.TestCase):
             s.observations[:, s.columns[canales[i]]] for i in (0, 3, 4)
         )
         np.testing.assert_allclose(altura, cubo - destino, atol=1e-6)
+
+    def test_no_se_pierde_ninguna_medida(self):
+        # El medidor propio del módulo va por orden alfabético entre los del experimento.
+        texto = Path(LLEVAR).read_text(encoding="utf-8").replace("../", f"{Path.cwd()}/")
+        normal = sim_py.Simulator(LLEVAR, worlds=3)
+        medidas = [nombre for nombre in normal.columns if nombre.startswith("medida/")]
+        with tempfile.TemporaryDirectory() as carpeta:
+            archivo = Path(carpeta, "guion.toml")
+            otro = texto.replace("medidas.tarea", "medidas.-a").replace("medida/tarea", "medida/-a")
+            archivo.write_text(otro, encoding="utf-8")
+            s = sim_py.Simulator(archivo, worlds=3)
+        self.assertEqual(
+            [nombre for nombre in s.columns if nombre.startswith("medida/")],
+            [nombre.replace("tarea", "-a") for nombre in medidas],
+        )
+        for nombre in medidas:
+            np.testing.assert_array_equal(
+                s.observations[:, s.columns[nombre.replace("tarea", "-a")]],
+                normal.observations[:, normal.columns[nombre]],
+            )
 
     def test_solo_medidas_o_nada(self):
         self.assertEqual(sim_py.Simulator(LLEVAR, ["medida/tarea/mano"]).step().shape, (1, 1))

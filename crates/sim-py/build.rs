@@ -3,6 +3,9 @@ use std::{env, path::PathBuf};
 /// Python carga el módulo desde su propia carpeta de paquetes, donde no sirven las rutas
 /// relativas de `.cargo/config.toml`: hay que anotar en él dónde está MuJoCo.
 fn main() {
+    if env::var_os("CARGO_CFG_UNIX").is_none() {
+        return;
+    }
     let default =
         PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../vendor/mujoco");
     let root = env::var_os("MUJOCO_DIR").map_or(default, PathBuf::from);

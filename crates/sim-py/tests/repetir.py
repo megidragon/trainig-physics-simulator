@@ -12,7 +12,8 @@ import sim_py
 carpeta = Path(sys.argv[1])
 mundos, pasos, ticks = map(int, sys.argv[2:])
 
-for archivo in sorted(Path("experimentos").glob("*.toml")):
+# La ruta completa, como la otra parte: el estado incluye la de las mallas del modelo.
+for archivo in sorted(Path("experimentos").resolve().glob("*.toml")):
     simulador = sim_py.Simulator(archivo, worlds=mundos, seed=7, ticks=ticks)
     azar = np.random.default_rng(1)
     limites = [limite or (-1, 1) for limite in simulador.motors.values()]

@@ -43,7 +43,7 @@ Lo primero, lo segundo en CPU y lo tercero ya están en `crates/sim-py`. Los rei
 
 ### Usar el módulo
 
-Hace falta **Python 3.12 o posterior**. Desde la carpeta del proyecto, con [MuJoCo instalado](../uso.md#instalación):
+Hace falta **Python 3.12 o posterior** y, por ahora, **Linux**: en Windows el módulo no se compila, porque nadie lo probó. Desde la carpeta del proyecto, con [MuJoCo instalado](../uso.md#instalación):
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install maturin numpy

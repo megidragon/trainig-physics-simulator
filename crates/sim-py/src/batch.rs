@@ -13,10 +13,11 @@ use sim_core::{
 };
 use sim_lab::{Catalog, ControlConfig, Experiment, LayerConfig, Library, StateStore};
 
-/// Piezas que se agregan al experimento. El guion inicial evita que coincidan con las suyas, y
-/// ordena el medidor antes que cualquier otro.
+/// Piezas que se agregan al experimento. El guion inicial evita que coincidan con las suyas.
 const CONTROL: &str = "-python";
 const SENSES: &str = "-reads";
+/// Un medidor tiene que entregar algo. No significa nada, y no se muestra.
+const UNUSED: &str = "leido";
 
 /// Los módulos instalados. La misma carpeta que usan el panel y la consola.
 const MODULES: &str = "modulos";
@@ -90,13 +91,16 @@ impl Batch {
 
         // La escena como la ve quien la usa: sin la medida que se agregó acá.
         let mut info = simulation.info().clone();
-        info.measures.remove(0);
+        let unused = format!("medida/{SENSES}/{UNUSED}");
+        let own = info.measures.iter().position(|measure| measure.channel == unused);
+        let own = own.context("falta el medidor que lee los sentidos")?;
+        info.measures.remove(own);
         let names = reads.unwrap_or_else(|| info.channels().into_iter().map(|c| c.name).collect());
         let (mut columns, mut measures, mut width) = (Vec::new(), Vec::new(), 0);
         for name in names {
             let channel = info.channel(&name)?;
             if channel.quantity == Quantity::Measure {
-                measures.push((width, 1 + channel.index));
+                measures.push((width, channel.index + usize::from(channel.index >= own)));
             }
             columns.push((name, width..width + channel.len));
             width += channel.len;
@@ -209,7 +213,7 @@ fn meter(names: Option<Vec<String>>, inbox: Arc<Mutex<Inbox>>) -> Result<Kind<dy
                 .map(|name| info.channel(name))
                 .collect::<Result<_>>()?,
         };
-        let own = Measure { id: "leido".into(), name: "".into(), unit: "", flag: false };
+        let own = Measure { id: UNUSED.into(), name: "".into(), unit: "", flag: false };
         Ok(Box::new(Senses { reads, measures: [own], inbox: inbox.clone() }))
     })
 }
@@ -222,7 +226,6 @@ fn meter(names: Option<Vec<String>>, inbox: Arc<Mutex<Inbox>>) -> Result<Kind<dy
 /// `docs/investigacion/03-aprendizaje.md`.
 struct Senses {
     reads: Vec<Channel>,
-    /// Un medidor tiene que entregar algo. No significa nada.
     measures: [Measure; 1],
     inbox: Arc<Mutex<Inbox>>,
 }

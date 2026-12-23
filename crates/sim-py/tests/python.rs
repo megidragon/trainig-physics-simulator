@@ -1,8 +1,10 @@
 //! El módulo usado desde Python, comparado con el simulador sin él.
 //!
 //! Necesita Python 3.12 o posterior con NumPy. Se puede indicar cuál en `PYTHON`.
+#![cfg(unix)]
 
 use std::{
+    io::Write,
     path::{Path, PathBuf},
     process::Command,
     sync::{Arc, Mutex},
@@ -19,18 +21,36 @@ fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
 }
 
+/// El módulo recién compilado. Según la versión de Cargo queda junto a estas pruebas, o en una
+/// carpeta hermana de la suya: `build/sim-py/<código>/out`. Ahí puede haber varios, y el que
+/// se acaba de compilar es el más nuevo.
+fn library() -> PathBuf {
+    let tests = std::env::current_exe().unwrap();
+    let beside = tests.with_file_name("libsim_py.so");
+    if beside.exists() {
+        return beside;
+    }
+    let builds = tests.ancestors().nth(3).unwrap().read_dir().unwrap();
+    let built = builds.map(|build| build.unwrap().path().join("out/libsim_py.so"));
+    let newest = built.filter(|file| file.exists()).max_by_key(|file| {
+        let modified = file.metadata().and_then(|data| data.modified());
+        modified.unwrap()
+    });
+    newest.expect("Cargo no dejó el módulo donde se esperaba")
+}
+
 /// Python con el módulo recién compilado a mano, o nada si en este equipo no se puede probar.
 fn python(folder: &Path) -> Option<Command> {
     let python = std::env::var("PYTHON").unwrap_or_else(|_| "python3".into());
     let check = "import sys, numpy; sys.exit(sys.version_info < (3, 12))";
     let usable = Command::new(&python).args(["-c", check]).output();
     if !usable.is_ok_and(|output| output.status.success()) {
-        eprintln!("sin Python 3.12 con NumPy: no se prueba el módulo");
+        // Con `eprintln!` no se vería: se esconde lo que escriben las pruebas que pasan.
+        let warning = "AVISO: sin Python 3.12 con NumPy no se prueba el módulo de Python\n";
+        std::io::stderr().write_all(warning.as_bytes()).unwrap();
         return None;
     }
-    let binaries = std::env::current_exe().unwrap();
-    let library = binaries.with_file_name("libsim_py.so");
-    std::os::unix::fs::symlink(library, folder.join("sim_py.so")).unwrap();
+    std::os::unix::fs::symlink(library(), folder.join("sim_py.so")).unwrap();
     let mut command = Command::new(python);
     command.current_dir(root()).env("PYTHONPATH", folder).env("PYTHONDONTWRITEBYTECODE", "1");
     Some(command)

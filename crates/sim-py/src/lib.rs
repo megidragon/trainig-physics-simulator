@@ -3,6 +3,7 @@
 //! Cada llamada avanza **todos** los mundos: nunca se cruza la frontera mundo por mundo. Lo
 //! que sienten llega en un único arreglo de NumPy, que usa la memoria del simulador sin
 //! copiarla. Cómo instalarlo y cuánto cuesta está en `docs/investigacion/03-aprendizaje.md`.
+#![cfg(unix)]
 
 mod batch;
 
