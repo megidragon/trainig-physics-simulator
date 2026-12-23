@@ -6,13 +6,13 @@ Motor de simulación 3D por capas, pensado como campo de aprendizaje para redes 
 
 Cada fenómeno físico (suelo, agua, clima, química) es una capa independiente. Una simulación activa solo las que necesita, y las que no usa no consumen recursos.
 
-**Estado:** funciona en CPU, con la capa base y una primera capa de viento. Un panel permite iniciar experimentos, observarlos y guardar estados. Faltan el entrenamiento, el resto de las capas y NVIDIA: ver el [plan](docs/plan.md).
+**Estado:** funciona en CPU, con la capa base y las de viento, agua y arena. Un panel permite iniciar experimentos, observarlos y guardar estados. Faltan el entrenamiento, el resto de las capas y NVIDIA: ver el [plan](docs/plan.md).
 
 ![Panel con 16 cuadrúpedos en marcha](docs/imagenes/panel.webp)
 
 ## Qué hace hoy
 
-- Simula muchos mundos a la vez en CPU, con cuerpos articulados, contactos, fricción, viento y agua.
+- Simula muchos mundos a la vez en CPU, con cuerpos articulados, contactos, fricción, viento, agua y arena.
 - Permite tener varios experimentos abiertos, cada uno a su velocidad: cámara lenta, tiempo real, sin límite o tick a tick.
 - Guarda estados completos y continúa desde ellos con resultado idéntico, bit a bit.
 - Se conecta con un cerebro que vive en otro programa, y repite sus sesiones sin él.
@@ -71,6 +71,7 @@ La [guía de uso](docs/uso.md) explica el panel, los estados guardados, cómo li
 | Cerebro externo | Un humanoide movido por otro programa. Incluye uno de ejemplo en Python |
 | Llevar un cubo | Un brazo que toma un cubo y lo deja en una bandeja, una y otra vez, contando los aciertos |
 | Flotación y corriente | Tres esferas en el agua: una flota, otra queda suspendida y otra se hunde |
+| Objetos en la arena | Bolas y placas que se hunden según su peso y su ángulo, y una bola enterrada que sale sola al arrastrarla |
 | Brazo con músculos | Huesos y seis músculos que levantan una pesa |
 | Carro con péndulo, saltador, serpiente y pez | Cuerpos para entrenar, movidos con un ritmo fijo |
 

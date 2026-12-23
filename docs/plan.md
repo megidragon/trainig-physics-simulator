@@ -132,13 +132,13 @@ El humanoide puede resultar lento de entrenar solo en CPU. Si es así, se usa el
 
 ## Fase 5. Suelo
 
-- **S1:** fuerza resistiva, con fuerzas acotadas.
+- **S1:** fuerza resistiva, con fuerzas acotadas. **Hecho:** es la capa [`arena`](experimentos.md#capasarena), con sus [resultados y límites](investigacion/04-suelo.md#cómo-se-calcula).
 - **S2:** vóxeles dispersos con cohesión, compactación y humedad. Excavar, depositar y desmoronar.
 - Visualización de túneles y cortes del terreno.
 
 **Criterios de salida**
 
-- [ ] S1 reproduce las curvas publicadas de fuerza según profundidad y ángulo.
+- [x] S1 reproduce las curvas publicadas de fuerza según profundidad y ángulo.
 - [ ] Un montón de material seco forma un ángulo de reposo realista.
 - [ ] La masa total de suelo se conserva al excavar y depositar.
 - [ ] Un túnel en suelo cohesivo se mantiene, y en arena seca colapsa.

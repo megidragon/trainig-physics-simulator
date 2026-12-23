@@ -55,7 +55,6 @@ graph LR
     pendulo --> andar
     pendulo --> nadar
     modulos-codigo --> herramientas
-    suelo --> voxeles
     nvidia --> voxeles
     superficie --> clima
     andar --> humanoide
@@ -68,7 +67,7 @@ graph LR
     excavar --> ecosistema
     clima --> ecosistema
     classDef libre fill:#0f5b66,stroke:#0f5b66,color:#ffffff
-    class pendulo,superficie,kernels,quimica,suelo,modulos-codigo libre
+    class pendulo,superficie,kernels,quimica,modulos-codigo libre
 ```
 
 ## Nivel 1: se pueden tomar ya
@@ -82,7 +81,6 @@ No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a 
 | [`superficie`](#superficie) | Olas, corrientes y ver el agua | Con Vulkan | `clima`, `reacciones` |
 | [`kernels`](#kernels) | El mismo cálculo en CPU y en GPU | Con una GPU que tenga Vulkan | `nvidia-prueba` |
 | [`quimica`](#quimica) | Calor y reacciones, aislados | Cualquiera | `reacciones` |
-| [`suelo`](#suelo) | Fuerza que opone el suelo granular | Cualquiera | `voxeles` |
 | [`modulos-codigo`](#modulos-codigo) | Capas y medidores de otras personas | Cualquiera | `herramientas` |
 
 Están en orden de prioridad para el objetivo actual. Con un solo agente disponible, conviene empezar por arriba.
@@ -125,14 +123,6 @@ Difusión de calor y reacciones declaradas en archivos, como biblioteca probada 
 - **Terreno:** un crate nuevo, `crates/sim-chem`, y `docs/investigacion/07-quimica.md`.
 - **Terminada cuando** el calor coincide con la solución analítica en una dimensión, se conservan masa, átomos y energía en un recinto cerrado, una reacción mal balanceada impide cargar el archivo, y cada valor termodinámico cita su fuente primaria.
 
-### `suelo`
-
-La fuerza que opone un suelo granular a lo que se hunde o arrastra en él. Es el nivel S1 de la [fase 5](plan.md#fase-5-suelo), descrito en [Suelo](investigacion/04-suelo.md#fuerza-resistiva-lo-más-barato-que-funciona).
-
-- **Terreno:** un crate nuevo, `crates/sim-soil`, `sim-lab/tests/suelo.rs`, el experimento `12` y `docs/investigacion/04-suelo.md`.
-- **Qué cuidar:** no se excava nada todavía. Los túneles son de `voxeles`.
-- **Terminada cuando** reproduce las curvas publicadas de fuerza según la profundidad y el ángulo.
-
 ### `modulos-codigo`
 
 Capas, controles y medidores de otras personas, en WebAssembly: la etapa [M4](plan.md#módulos-y-conexiones). Importar cuerpos y experimentos ya funciona. El diseño está en los [contratos](modulos-contratos.md#código-por-tick-capas-controles-y-medidores).
@@ -166,7 +156,7 @@ El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
-| `voxeles` | Suelo que se excava, se deposita y se desmorona | `suelo`, `nvidia` | Un túnel en suelo cohesivo se mantiene y en arena seca colapsa, sin perder masa |
+| `voxeles` | Suelo que se excava, se deposita y se desmorona | `nvidia` | Un túnel en suelo cohesivo se mantiene y en arena seca colapsa, sin perder masa |
 
 ### Nivel 5
 
