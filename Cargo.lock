@@ -2926,6 +2926,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sim-env"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "sim-core",
+ "sim-lab",
+ "sim-rigid",
+]
+
+[[package]]
 name = "sim-lab"
 version = "0.1.0"
 dependencies = [
@@ -2968,6 +2978,7 @@ dependencies = [
  "numpy",
  "pyo3",
  "sim-core",
+ "sim-env",
  "sim-lab",
  "tempfile",
 ]
