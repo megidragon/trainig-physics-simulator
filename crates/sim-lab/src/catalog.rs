@@ -22,7 +22,8 @@ impl Catalog {
         controls.extend([sim_brain::brain(), sim_brain::replay()]);
         let mut meters = sim_core::builtin_meters();
         meters.extend(sim_tasks::meters());
-        Self { layers: vec![sim_air::wind()], controls, meters, library: Library::default() }
+        let layers = vec![sim_air::wind(), sim_water::water()];
+        Self { layers, controls, meters, library: Library::default() }
     }
 
     /// Los módulos que pueden usar los experimentos.

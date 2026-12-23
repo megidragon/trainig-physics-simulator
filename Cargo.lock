@@ -2939,6 +2939,7 @@ dependencies = [
  "sim-core",
  "sim-rigid",
  "sim-tasks",
+ "sim-water",
  "tempfile",
  "toml",
  "zip",
@@ -2990,6 +2991,16 @@ name = "sim-tasks"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "sim-core",
+]
+
+[[package]]
+name = "sim-water"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "glam",
+ "rayon",
  "sim-core",
 ]
 

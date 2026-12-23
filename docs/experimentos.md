@@ -173,6 +173,26 @@ Sin `usa`, es la capa que se llama igual que la sección. Las fuerzas de todas s
 
 Con velocidad cero, el aire igual frena lo que se mueve. Para simular en el vacío hay que quitar la sección.
 
+### `[capas.agua]`
+
+Una superficie horizontal separa el agua del aire. Solo la parte sumergida de cada forma desplaza agua. Si un cuerpo tiene la mitad de la densidad del agua, flota con la mitad de su volumen bajo la superficie.
+
+```toml
+[capas.agua]
+nivel = 1.4
+corriente = [0.25, 0.0, 0.0]
+```
+
+| Clave | Si falta | Significado |
+|---|---|---|
+| `nivel` | 0 | Altura de la superficie en metros sobre el eje z |
+| `corriente` | `[0, 0, 0]` | Velocidad uniforme del agua en m/s, en los ejes x, y, z |
+| `densidad` | 1000 | Densidad en kg/m³. Con cero se anulan las fuerzas del agua |
+| `arrastre` | 0,47 | Coeficiente de arrastre. Con cero solo queda el empuje de Arquímedes |
+| `gravedad` | 9,81 | Magnitud de la gravedad vertical en m/s². Si se cambia en el modelo, hay que poner aquí la misma magnitud |
+
+Usa esferas, elipsoides, cajas, cilindros o cápsulas visibles. Si dos formas se solapan se cuenta dos veces el volumen común. Evita activar también el fluido global de MuJoCo o compensar el peso con `gravcomp`, porque se sumarían los efectos. El visor todavía no dibuja el agua. Las marcas azules del ejemplo son fijas y corresponden al nivel de 1,4 m.
+
 ### `[medidas.<nombre>]`
 
 Un **medidor** calcula algo sobre lo que ocurre, sin tocar la física. Se ve en el panel y al terminar sin visor, y un [cerebro](cerebros.md) lo puede sentir como el canal `medida/<nombre>/…`.
@@ -315,6 +335,7 @@ El tick es parte del experimento: cambiarlo cambia los resultados. La velocidad 
 | `06-humanoide.toml` | Movimientos al azar: el punto de partida del aprendizaje | 21 |
 | `07-cerebro.toml` | Un humanoide movido por otro programa. Necesita [un cerebro](cerebros.md) en marcha | 21 |
 | `08-llevar.toml` | Un brazo que tiene que tomar un cubo y dejarlo en una bandeja, una y otra vez. También [necesita un cerebro](cerebros.md#una-tarea-llevar-un-cubo) | 11 |
+| `09-agua.toml` | Tres esferas en una corriente. Una flota, otra queda suspendida y la tercera se hunde | |
 | `11-musculos.toml` | Un brazo con huesos y músculos que levanta una pesa con un ritmo fijo | 6 |
 
 ![Tres pelotas de distinta masa llevadas por el viento](imagenes/viento.webp)
