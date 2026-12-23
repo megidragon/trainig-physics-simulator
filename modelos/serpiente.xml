@@ -1,0 +1,93 @@
+<!-- Cada eje gira libremente en su tramo. En sentido longitudinal los apoyos
+     ruedan, en sentido transversal tienen que vencer la fricción del suelo. -->
+<mujoco model="serpiente">
+  <option timestep="0.002" integrator="implicitfast" cone="elliptic"/>
+
+  <default>
+    <joint axis="0 0 1" range="-45 45" damping="0.1" armature="0.002"/>
+    <position kp="12" kv="0.48" ctrlrange="-0.75 0.75" forcerange="-4 4"/>
+    <default class="tramo">
+      <geom type="capsule" euler="0 90 0" size="0.046 0.06" mass="0.25" rgba="0.15 0.53 0.33 1"/>
+    </default>
+    <default class="rodillo">
+      <joint axis="0 1 0" limited="false" damping="0.0001" armature="0.00002"/>
+      <geom type="sphere" size="0.03" mass="0.025" friction="1.2 0.005 0.0001" rgba="0.19 0.22 0.23 1"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <geom name="suelo" type="plane" size="0 0 0.1" rgba="0.55 0.60 0.58 1"/>
+    <body name="cabeza" childclass="tramo" pos="0 0 0.08">
+      <freejoint/>
+      <geom rgba="0.88 0.64 0.15 1"/>
+      <body name="eje0" pos="0 0 -0.048" childclass="rodillo">
+        <joint name="rodadura0"/>
+        <geom pos="0 0.043 0"/>
+        <geom pos="0 -0.043 0"/>
+      </body>
+      <body name="tramo1" pos="-0.19 0 0">
+        <joint name="giro1" pos="0.095 0 0"/>
+        <geom/>
+        <body name="eje1" pos="0 0 -0.048" childclass="rodillo">
+          <joint name="rodadura1"/>
+          <geom pos="0 0.043 0"/>
+          <geom pos="0 -0.043 0"/>
+        </body>
+        <body name="tramo2" pos="-0.19 0 0">
+          <joint name="giro2" pos="0.095 0 0"/>
+          <geom rgba="0.42 0.68 0.26 1"/>
+          <body name="eje2" pos="0 0 -0.048" childclass="rodillo">
+            <joint name="rodadura2"/>
+            <geom pos="0 0.043 0"/>
+            <geom pos="0 -0.043 0"/>
+          </body>
+          <body name="tramo3" pos="-0.19 0 0">
+            <joint name="giro3" pos="0.095 0 0"/>
+            <geom/>
+            <body name="eje3" pos="0 0 -0.048" childclass="rodillo">
+              <joint name="rodadura3"/>
+              <geom pos="0 0.043 0"/>
+              <geom pos="0 -0.043 0"/>
+            </body>
+            <body name="tramo4" pos="-0.19 0 0">
+              <joint name="giro4" pos="0.095 0 0"/>
+              <geom rgba="0.42 0.68 0.26 1"/>
+              <body name="eje4" pos="0 0 -0.048" childclass="rodillo">
+                <joint name="rodadura4"/>
+                <geom pos="0 0.043 0"/>
+                <geom pos="0 -0.043 0"/>
+              </body>
+              <body name="tramo5" pos="-0.19 0 0">
+                <joint name="giro5" pos="0.095 0 0"/>
+                <geom/>
+                <body name="eje5" pos="0 0 -0.048" childclass="rodillo">
+                  <joint name="rodadura5"/>
+                  <geom pos="0 0.043 0"/>
+                  <geom pos="0 -0.043 0"/>
+                </body>
+                <body name="tramo6" pos="-0.19 0 0">
+                  <joint name="giro6" pos="0.095 0 0"/>
+                  <geom rgba="0.42 0.68 0.26 1"/>
+                  <body name="eje6" pos="0 0 -0.048" childclass="rodillo">
+                    <joint name="rodadura6"/>
+                    <geom pos="0 0.043 0"/>
+                    <geom pos="0 -0.043 0"/>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <position name="giro1" joint="giro1"/>
+    <position name="giro2" joint="giro2"/>
+    <position name="giro3" joint="giro3"/>
+    <position name="giro4" joint="giro4"/>
+    <position name="giro5" joint="giro5"/>
+    <position name="giro6" joint="giro6"/>
+  </actuator>
+</mujoco>
