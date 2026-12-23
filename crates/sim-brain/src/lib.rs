@@ -5,6 +5,7 @@
 //! de uno y otro. El protocolo completo está en `docs/cerebros.md`.
 
 mod brain;
+mod eye;
 mod link;
 mod nerves;
 mod recording;
