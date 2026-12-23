@@ -337,6 +337,10 @@ El tick es parte del experimento: cambiarlo cambia los resultados. La velocidad 
 | `08-llevar.toml` | Un brazo que tiene que tomar un cubo y dejarlo en una bandeja, una y otra vez. También [necesita un cerebro](cerebros.md#una-tarea-llevar-un-cubo) | 11 |
 | `09-agua.toml` | Tres esferas en una corriente. Una flota, otra queda suspendida y la tercera se hunde | |
 | `11-musculos.toml` | Un brazo con huesos y músculos que levanta una pesa con un ritmo fijo | 6 |
+| `13-carro.toml` | Un péndulo casi vertical sobre un carro que va y viene | 1 |
+| `14-saltador.toml` | Una pata que se recoge y se estira para saltar | 2 |
+| `15-serpiente.toml` | Una onda recorre el cuerpo, que avanza sobre rodillos | 6 |
+| `16-pez.toml` | Un pez sumergido que avanza con la cola. Usa el agua de MuJoCo, no la capa | 3 |
 
 ![Tres pelotas de distinta masa llevadas por el viento](imagenes/viento.webp)
 

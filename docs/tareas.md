@@ -8,7 +8,7 @@ Trabajo que cada persona o agente puede tomar por su cuenta, ordenado por lo que
 - [Nivel 1: se pueden tomar ya](#nivel-1-se-pueden-tomar-ya)
 - [Niveles 2 a 6: esperan a otras](#niveles-2-a-6-esperan-a-otras)
 
-**El camino más corto a que un cerebro recoja y mueva un objeto** es [`entrenar-cubo`](#entrenar-cubo). El cerebro real [ya está conectado](investigacion/09-cerebro-real.md), y lo que más le falta es un cuerpo como el suyo: [`cuerpo-humano`](#cuerpo-humano).
+**El camino más corto a que un cerebro recoja y mueva un objeto** es [`entrenar-cubo`](#entrenar-cubo). El cerebro real [ya está conectado](investigacion/09-cerebro-real.md), y tiene un [cuerpo como el suyo](../cuerpo-humano/README.md), con escenas para aprender por pasos.
 
 ## Cómo tomar una tarea
 
@@ -47,18 +47,14 @@ Una tarea de los niveles 2 a 6 se puede empezar cuando todas las que espera ya e
 
 ## Mapa de dependencias
 
-Cada flecha va de lo que hace falta primero a lo que depende de ello. La de `nvidia` a `humanoide` es una ayuda, no una obligación. En color, las que se pueden tomar ya. `ci`, `cuerpo-humano` y `entrenar-cubo` no aparecen porque no esperan a ninguna ni condicionan a otra.
+Cada flecha va de lo que hace falta primero a lo que depende de ello. La de `nvidia` a `humanoide` es una ayuda, no una obligación. En color, las que se pueden tomar ya. `entrenar-cubo` no aparece porque no espera a ninguna ni condiciona a otra.
 
 ```mermaid
 graph LR
     kernels --> nvidia-prueba --> nvidia
     entornos --> pendulo
-    criaturas --> andar
     pendulo --> andar
     pendulo --> nadar
-    criaturas --> nadar
-    agua --> nadar
-    agua --> superficie
     modulos-codigo --> herramientas
     suelo --> voxeles
     nvidia --> voxeles
@@ -74,7 +70,7 @@ graph LR
     excavar --> ecosistema
     clima --> ecosistema
     classDef libre fill:#0f5b66,stroke:#0f5b66,color:#ffffff
-    class entornos,criaturas,agua,kernels,viento,quimica,suelo,modulos-codigo libre
+    class entornos,superficie,kernels,viento,quimica,suelo,modulos-codigo libre
 ```
 
 ## Nivel 1: se pueden tomar ya
@@ -83,12 +79,9 @@ No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a 
 
 | Código | Tarea | Equipo | Abre paso a |
 |---|---|---|---|
-| [`cuerpo-humano`](#cuerpo-humano) | Un cuerpo humano con músculos, como módulo | Con Vulkan | |
 | [`entrenar-cubo`](#entrenar-cubo) | Enseñar al cerebro a llevar el cubo | Donde esté ese cerebro. Mejor con NVIDIA | |
 | [`entornos`](#entornos) | Recompensas y reinicios para entrenar desde Python | Cualquiera | `pendulo` |
-| [`ci`](#ci) | Pruebas automáticas en GitHub | Cualquiera | |
-| [`criaturas`](#criaturas) | Cuerpos nuevos para entrenar | Cualquiera | `andar`, `nadar` |
-| [`agua`](#agua) | Capa de agua | Cualquiera | `nadar`, `superficie` |
+| [`superficie`](#superficie) | Olas, corrientes y ver el agua | Con Vulkan | `clima`, `reacciones` |
 | [`kernels`](#kernels) | El mismo cálculo en CPU y en GPU | Con una GPU que tenga Vulkan | `nvidia-prueba` |
 | [`viento`](#viento) | Turbulencia y ráfagas | Cualquiera | `clima` |
 | [`quimica`](#quimica) | Calor y reacciones, aislados | Cualquiera | `reacciones` |
@@ -97,17 +90,9 @@ No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a 
 
 Están en orden de prioridad para el objetivo actual. Con un solo agente disponible, conviene empezar por arriba.
 
-### `cuerpo-humano`
-
-Un cuerpo humano con músculos, importado como [módulo](modulos.md). El visor ya dibuja huesos y músculos. El punto de partida sugerido está en [Módulos](modulos.md#conectar-un-cerebro-externo).
-
-- **Terreno:** un repositorio o una carpeta propia para el módulo, y su mención en los documentos de módulos.
-- **Qué cuidar:** la licencia del modelo de origen viaja con él, y sus archivos no salen de la carpeta del módulo.
-- **Terminada cuando** se importa, se simula, se ve y tiene sus nervios escritos.
-
 ### `entrenar-cubo`
 
-Enseñar a human-brain-little a llevar el cubo, de lo fácil a lo difícil: acercar la mano, agarrar, llevar. Antes conviene leer [qué falta para poder enseñarle](investigacion/09-cerebro-real.md#qué-falta-para-poder-enseñarle).
+Enseñar a human-brain-little a llevar el cubo, de lo fácil a lo difícil: acercar la mano, agarrar, llevar. Hay dos cuerpos para hacerlo: el brazo de «Llevar un cubo» y el [cuerpo humano](../cuerpo-humano/README.md), que tiene los músculos de ese cerebro. Antes conviene leer [qué hacía falta para enseñarle](investigacion/09-cerebro-real.md#qué-falta-para-poder-enseñarle).
 
 - **Terreno:** un documento nuevo en `docs/investigacion/`, con lo observado. No se modifica el proyecto del cerebro.
 - **Qué cuidar:** comparar siempre con el brazo sin cerebro. Solo con descolgarse, ya acerca la mano al cubo.
@@ -121,29 +106,13 @@ Lo que necesita un entrenador: qué siente y qué ordena, recompensas y reinicio
 - **Qué cuidar:** el simulador no reinicia un mundo sin avisar a quien aprende. Leer canales sueltos sin pasar por un medidor [necesita un cambio en el núcleo](investigacion/03-aprendizaje.md#qué-le-falta-al-núcleo), que decide quien coordina.
 - **Terminada cuando** miles de mundos terminan y reinician por separado, y se distingue el fracaso del corte por tiempo.
 
-### `ci`
+### `superficie`
 
-Que GitHub compile y pruebe cada cambio. Es lo que falta para cerrar la fase 1.
+Olas y corrientes que cambian según el lugar, y ver el agua en el panel. Es el nivel A1 de la [fase 4](plan.md#fase-4-agua). La [capa de agua](investigacion/05-agua.md#a0) ya tiene flotación, arrastre y una corriente uniforme, con la superficie plana.
 
-- **Terreno:** `.github/`, una sección en `docs/desarrollo.md` y la insignia de estado en el README.
-- **Qué cuidar:** las pruebas del panel necesitan Vulkan, que en GitHub se puede dar por software. Dos pruebas miden tiempo real y pueden fallar en un equipo cargado: se corrigen sin aflojar lo que comprueban.
-- **Terminada cuando** una ejecución completa pasa con formato, clippy, pruebas y documentación.
-
-### `criaturas`
-
-Los cuerpos que faltan para la [fase 2](plan.md#fase-2-primeras-criaturas): carro con péndulo, saltador, serpiente y pez. Sin red neuronal, movidos con un ritmo fijo.
-
-- **Terreno:** `modelos/` y los experimentos `13` a `16`.
-- **Qué cuidar:** la serpiente necesita distinta fricción según la dirección. Un modelo que venga de otro lado conserva su licencia dentro del archivo.
-- **Terminada cuando** cada uno aguanta 60 segundos con 16 mundos sin valores inválidos, y pasan las pruebas de reproducibilidad, que los recorren solas.
-
-### `agua`
-
-Flotación, arrastre y corriente, con una superficie plana. Es el comienzo de la [fase 4](plan.md#fase-4-agua), con el modelo elegido en [Agua](investigacion/05-agua.md#a0).
-
-- **Terreno:** un crate nuevo, `crates/sim-water`, `sim-lab/tests/agua.rs`, un modelo, el experimento `09` y `docs/investigacion/05-agua.md`.
-- **Qué cuidar:** la flotación sale del volumen sumergido, también a medio hundir. Las fuerzas se acotan, como en el viento.
-- **Terminada cuando** un cuerpo flota a la altura que predice Arquímedes, una esfera se hunde a la velocidad teórica, y un cuerpo liviano soltado bajo el agua no gana energía.
+- **Terreno:** `crates/sim-water`, el dibujo del agua en `sim-panel`, `sim-lab/tests/agua.rs`, el experimento `17` y `docs/investigacion/05-agua.md`.
+- **Qué cuidar:** sin olas, el resultado tiene que ser idéntico al actual, y los estados guardados tienen que seguir abriéndose. Mirar no cambia la simulación.
+- **Terminada cuando** un cuerpo flota sobre una ola, y el panel la dibuja.
 
 ### `kernels`
 
@@ -194,16 +163,15 @@ El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son
 | `pendulo` | Entrenador en Python, y un péndulo que aprende a equilibrarse | `entornos` | Se resuelve en CPU. Valida todo el circuito de entrenamiento |
 | `nvidia-prueba` | [P3](plan.md#p3-capa-base-en-nvidia): el humanoide en dos motores de NVIDIA. **Necesita NVIDIA** | `kernels` | Al menos un candidato comparte memoria sin pasar por la CPU, y se cierra la decisión [D4](decisiones.md#d4-backend-nvidia-de-la-capa-base) |
 | `herramientas` | Importadores, exportadores y lo que ve cada ojo, etapa [M5](plan.md#módulos-y-conexiones) | `modulos-codigo` | Alguien que no conoce el proyecto crea una capa siguiendo solo la documentación |
-| `superficie` | Superficie del agua con olas y corrientes, y verla en el panel | `agua` | Un cuerpo flota sobre una ola, y el panel la dibuja |
+| `clima` | Temperatura, humedad y lluvia por mundo | `viento`, `superficie` | La lluvia alimenta el agua. Que humedezca el suelo se comprueba después de `voxeles` |
 
 ### Nivel 3
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
-| `andar` | El cuadrúpedo camina y la serpiente avanza, con redes entrenadas | `pendulo`, `criaturas` | El cuadrúpedo va hacia donde se le pide 20 segundos sin caerse |
-| `nadar` | Un pez aprende a llegar a un objetivo | `pendulo`, `criaturas`, `agua` | Lo alcanza en al menos el 90 % de los intentos |
+| `andar` | El cuadrúpedo camina y la serpiente avanza, con redes entrenadas | `pendulo` | El cuadrúpedo va hacia donde se le pide 20 segundos sin caerse |
+| `nadar` | Un pez aprende a llegar a un objetivo | `pendulo` | Lo alcanza en al menos el 90 % de los intentos |
 | `nvidia` | La [fase 3](plan.md#fase-3-backend-nvidia): la misma escena en CPU y en NVIDIA. **Necesita NVIDIA** | `nvidia-prueba` | Se cumplen los criterios de esa fase |
-| `clima` | Temperatura, humedad y lluvia por mundo | `viento`, `superficie` | La lluvia alimenta el agua. Que humedezca el suelo se comprueba después de `voxeles` |
 
 ### Nivel 4
 
