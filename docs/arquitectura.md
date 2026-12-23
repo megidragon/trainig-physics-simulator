@@ -55,6 +55,7 @@ Las flechas indican "es usado por". Cada recuadro es un crate de un mismo worksp
 
 - `sim-compute` es el único que conoce CubeCL. Si hay que reemplazarlo, el cambio queda contenido ahí.
 - `sim-lab` es el único que elige el backend de la capa base. El panel y la línea de comandos no saben cuál es.
+- `sim-py` usa `sim-lab` directamente hasta que exista `sim-env`.
 - `sim-panel` es el único que conoce la interfaz y el motor gráfico, para que sus dependencias no condicionen al resto. Entrenar en un servidor no requiere compilarlo.
 
 ## Capas y niveles de fidelidad

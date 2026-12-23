@@ -8,7 +8,7 @@ Trabajo que cada persona o agente puede tomar por su cuenta, ordenado por lo que
 - [Nivel 1: se pueden tomar ya](#nivel-1-se-pueden-tomar-ya)
 - [Niveles 2 a 6: esperan a otras](#niveles-2-a-6-esperan-a-otras)
 
-**El camino más corto a que un cerebro recoja y mueva un objeto** es [`cerebro-real`](#cerebro-real), y después `entrenar-cubo`.
+**El camino más corto a que un cerebro recoja y mueva un objeto** es [`entrenar-cubo`](#entrenar-cubo). El cerebro real [ya está conectado](investigacion/09-cerebro-real.md), y lo que más le falta es un cuerpo como el suyo: [`cuerpo-humano`](#cuerpo-humano).
 
 ## Cómo tomar una tarea
 
@@ -47,12 +47,10 @@ Una tarea de los niveles 2 a 6 se puede empezar cuando todas las que espera ya e
 
 ## Mapa de dependencias
 
-Cada flecha va de lo que hace falta primero a lo que depende de ello. La de `nvidia` a `humanoide` es una ayuda, no una obligación. En color, las que se pueden tomar ya. `ci`, `combinar` y `cuerpo-humano` no aparecen porque no esperan a ninguna ni condicionan a otra.
+Cada flecha va de lo que hace falta primero a lo que depende de ello. La de `nvidia` a `humanoide` es una ayuda, no una obligación. En color, las que se pueden tomar ya. `ci`, `cuerpo-humano` y `entrenar-cubo` no aparecen porque no esperan a ninguna ni condicionan a otra.
 
 ```mermaid
 graph LR
-    cerebro-real --> entrenar-cubo
-    python --> entornos
     kernels --> nvidia-prueba --> nvidia
     entornos --> pendulo
     criaturas --> andar
@@ -76,7 +74,7 @@ graph LR
     excavar --> ecosistema
     clima --> ecosistema
     classDef libre fill:#0f5b66,stroke:#0f5b66,color:#ffffff
-    class cerebro-real,python,criaturas,agua,kernels,viento,quimica,suelo,modulos-codigo libre
+    class entornos,criaturas,agua,kernels,viento,quimica,suelo,modulos-codigo libre
 ```
 
 ## Nivel 1: se pueden tomar ya
@@ -85,10 +83,9 @@ No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a 
 
 | Código | Tarea | Equipo | Abre paso a |
 |---|---|---|---|
-| [`cerebro-real`](#cerebro-real) | Conectar human-brain-little de verdad | Donde esté ese cerebro. Mejor con NVIDIA | `entrenar-cubo` |
-| [`python`](#python) | Controlar el simulador desde Python | Cualquiera | `entornos` |
 | [`cuerpo-humano`](#cuerpo-humano) | Un cuerpo humano con músculos, como módulo | Con Vulkan | |
-| [`combinar`](#combinar) | Unir varios modelos en una escena | Cualquiera | |
+| [`entrenar-cubo`](#entrenar-cubo) | Enseñar al cerebro a llevar el cubo | Donde esté ese cerebro. Mejor con NVIDIA | |
+| [`entornos`](#entornos) | Recompensas y reinicios para entrenar desde Python | Cualquiera | `pendulo` |
 | [`ci`](#ci) | Pruebas automáticas en GitHub | Cualquiera | |
 | [`criaturas`](#criaturas) | Cuerpos nuevos para entrenar | Cualquiera | `andar`, `nadar` |
 | [`agua`](#agua) | Capa de agua | Cualquiera | `nadar`, `superficie` |
@@ -100,21 +97,6 @@ No esperan a nadie y trabajan en carpetas distintas, así que pueden ir todas a 
 
 Están en orden de prioridad para el objetivo actual. Con un solo agente disponible, conviene empezar por arriba.
 
-### `cerebro-real`
-
-Conectar [human-brain-little](cerebros.md#con-human-brain-little) y ajustar la traducción a lo que se observe. Hasta ahora solo se probó con cerebros de ensayo.
-
-- **Terreno:** `nervios/` y un documento nuevo, `docs/investigacion/09-cerebro-real.md`, con lo observado. No se modifica el proyecto del cerebro.
-- **Qué mirar:** que acepte cada campo, que no le moleste el aviso `empieza` de cada intento, el signo de cada articulación, cuánto tarda cada turno, y qué hace el brazo en «Llevar un cubo».
-- **Terminada cuando** mueve el humanoide y el brazo durante 60 segundos cada uno, y repetir las dos grabaciones sin él da el mismo resultado bit a bit.
-
-### `python`
-
-La prueba [P4](plan.md#p4-puente-con-python): avanzar todos los mundos desde Python y leer lo que sienten sin copiar los datos. Contexto en [Aprendizaje](investigacion/03-aprendizaje.md#interfaz).
-
-- **Terreno:** un crate nuevo, `crates/sim-py`, y `docs/investigacion/03-aprendizaje.md`. Sin recompensas ni reinicios: eso es de `entornos`.
-- **Terminada cuando** el puente consume menos del 5 % del tiempo de un paso con 1024 mundos, y el resultado es idéntico al de la consola.
-
 ### `cuerpo-humano`
 
 Un cuerpo humano con músculos, importado como [módulo](modulos.md). El visor ya dibuja huesos y músculos. El punto de partida sugerido está en [Módulos](modulos.md#conectar-un-cerebro-externo).
@@ -123,13 +105,21 @@ Un cuerpo humano con músculos, importado como [módulo](modulos.md). El visor y
 - **Qué cuidar:** la licencia del modelo de origen viaja con él, y sus archivos no salen de la carpeta del módulo.
 - **Terminada cuando** se importa, se simula, se ve y tiene sus nervios escritos.
 
-### `combinar`
+### `entrenar-cubo`
 
-Unir en una escena una criatura, el terreno de otra persona y objetos propios, con `[[agrega]]`. El diseño está en [Combinar modelos](modulos.md#combinar-modelos).
+Enseñar a human-brain-little a llevar el cubo, de lo fácil a lo difícil: acercar la mano, agarrar, llevar. Antes conviene leer [qué falta para poder enseñarle](investigacion/09-cerebro-real.md#qué-falta-para-poder-enseñarle).
 
-- **Terreno:** `sim-rigid`, `sim-lab/src/experiment.rs` y su sección en los documentos de módulos y experimentos.
-- **Qué cuidar:** los nombres de cada pieza no chocan entre sí, y un experimento sin `[[agrega]]` da el mismo resultado que hoy, bit a bit.
-- **Terminada cuando** el cuerpo de un módulo y el escenario de otro se simulan juntos, y el estado guardado se abre sin ninguno de los dos.
+- **Terreno:** un documento nuevo en `docs/investigacion/`, con lo observado. No se modifica el proyecto del cerebro.
+- **Qué cuidar:** comparar siempre con el brazo sin cerebro. Solo con descolgarse, ya acerca la mano al cubo.
+- **Terminada cuando** se publica la curva de aciertos, mejore o no. Nadie sabe todavía si lo aprende.
+
+### `entornos`
+
+Lo que necesita un entrenador: qué siente y qué ordena, recompensas y reinicio por mundo, con masa y fricción distintas en cada uno. Se apoya en el [módulo de Python](investigacion/03-aprendizaje.md#usar-el-módulo), que ya avanza todos los mundos.
+
+- **Terreno:** un crate nuevo, `crates/sim-env`, `crates/sim-py` y `docs/investigacion/03-aprendizaje.md`.
+- **Qué cuidar:** el simulador no reinicia un mundo sin avisar a quien aprende. Leer canales sueltos sin pasar por un medidor [necesita un cambio en el núcleo](investigacion/03-aprendizaje.md#qué-le-falta-al-núcleo), que decide quien coordina.
+- **Terminada cuando** miles de mundos terminan y reinician por separado, y se distingue el fracaso del corte por tiempo.
 
 ### `ci`
 
@@ -201,8 +191,7 @@ El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
-| `entrenar-cubo` | Enseñar al cerebro a llevar el cubo, de lo fácil a lo difícil: acercar la mano, agarrar, llevar | `cerebro-real` | Se publica la curva de aciertos, mejore o no. Nadie sabe todavía si lo aprende |
-| `entornos` | `sim-env`: sentidos, órdenes, recompensas y reinicio por mundo. Masa y fricción distintas en cada uno | `python` | Miles de mundos terminan y reinician por separado, y se distingue el fracaso del corte por tiempo |
+| `pendulo` | Entrenador en Python, y un péndulo que aprende a equilibrarse | `entornos` | Se resuelve en CPU. Valida todo el circuito de entrenamiento |
 | `nvidia-prueba` | [P3](plan.md#p3-capa-base-en-nvidia): el humanoide en dos motores de NVIDIA. **Necesita NVIDIA** | `kernels` | Al menos un candidato comparte memoria sin pasar por la CPU, y se cierra la decisión [D4](decisiones.md#d4-backend-nvidia-de-la-capa-base) |
 | `herramientas` | Importadores, exportadores y lo que ve cada ojo, etapa [M5](plan.md#módulos-y-conexiones) | `modulos-codigo` | Alguien que no conoce el proyecto crea una capa siguiendo solo la documentación |
 | `superficie` | Superficie del agua con olas y corrientes, y verla en el panel | `agua` | Un cuerpo flota sobre una ola, y el panel la dibuja |
@@ -211,7 +200,8 @@ El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
-| `pendulo` | Entrenador en Python, y un péndulo que aprende a equilibrarse | `entornos` | Se resuelve en CPU. Valida todo el circuito de entrenamiento |
+| `andar` | El cuadrúpedo camina y la serpiente avanza, con redes entrenadas | `pendulo`, `criaturas` | El cuadrúpedo va hacia donde se le pide 20 segundos sin caerse |
+| `nadar` | Un pez aprende a llegar a un objetivo | `pendulo`, `criaturas`, `agua` | Lo alcanza en al menos el 90 % de los intentos |
 | `nvidia` | La [fase 3](plan.md#fase-3-backend-nvidia): la misma escena en CPU y en NVIDIA. **Necesita NVIDIA** | `nvidia-prueba` | Se cumplen los criterios de esa fase |
 | `clima` | Temperatura, humedad y lluvia por mundo | `viento`, `superficie` | La lluvia alimenta el agua. Que humedezca el suelo se comprueba después de `voxeles` |
 
@@ -219,15 +209,13 @@ El nivel dice cuántos pasos hay por delante. Dentro de cada uno, las tareas son
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
-| `andar` | El cuadrúpedo camina y la serpiente avanza, con redes entrenadas | `pendulo`, `criaturas` | El cuadrúpedo va hacia donde se le pide 20 segundos sin caerse |
-| `nadar` | Un pez aprende a llegar a un objetivo | `pendulo`, `criaturas`, `agua` | Lo alcanza en al menos el 90 % de los intentos |
+| `humanoide` | El humanoide aprende a caminar | `andar`. `nvidia` no es imprescindible, pero en CPU puede ser muy lento | Camina 10 metros |
 | `voxeles` | Suelo que se excava, se deposita y se desmorona | `suelo`, `nvidia` | Un túnel en suelo cohesivo se mantiene y en arena seca colapsa, sin perder masa |
 
 ### Nivel 5
 
 | Código | Tarea | Espera a | Terminada cuando |
 |---|---|---|---|
-| `humanoide` | El humanoide aprende a caminar | `andar`. `nvidia` no es imprescindible, pero en CPU puede ser muy lento | Camina 10 metros |
 | `excavar` | Una lombriz y un topo aprenden a abrir túneles | `pendulo`, `voxeles` | La lombriz avanza anclándose y deja un túnel |
 | `reacciones` | Fuego, cambios de fase, y sodio con agua dentro de una escena | `quimica`, `superficie`, `voxeles` | Se cumplen los criterios de la [fase 7](plan.md#fase-7-química) |
 

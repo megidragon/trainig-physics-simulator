@@ -45,6 +45,7 @@ taskset -c 0-7 cargo test --release --workspace -j 8
 | `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra módulos, estados y el límite de CPU | `experiment.rs`, `modules.rs`, `library.rs`, `session.rs`, `states.rs`, `machine.rs` |
 | `sim-panel` | Ventana, controles y visor 3D. Ejecutable `simulador` | `app.rs`, `form.rs`, `modules.rs`, `viewport.rs`, `render.rs`, `theme.rs` |
 | `sim-cli` | Ejecución sin visor. Ejecutable `simulador-cli` | `main.rs` |
+| `sim-py` | El simulador [desde Python](investigacion/03-aprendizaje.md#usar-el-módulo). Solo en Linux | `lib.rs`, `batch.rs` |
 
 Cada crate depende solo de los anteriores en la tabla. `sim-lab` es el único que sabe qué motor y qué capas existen.
 
@@ -135,6 +136,7 @@ Lo que habrá que resolver:
 | `sim-lab/tests/catalogo.rs` | Mensajes de error de capas, medidores y controles, la misma capa dos veces, capas agregadas desde fuera y con memoria, configuración de los estados antiguos |
 | `sim-lab/tests/combinar.rs` | Una criatura y un escenario de dos módulos en la misma escena, y su estado sin ninguno. Una pieza agregada se mueve igual que sola, y lo que nombra es siempre suyo |
 | `sim-lab/tests/equipo.rs` | Límite de CPU. Solo en Linux |
+| `sim-py/tests/python.rs` | Desde Python se llega al mismo resultado, bit a bit, y los datos no se copian. Solo en Linux, y con NumPy: si falta, avisa y no comprueba nada |
 | `sim-panel`, dentro del código | Cámara, mallas, sombras y formato de números |
 | `sim-panel/tests/panel.rs` | El panel de punta a punta, con clics simulados y sin abrir ventanas. Necesita Vulkan |
 
@@ -171,6 +173,8 @@ Archivos `.simestado`, con los números en little-endian:
 | `base` | Estado de todos los mundos en f64, una fila por mundo |
 | `capa.<nombre>` | Lo que devuelva `save` de cada capa. Vacía si no tiene estado |
 | `control` | Lo mismo, del control. Falta si no recuerda nada. La de un cerebro es una línea JSON con el turno en curso, y las órdenes grabadas en f32 |
+
+MuJoCo anota en `modelo` la ruta de cada malla, tal como se escribió. Por eso el mismo experimento abierto con otra ruta da una sección distinta, aunque simule igual. Si se abre con una ruta completa, quien reciba el estado puede leerla.
 
 Los datos del laboratorio son el nombre, la configuración completa del experimento, la versión de MuJoCo y la fecha.
 
