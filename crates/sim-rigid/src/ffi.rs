@@ -1,4 +1,4 @@
-//! Declaraciones de `csrc/bridge.c` y de la API por lotes de MuJoCo (`mjbatch.h`).
+//! Declaraciones de `csrc/` y de la API por lotes de MuJoCo (`mjbatch.h`).
 
 use std::ffi::{c_char, c_int, c_void};
 
@@ -8,7 +8,7 @@ macro_rules! opaque {
         pub struct $name { _private: [u8; 0] }
     )*};
 }
-opaque!(Model, Batch, Data);
+opaque!(Model, Batch, Data, Spec);
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -139,6 +139,20 @@ unsafe extern "C" {
     pub fn sb_view_new(m: *const Model) -> *mut Data;
     pub fn sb_view_free(d: *mut Data);
     pub fn sb_view_update(b: *mut Batch, world: c_int, d: *mut Data, out: *mut View);
+
+    pub fn sb_spec_load(path: *const c_char, error: *mut c_char, size: c_int) -> *mut Spec;
+    pub fn sb_spec_free(s: *mut Spec);
+    pub fn sb_spec_error(s: *mut Spec) -> *const c_char;
+    pub fn sb_spec_compile(s: *mut Spec) -> *mut Model;
+    pub fn sb_spec_has_bodies(s: *mut Spec) -> c_int;
+    pub fn sb_spec_needed(s: *mut Spec) -> *const c_char;
+    pub fn sb_spec_clear_world(s: *mut Spec) -> c_int;
+    pub fn sb_spec_attach(
+        parent: *mut Spec,
+        child: *mut Spec,
+        prefix: *const c_char,
+        pos: *const f64,
+    ) -> c_int;
 
     pub fn mjb_deleteBatch(b: *mut Batch);
     pub fn mjb_state(b: *mut Batch) -> *mut f64;

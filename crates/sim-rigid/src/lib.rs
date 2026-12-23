@@ -6,6 +6,9 @@
 //! límite de CPU de `sim-lab`.
 
 mod ffi;
+mod scene;
+
+pub use scene::Added;
 
 use std::{
     ffi::{CStr, CString, c_char, c_int},

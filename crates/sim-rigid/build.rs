@@ -5,7 +5,7 @@ fn main() {
         PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../vendor/mujoco");
     let root = env::var_os("MUJOCO_DIR").map_or(default, PathBuf::from);
     println!("cargo:rerun-if-env-changed=MUJOCO_DIR");
-    println!("cargo:rerun-if-changed=csrc/bridge.c");
+    println!("cargo:rerun-if-changed=csrc");
     println!("cargo:rerun-if-changed={}", root.join("VERSION").display());
 
     let Ok(root) = root.canonicalize() else {
@@ -13,6 +13,7 @@ fn main() {
     };
     cc::Build::new()
         .file("csrc/bridge.c")
+        .file("csrc/scene.c")
         .include(root.join("include"))
         .warnings(true)
         .compile("sim_rigid_bridge");
