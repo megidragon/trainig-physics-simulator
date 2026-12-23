@@ -42,7 +42,8 @@ taskset -c 0-7 cargo test --release --workspace -j 8
 | `sim-core` | Contratos y reglas: mundos, tiempo, capas, controles, canales, medidores, estados. No conoce MuJoCo ni el panel | `simulation.rs`, `layer.rs`, `control.rs`, `channel.rs`, `meter.rs`, `rigid.rs`, `snapshot.rs` |
 | `sim-rigid` | Capa base con MuJoCo, detrás del contrato `RigidBackend` | `lib.rs`, `mesh.rs`, `csrc/bridge.c` |
 | `sim-air` | Capa de viento | `lib.rs` |
-| `sim-brain` | Conexión con un cerebro externo, archivo de nervios y grabaciones | `brain.rs`, `link.rs`, `nerves.rs`, `recording.rs` |
+| `sim-brain` | Conexión con un cerebro externo, archivo de nervios, vista y grabaciones | `brain.rs`, `link.rs`, `nerves.rs`, `eye.rs`, `recording.rs` |
+| `sim-tasks` | Medidores de tareas: llegar, mantenerse erguido, mirar y sostener | `lib.rs` |
 | `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra módulos, estados y el límite de CPU | `experiment.rs`, `modules.rs`, `library.rs`, `session.rs`, `states.rs`, `machine.rs` |
 | `sim-panel` | Ventana, controles y visor 3D. Ejecutable `simulador` | `app.rs`, `form.rs`, `modules.rs`, `viewport.rs`, `render.rs`, `theme.rs` |
 | `sim-cli` | Ejecución sin visor. Ejecutable `simulador-cli` | `main.rs` |
@@ -128,7 +129,8 @@ Lo que habrá que resolver:
 | `sim-core`, dentro del código | Descripción y validación de los parámetros, distribución del azar, ida y vuelta de los estados, detección de cualquier byte dañado, ejemplo de capa |
 | `sim-rigid/tests/fuerzas.rs` | Cada mundo recibe su fuerza, las velocidades coinciden con el movimiento, errores claros |
 | `sim-rigid/tests/canales.rs` | Lo que se siente coincide con el movimiento, la gravedad y el peso, y leerlo no cambia ni un bit. Reiniciar un mundo no toca los demás |
-| `sim-brain`, dentro del código | Traducción de los nervios y mensajes de error |
+| `sim-brain`, dentro del código | Traducción de los nervios, dónde ve un ojo cada cosa y mensajes de error |
+| `sim-tasks`, dentro del código | Que cada medidor distinga lo logrado de lo casi logrado, y los lados |
 | `sim-lab/tests/cerebro.rs` | Con un cerebro de ensayo: un minuto repetido bit a bit, lentitud, cortes, estados a mitad de un turno, sesiones que no se traban. Que medir no cambia nada y llega al cerebro. Con Python instalado, los dos ejemplos: el brazo deja el cubo en su lugar, y repetir la grabación da lo mismo |
 | `sim-lab/tests/fisica.rs` | Caída libre, plano inclinado, energía del péndulo, velocidad límite en el aire, estabilidad del arrastre, equilibrio del cuadrúpedo |
 | `sim-lab/tests/intentos.rs` | Cada mundo repite la tarea por su cuenta, y el resultado no depende de los hilos, de las pausas ni de los demás mundos |
