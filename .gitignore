@@ -1,6 +1,7 @@
 /target/
 /vendor/
 /estados/
+/modulos/
 /runs/
 # Ajustes propios de cada equipo
 /simulador.local.toml

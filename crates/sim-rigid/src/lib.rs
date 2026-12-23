@@ -236,12 +236,21 @@ impl Mujoco {
         bail!("MuJoCo falló en {failed} mundos. Mundo {world}: {}", text.to_string_lossy())
     }
 
-    /// Recalcula lo que depende del estado tras modificarlo a mano.
-    fn refresh(&mut self) -> Result<()> {
+    fn all(&self) -> Vec<c_int> {
+        (0..self.info.worlds as c_int).collect()
+    }
+
+    /// Recalcula lo que depende del estado tras modificar a mano esos mundos.
+    fn refresh(&mut self, ids: &[c_int]) -> Result<()> {
         if self.tracked.is_some() {
-            // SAFETY: `ids` nulo significa todos los mundos.
+            // SAFETY: índices válidos.
             let failed = unsafe {
-                ffi::mjb_forward(self.batch.as_ptr(), ptr::null(), 0, ffi::STAGE_VELOCITY)
+                ffi::mjb_forward(
+                    self.batch.as_ptr(),
+                    ids.as_ptr(),
+                    ids.len() as c_int,
+                    ffi::STAGE_VELOCITY,
+                )
             };
             self.check(failed)?;
             self.collect();
@@ -280,41 +289,64 @@ impl RigidBackend for Mujoco {
         &self.info
     }
 
-    fn reset(&mut self, seed: u64, variation: Variation) -> Result<()> {
-        let keys = vec![self.keyframe; self.info.worlds];
-        // SAFETY: una pose por mundo.
-        let failed = unsafe {
-            ffi::mjb_reset(self.batch.as_ptr(), ptr::null(), 0, keys.as_ptr(), ffi::STAGE_NONE)
-        };
-        self.check(failed)?;
+    fn reset(&mut self, seed: u64, variation: &Variation) -> Result<()> {
         for world in 0..self.info.worlds {
             // SAFETY: índice dentro de rango.
             unsafe { ffi::sb_clear_warnings(self.batch.as_ptr(), world as c_int) };
         }
+        let starts: Vec<_> = (0..self.info.worlds).map(|world| (world, 0)).collect();
+        self.restart(&starts, seed, variation)
+    }
+
+    fn restart(&mut self, starts: &[(usize, u64)], seed: u64, variation: &Variation) -> Result<()> {
+        debug_assert!(starts.is_sorted());
+        let ids: Vec<c_int> = starts.iter().map(|&(world, _)| world as c_int).collect();
+        let keys = vec![self.keyframe; ids.len()];
+        // SAFETY: un índice válido y una pose por mundo.
+        let failed = unsafe {
+            ffi::mjb_reset(
+                self.batch.as_ptr(),
+                ids.as_ptr(),
+                ids.len() as c_int,
+                keys.as_ptr(),
+                ffi::STAGE_NONE,
+            )
+        };
+        self.check(failed)?;
 
         // Las articulaciones libres y esféricas usan cuaterniones: no admiten sumar ruido.
-        let joints: Vec<_> = self
-            .joints
-            .iter()
-            .copied()
-            .filter(|j| j.kind == ffi::JOINT_HINGE || j.kind == ffi::JOINT_SLIDE)
-            .collect();
-        for (component, amplitude, stream) in [
-            (Component::Position, variation.position, 0),
-            (Component::Velocity, variation.velocity, 1),
-        ] {
-            if amplitude == 0.0 {
+        // Los cuerpos sueltos se corren aparte, sin girarlos.
+        let one =
+            |joint: &&ffi::Joint| joint.kind == ffi::JOINT_HINGE || joint.kind == ffi::JOINT_SLIDE;
+        let one: Vec<_> = self.joints.iter().filter(one).collect();
+        let mut position: Vec<_> =
+            one.iter().map(|joint| (joint.qpos as usize, variation.position)).collect();
+        for &(joint, reach) in &variation.objects {
+            let first = self.joints[joint].qpos as usize;
+            position.extend(reach.iter().enumerate().map(|(axis, reach)| (first + axis, *reach)));
+        }
+        let velocity: Vec<_> =
+            one.iter().map(|joint| (joint.dof as usize, variation.velocity)).collect();
+        for (component, stream, changes) in
+            [(Component::Position, 0, position), (Component::Velocity, 1, velocity)]
+        {
+            if changes.iter().all(|(_, amplitude)| *amplitude == 0.0) {
                 continue;
             }
             self.component(component, |world, row| {
-                for joint in &joints {
-                    let index = if stream == 0 { joint.qpos } else { joint.dof } as usize;
-                    let key = [VARIATION_STREAM, stream, world as u64, index as u64];
-                    row[index] += amplitude * rng::symmetric(seed, &key);
+                let Ok(found) = starts.binary_search_by_key(&world, |start| start.0) else {
+                    return;
+                };
+                let attempt = starts[found].1;
+                for &(index, amplitude) in &changes {
+                    let key = [VARIATION_STREAM, stream, world as u64, index as u64, attempt];
+                    // El primer intento es el mismo que sin intentos.
+                    let key = if attempt == 0 { &key[..4] } else { &key };
+                    row[index] += amplitude * rng::symmetric(seed, key);
                 }
             });
         }
-        self.refresh()
+        self.refresh(&ids)
     }
 
     fn step(&mut self, ticks: u32) -> Result<()> {
@@ -353,7 +385,7 @@ impl RigidBackend for Mujoco {
             subtree: register(c"subtree_com")?,
             bodies: BodyBatch::new(self.info.worlds, self.sizes.nbody as usize),
         });
-        self.refresh()
+        self.refresh(&self.all())
     }
 
     fn bodies(&self) -> &BodyBatch {
@@ -429,7 +461,7 @@ impl RigidBackend for Mujoco {
             // SAFETY: índice dentro de rango.
             unsafe { ffi::sb_clear_warnings(self.batch.as_ptr(), world as c_int) };
         }
-        self.refresh()
+        self.refresh(&self.all())
     }
 
     fn model_blob(&self) -> Vec<u8> {
@@ -545,6 +577,7 @@ fn describe(model: &Model, sizes: &ffi::Sizes, worlds: usize) -> (RigidInfo, Vec
             unsafe { ffi::sb_joint(raw, i, &mut joint) };
             Joint {
                 name: name(Named::Joint, i),
+                body: joint.body as usize,
                 kind: match joint.kind {
                     ffi::JOINT_FREE => JointKind::Free,
                     ffi::JOINT_BALL => JointKind::Ball,

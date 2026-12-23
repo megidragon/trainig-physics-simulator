@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail, ensure};
 
 use crate::{
-    Channel, ControlContext, Controller, Layer, LayerContext, Meters, Quantity, Readiness,
-    RigidBackend, RigidInfo, Snapshot, Variation, WorldView, WrenchBatch,
+    Attempts, Channel, ControlContext, Controller, Layer, LayerContext, Meters, Quantity,
+    Readiness, Repeat, RigidBackend, RigidInfo, Snapshot, Variation, WorldView, WrenchBatch,
 };
 
 /// Un conjunto de mundos que avanzan juntos, con su capa base y sus capas opcionales.
@@ -20,6 +20,7 @@ pub struct Simulation {
     /// La del motor, con las medidas.
     info: RigidInfo,
     control: Box<dyn Controller>,
+    attempts: Option<Attempts>,
     variation: Variation,
     seed: u64,
     tick: u64,
@@ -61,6 +62,7 @@ impl Simulation {
             meter_reads,
             info,
             control,
+            attempts: None,
             variation,
             seed,
             tick: 0,
@@ -71,6 +73,18 @@ impl Simulation {
         };
         simulation.reset()?;
         Ok(simulation)
+    }
+
+    /// Hace que cada mundo repita la tarea, desde el instante cero.
+    pub fn repeating(mut self, repeat: Repeat) -> Result<Self> {
+        self.attempts = Some(Attempts::new(repeat, self.info.worlds));
+        self.reset()?;
+        Ok(self)
+    }
+
+    /// Los intentos, si la tarea se repite.
+    pub fn attempts(&self) -> Option<&Attempts> {
+        self.attempts.as_ref()
     }
 
     pub fn info(&self) -> &RigidInfo {
@@ -100,7 +114,10 @@ impl Simulation {
             layer.reset();
         }
         self.control.reset();
-        self.rigid.reset(self.seed, self.variation)
+        if let Some(attempts) = &mut self.attempts {
+            attempts.reset();
+        }
+        self.rigid.reset(self.seed, &self.variation)
     }
 
     /// Avanza `ticks` pasos. El resultado no depende de cómo se repartan las llamadas.
@@ -120,9 +137,13 @@ impl Simulation {
         while left > 0 {
             // Sin capas, el motor avanza de una vez hasta el próximo cambio de control.
             let mut chunk = if self.layers.is_empty() { left } else { 1 };
-            if let Some(every) = interval {
+            // Los intentos se revisan junto con cada decisión. Sin ellas, cada 20 ms.
+            let alone = || self.attempts.as_ref().map(|_| ((0.02 / dt).round() as u64).max(1));
+            if let Some(every) = interval.or_else(alone) {
                 let elapsed = self.tick % every;
-                if elapsed == 0 {
+                if elapsed == 0 && interval.is_none() {
+                    self.start_attempts()?;
+                } else if elapsed == 0 {
                     let start = Instant::now();
                     let ready = self.control.wait(self.tick, patience).context("en el control")?;
                     patience = patience.saturating_sub(start.elapsed());
@@ -134,7 +155,8 @@ impl Simulation {
                             break;
                         }
                     }
-                    self.sense()?;
+                    let measured = self.start_attempts()?;
+                    self.sense(measured)?;
                     self.controls.fill(0.0);
                     let ctx = ControlContext {
                         tick: self.tick,
@@ -170,8 +192,30 @@ impl Simulation {
         Ok(ticks - left)
     }
 
-    /// Lee lo que pidió el control.
-    fn sense(&mut self) -> Result<()> {
+    /// Vuelve a empezar en los mundos cuyo intento terminó. Devuelve las medidas de este
+    /// instante, si las tomó y siguen valiendo.
+    fn start_attempts(&mut self) -> Result<Option<Vec<f32>>> {
+        if self.attempts.is_none() {
+            return Ok(None);
+        }
+        let measured = self.measure()?;
+        let attempts = self.attempts.as_mut().expect("se acaba de comprobar");
+        let starts = attempts.check(self.tick, &measured);
+        if starts.is_empty() {
+            return Ok(Some(measured));
+        }
+        self.rigid.restart(&starts, self.seed, &self.variation)?;
+        for &(world, _) in &starts {
+            for (_, layer) in &mut self.layers {
+                layer.restart(world);
+            }
+            self.control.restart(world);
+        }
+        Ok(None)
+    }
+
+    /// Lee lo que pidió el control. `measured` son las medidas, si ya se tomaron.
+    fn sense(&mut self, measured: Option<Vec<f32>>) -> Result<()> {
         let reads = self.control.reads();
         if reads.is_empty() {
             return Ok(());
@@ -185,7 +229,7 @@ impl Simulation {
         let width: usize = physical.iter().map(|channel| channel.len).sum();
         let mut values = vec![0.0; self.info.worlds * width];
         self.rigid.read(&physical, &mut values)?;
-        let measured = self.measure()?;
+        let measured = measured.map_or_else(|| self.measure(), Ok)?;
         let (mut values, mut inputs) = (values.as_slice(), self.inputs.as_mut_slice());
         for world in measured.chunks_exact(self.info.measures.len()) {
             for channel in self.control.reads() {
@@ -260,6 +304,9 @@ impl Simulation {
         if !control.is_empty() {
             sections.push(("control".to_owned(), control));
         }
+        if let Some(attempts) = &self.attempts {
+            sections.push(("intentos".to_owned(), attempts.save()));
+        }
         Snapshot { tick: self.tick, seed: self.seed, dt: self.info().dt, meta, sections }
     }
 
@@ -275,6 +322,7 @@ impl Simulation {
             let known = name == "modelo"
                 || name == "base"
                 || name == "control"
+                || (name == "intentos" && self.attempts.is_some())
                 || self.layers.iter().any(|(layer, _)| *name == format!("capa.{layer}"));
             if !known {
                 bail!("el estado usa {name}, que no está activa en esta simulación");
@@ -291,6 +339,10 @@ impl Simulation {
         let rigid: Vec<f64> = rigid.as_chunks().0.iter().map(|b| f64::from_le_bytes(*b)).collect();
 
         let control = snapshot.section("control").unwrap_or_default();
+        let attempts = match &self.attempts {
+            Some(attempts) => Some(attempts.decode(snapshot.section("intentos")?)?),
+            None => None,
+        };
         let base_before = self.rigid.save();
         let before: Vec<_> = self.layers.iter().map(|(_, layer)| layer.save()).collect();
         // El control va al final porque es el único que no siempre podría deshacerse: puede
@@ -312,6 +364,7 @@ impl Simulation {
             return Err(error);
         }
         self.finished = false;
+        self.attempts = attempts;
         self.tick = snapshot.tick;
         self.seed = snapshot.seed;
         Ok(())

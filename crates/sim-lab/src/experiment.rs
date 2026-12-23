@@ -5,10 +5,13 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Deserializer, Serialize};
-use sim_core::{ParamKind, Params, RigidBackend, Simulation, Spec, Value, Variation};
+use sim_core::{
+    JointKind, ParamKind, Params, Quantity, Repeat, RigidBackend, RigidInfo, Simulation, Spec,
+    Value, Variation,
+};
 use sim_rigid::{Model, Mujoco};
 
-use crate::Catalog;
+use crate::{Catalog, Module, PieceKind, modules};
 
 /// Un experimento, tal como se escribe en `experimentos/*.toml`.
 ///
@@ -20,7 +23,8 @@ pub struct Experiment {
     pub nombre: String,
     #[serde(default)]
     pub descripcion: String,
-    /// Archivo MJCF, relativo al del experimento.
+    /// Archivo MJCF, relativo al del experimento, o un cuerpo de un módulo:
+    /// `autor/modulo:pieza`.
     pub modelo: PathBuf,
     /// Pose inicial definida en el modelo. Sin ella se usa la pose por defecto.
     #[serde(default)]
@@ -45,14 +49,81 @@ pub struct Experiment {
     /// Medidores activos, por nombre. Lo que miden son los canales `medida/<nombre>/…`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub medidas: BTreeMap<String, LayerConfig>,
+    /// Con ellos, cada mundo vuelve a empezar al lograr la tarea o al agotarse el tiempo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub intentos: Option<AttemptsConfig>,
+    /// Módulos que necesita, y la versión mínima de cada uno.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub requiere: BTreeMap<String, String>,
 }
 
-/// Diferencias iniciales entre mundos, en radianes o metros según la articulación.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// Diferencias al empezar, entre mundos y entre intentos. En radianes o metros según la
+/// articulación.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct VariationConfig {
     pub posicion: f64,
     pub velocidad: f64,
+    /// Cuánto se corre cada cuerpo suelto, por su nombre: metros en `x`, `y` y `z`.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub objetos: BTreeMap<String, [f64; 3]>,
+}
+
+impl VariationConfig {
+    fn resolve(&self, info: &RigidInfo) -> Result<Variation> {
+        let object = |(name, reach): (&String, &[f64; 3])| {
+            let loose = |joint: &sim_core::Joint| {
+                joint.kind == JointKind::Free && info.bodies[joint.body].name == *name
+            };
+            let joint = info.joints.iter().position(loose);
+            let joint = joint.with_context(|| {
+                let free = info.joints.iter().filter(|joint| joint.kind == JointKind::Free);
+                let names: Vec<_> = free.map(|j| info.bodies[j.body].name.as_str()).collect();
+                format!(
+                    "{name} no es un cuerpo suelto. Los hay: {}",
+                    match names.is_empty() {
+                        true => "ninguno".to_owned(),
+                        false => names.join(", "),
+                    }
+                )
+            })?;
+            Ok((joint, *reach))
+        };
+        let objects = self.objetos.iter().map(object).collect::<Result<_>>();
+        let objects = objects.context("en variacion.objetos")?;
+        Ok(Variation { position: self.posicion, velocity: self.velocidad, objects })
+    }
+}
+
+/// Cuándo termina cada intento de una tarea.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AttemptsConfig {
+    /// Medida que dice si se logró: un canal `medida/…`.
+    pub logro: String,
+    /// Lo que dura un intento sin éxito.
+    pub segundos: f64,
+    /// Lo que sigue después de lograrlo, para que un cerebro llegue a sentirlo.
+    #[serde(default = "a_second")]
+    pub tras_lograrlo: f64,
+}
+
+fn a_second() -> f64 {
+    1.0
+}
+
+impl AttemptsConfig {
+    fn resolve(&self, info: &RigidInfo) -> Result<Repeat> {
+        let channel = info.channel(&self.logro)?;
+        ensure!(
+            channel.quantity == Quantity::Measure,
+            "logro tiene que ser una medida, y {} no lo es",
+            self.logro
+        );
+        let ticks = |seconds: f64| (seconds / info.dt).round() as u64;
+        let limit = ticks(self.segundos).max(1);
+        Ok(Repeat { goal: channel.index, limit, linger: ticks(self.tras_lograrlo) })
+    }
 }
 
 /// Quién mueve los motores: un control del [`Catalog`] y sus valores.
@@ -116,18 +187,51 @@ impl Experiment {
             .with_context(|| format!("no se pudo leer {}", path.display()))?;
         let mut experiment: Self =
             toml::from_str(&text).with_context(|| format!("en {}", path.display()))?;
-        experiment.complete(catalog).with_context(|| format!("en {}", path.display()))?;
-        let folder = path.parent().unwrap_or(Path::new(""));
-        experiment.modelo = folder.join(&experiment.modelo);
-        let ControlConfig { tipo, valores } = &mut experiment.control;
-        resolve(catalog.control(tipo)?.spec(), valores, folder);
-        for (name, layer) in &mut experiment.capas {
-            resolve(catalog.layer(layer.kind(name))?.spec(), &mut layer.valores, folder);
-        }
-        for (name, meter) in &mut experiment.medidas {
-            resolve(catalog.meter(meter.kind(name))?.spec(), &mut meter.valores, folder);
-        }
+        experiment.locate(path, catalog).with_context(|| format!("en {}", path.display()))?;
         Ok(experiment)
+    }
+
+    /// Comprueba los valores y resuelve las rutas y las piezas de módulos.
+    fn locate(&mut self, path: &Path, catalog: &Catalog) -> Result<()> {
+        let library = catalog.library();
+        for (id, least) in &self.requiere {
+            library.require(id, least)?;
+        }
+        self.complete(catalog)?;
+        // Uno que vino en un módulo solo puede usar lo suyo y lo de otros módulos.
+        let owner = library.owner(path);
+        let folder = match owner {
+            Some(_) => path.canonicalize()?.parent().expect("es un archivo").to_owned(),
+            None => path.parent().unwrap_or(Path::new("")).to_owned(),
+        };
+        let place = Place { folder: &folder, owner, catalog };
+        self.modelo = match self.modelo.to_str().and_then(modules::reference) {
+            Some((id, piece)) => library.find(id)?.piece(PieceKind::Model, piece)?.file.clone(),
+            None => place.file(&self.modelo).context("en modelo")?,
+        };
+        if let Some(module) = owner.filter(|module| self.modelo.starts_with(&module.folder)) {
+            module.check_model(&self.modelo).context("en modelo")?;
+        }
+        let ControlConfig { tipo, valores } = &mut self.control;
+        place.resolve(catalog.control(tipo)?.spec(), valores).context("en control")?;
+        if owner.is_some() && tipo == sim_brain::BRAIN {
+            let address = valores.text("direccion");
+            ensure!(
+                sim_brain::is_local(address),
+                "en control: un módulo no puede elegir conectarse a otro equipo, como {address}"
+            );
+        }
+        for (name, layer) in &mut self.capas {
+            place
+                .resolve(catalog.layer(layer.kind(name))?.spec(), &mut layer.valores)
+                .with_context(|| format!("en capas.{name}"))?;
+        }
+        for (name, meter) in &mut self.medidas {
+            place
+                .resolve(catalog.meter(meter.kind(name))?.spec(), &mut meter.valores)
+                .with_context(|| format!("en medidas.{name}"))?;
+        }
+        Ok(())
     }
 
     /// Comprueba los valores y agrega los que falten, para que dos experimentos que
@@ -142,6 +246,20 @@ impl Experiment {
             self.variacion.posicion.is_finite() && self.variacion.velocidad.is_finite(),
             "variacion debe tener valores finitos"
         );
+        ensure!(
+            self.variacion.objetos.values().flatten().all(|reach| reach.is_finite()),
+            "variacion.objetos debe tener valores finitos"
+        );
+        if let Some(AttemptsConfig { segundos, tras_lograrlo, .. }) = self.intentos {
+            ensure!(
+                segundos.is_finite() && segundos > 0.0,
+                "en intentos: segundos debe ser mayor que cero"
+            );
+            ensure!(
+                tras_lograrlo.is_finite() && tras_lograrlo >= 0.0,
+                "en intentos: tras_lograrlo no puede ser menor que cero"
+            );
+        }
         let ControlConfig { tipo, valores } = &mut self.control;
         catalog.control(tipo)?.spec().complete(valores).context("en control")?;
         for (name, layer) in &mut self.capas {
@@ -206,23 +324,80 @@ impl Experiment {
             })
             .collect::<Result<_>>()?;
         let ControlConfig { tipo, valores } = &self.control;
-        let control = catalog
-            .control(tipo)?
-            .build(valores, &info.with_meters(&meters))
-            .context("en control")?;
-        let variation =
-            Variation { position: self.variacion.posicion, velocity: self.variacion.velocidad };
-        Simulation::new(Box::new(rigid), layers, meters, control, variation, self.semilla)
+        let info = info.with_meters(&meters);
+        let control = catalog.control(tipo)?.build(valores, &info).context("en control")?;
+        let variation = self.variacion.resolve(&info)?;
+        let repeat = self.intentos.as_ref().map(|intentos| intentos.resolve(&info));
+        let repeat = repeat.transpose().context("en intentos")?;
+        let simulation =
+            Simulation::new(Box::new(rigid), layers, meters, control, variation, self.semilla)?;
+        match repeat {
+            Some(repeat) => simulation.repeating(repeat),
+            None => Ok(simulation),
+        }
     }
 }
 
-/// Completa las rutas de los parámetros que son archivos.
-fn resolve(spec: &Spec, values: &mut Params, folder: &Path) {
-    for param in spec.params.iter().filter(|param| param.kind == ParamKind::File) {
-        if let Some(Value::Text(path)) = values.get_mut(&param.id) {
-            *path = folder.join(&*path).to_string_lossy().into_owned();
+/// Desde dónde se leen los archivos que nombra un experimento.
+struct Place<'a> {
+    folder: &'a Path,
+    /// El módulo que lo trajo.
+    owner: Option<&'a Module>,
+    catalog: &'a Catalog,
+}
+
+impl Place<'_> {
+    fn file(&self, path: &Path) -> Result<PathBuf> {
+        let path = self.folder.join(path);
+        self.owner.map_or(Ok(path.clone()), |module| module.inside(&path))
+    }
+
+    /// Completa las rutas de los parámetros que son archivos.
+    fn resolve(&self, spec: &Spec, values: &mut Params) -> Result<()> {
+        for param in spec.params.iter().filter(|param| param.kind == ParamKind::File) {
+            let Some(Value::Text(path)) = values.get_mut(&param.id) else { continue };
+            let file = match modules::reference(path) {
+                Some((id, piece)) => {
+                    let module = self.catalog.library().find(id)?;
+                    module.piece(PieceKind::Nerves, piece)?.file.clone()
+                }
+                None => self.file(Path::new(path)).with_context(|| param.id.clone())?,
+            };
+            *path = file.to_string_lossy().into_owned();
+        }
+        Ok(())
+    }
+}
+
+/// Prueba un módulo entero sin instalarlo: compila cada cuerpo y prepara cada experimento.
+/// Devuelve lo que falla.
+pub fn check_module(module: &Module, catalog: &Catalog) -> Vec<String> {
+    let mut catalog = catalog.clone();
+    catalog.set_library(catalog.library().clone().with(module.clone()));
+    let mut problems = Vec::new();
+    for piece in &module.pieces {
+        let result = match piece.kind {
+            PieceKind::Model => Model::from_file(&piece.file).map(|_| ()),
+            PieceKind::Experiment => Experiment::load(&piece.file, &catalog)
+                .and_then(|experiment| experiment.build(&catalog))
+                .map(|_| ()),
+            // Dependen del cuerpo: los prueba el experimento que los use.
+            PieceKind::Nerves => Ok(()),
+        };
+        if let Err(e) = result {
+            problems.push(format!("{}: {e:#}", piece.name));
         }
     }
+    problems
+}
+
+/// Los experimentos que traen los módulos, junto con el módulo de cada uno.
+pub fn list_module_experiments(catalog: &Catalog) -> Vec<(&Module, Result<Experiment>)> {
+    let modules = catalog.library().modules().iter();
+    modules
+        .flat_map(|module| module.pieces(PieceKind::Experiment).map(move |piece| (module, piece)))
+        .map(|(module, piece)| (module, Experiment::load(&piece.file, catalog)))
+        .collect()
 }
 
 /// Lee todos los experimentos de una carpeta, ordenados por nombre de archivo.

@@ -2,7 +2,7 @@
 
 No aprende: sigue una lista de posturas que ya conoce. Demuestra que la tarea se puede hacer
 con lo que siente y mueve ese cuerpo, y muestra cómo es un intento que sale bien. No ve el
-cubo: siente sus articulaciones y sabe de antemano dónde está.
+cubo: siente sus articulaciones y sabe de antemano dónde suele estar.
 
     python3 ejemplos/cerebro_brazo.py [--puerto 8765] [--demora-ms 0]
 """
@@ -67,12 +67,17 @@ def peso(angulos):
 class CerebroBrazo(Cerebro):
     def __init__(self):
         super().__init__()
+        self.empezar()
+
+    def empezar(self):
+        """Olvida el intento anterior."""
+        self.desde_ms = self.t_ms
         self.acumulado = dict.fromkeys(CORRIGE, 0.0)
 
     def responder(self, mensaje):
-        if mensaje.get("tipo") == "hola":
-            # Cada vez que el cuerpo se conecta es otro intento, desde el principio.
-            self.__init__()
+        # El simulador avisa cada vez que el cuerpo vuelve a la postura inicial.
+        if mensaje.get("empieza"):
+            self.empezar()
         return super().responder(mensaje)
 
     def meta(self, segundos):
@@ -90,7 +95,7 @@ class CerebroBrazo(Cerebro):
 
     def paso(self, dt_ms, obs):
         siente = {nombre: obs["articulaciones"][f"{nombre}_D"] for nombre in RANGOS}
-        x, z, dedos = self.meta(self.t_ms / 1000)
+        x, z, dedos = self.meta((self.t_ms - self.desde_ms) / 1000)
         self.t_ms += dt_ms
         accion = {}
         angulos = postura(x, z)

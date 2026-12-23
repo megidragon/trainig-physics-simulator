@@ -49,6 +49,7 @@ pub struct Geom {
 #[derive(Clone, Copy, Default)]
 pub struct Joint {
     pub kind: c_int,
+    pub body: c_int,
     pub qpos: c_int,
     pub dof: c_int,
     pub limited: c_int,

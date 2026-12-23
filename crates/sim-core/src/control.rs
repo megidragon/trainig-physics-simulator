@@ -54,6 +54,9 @@ pub trait Controller: Send {
     /// Vuelve al estado inicial.
     fn reset(&mut self) {}
 
+    /// Un mundo empieza otro intento, justo antes de decidir. El tiempo sigue corriendo.
+    fn restart(&mut self, _world: usize) {}
+
     /// Estado interno, vacío si no recuerda nada entre decisiones.
     fn save(&self) -> Vec<u8> {
         Vec::new()

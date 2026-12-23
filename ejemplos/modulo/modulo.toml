@@ -1,0 +1,20 @@
+# Un módulo de ejemplo: un cuerpo y un experimento que lo usa. Referencia: docs/modulos.md
+formato = 1
+
+[modulo]
+id = "ejemplo/tentetieso"
+nombre = "Tentetieso"
+version = "1.0.0"
+licencia = "Apache-2.0"
+descripcion = "Un muñeco con el peso abajo, que se endereza solo."
+
+[[modelo]]
+id = "tentetieso"
+nombre = "Tentetieso"
+clase = "objeto"
+archivo = "modelos/tentetieso.xml"
+
+[[experimento]]
+id = "enderezarse"
+nombre = "Se endereza solo"
+archivo = "experimentos/enderezarse.toml"

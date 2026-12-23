@@ -16,12 +16,14 @@ use egui::{
 use egui_plot::{HoverPosition, Line, Plot, PlotPoints};
 use sim_core::{NamedMeasure, RigidInfo, Simulation};
 use sim_lab::{
-    Catalog, Command, Experiment, Pace, Sample, SavedState, Session, StateStore, Status,
-    list_experiments, machine::CpuBudget, open_recording, open_state,
+    Catalog, Command, Experiment, Library, Pace, Progress, Sample, SavedState, Session, StateStore,
+    Status, list_experiments, list_module_experiments, machine::CpuBudget, open_recording,
+    open_state,
 };
 
 use crate::{
     form::{self, number},
+    modules::{Change, Dialog},
     render::Renderer,
     theme::{self, decimal, thousands},
     viewport::Viewpoint,
@@ -33,12 +35,16 @@ pub struct Folders {
     pub experiments: PathBuf,
     /// Donde se guardan los estados.
     pub states: PathBuf,
+    /// Donde se instalan los módulos.
+    pub modules: PathBuf,
 }
 
 /// Un experimento de la carpeta, y la copia que se edita antes de iniciarlo.
 struct Entry {
     original: Experiment,
     draft: Experiment,
+    /// Identificador y nombre del módulo que lo trajo.
+    module: Option<(String, String)>,
 }
 
 /// Una sesión abierta.
@@ -82,6 +88,8 @@ pub struct Panel {
     /// Estado cuyo borrado falta confirmar.
     removing: Option<PathBuf>,
     messages: VecDeque<Message>,
+    /// La ventana de módulos, si está abierta.
+    modules: Option<Dialog>,
 }
 
 impl Panel {
@@ -112,26 +120,39 @@ impl Panel {
             state_name: String::new(),
             removing: None,
             messages: VecDeque::new(),
+            modules: None,
         };
         panel.load_experiments();
         panel.load_states();
         Ok(panel)
     }
 
-    /// Relee la carpeta. Conserva los cambios hechos en el panel si el archivo no cambió.
+    /// Relee los módulos y los experimentos. Conserva los cambios hechos en el panel si el
+    /// archivo no cambió.
     fn load_experiments(&mut self) {
+        let (library, problems) = Library::open(&self.folders.modules);
+        for problem in problems {
+            self.report(format!("Ignorado, {problem}"), true);
+        }
+        Arc::make_mut(&mut self.catalog).set_library(library);
         let list = match list_experiments(&self.folders.experiments, &self.catalog) {
             Ok(list) => list,
             Err(e) => return self.report(format!("{e:#}"), true),
         };
+        let own = list.into_iter().map(|result| (None, result));
+        let catalog = self.catalog.clone();
+        let theirs = list_module_experiments(&catalog)
+            .into_iter()
+            .map(|(module, result)| (Some((module.id.clone(), module.name.clone())), result));
         let mut before = std::mem::take(&mut self.entries);
-        for result in list {
+        for (module, result) in own.chain(theirs) {
             match result {
                 Ok(original) => {
-                    let known = before.iter().position(|e| e.original == original);
+                    let known =
+                        before.iter().position(|e| e.original == original && e.module == module);
                     self.entries.push(match known {
                         Some(i) => before.swap_remove(i),
-                        None => Entry { draft: original.clone(), original },
+                        None => Entry { draft: original.clone(), original, module },
                     });
                 }
                 Err(e) => self.report(format!("Experimento ignorado: {e:#}"), true),
@@ -295,7 +316,15 @@ impl Panel {
                 ui.add_space(4.0);
                 ui.scope(|ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
+                    let mut above = None;
                     for (i, entry) in self.entries.iter().enumerate() {
+                        if let Some((id, name)) =
+                            entry.module.as_ref().filter(|m| above != Some(*m))
+                        {
+                            above = entry.module.as_ref();
+                            ui.add_space(6.0);
+                            ui.small(RichText::new(name).color(theme::MUTED)).on_hover_text(id);
+                        }
                         let mut button = Button::new(&entry.original.nombre)
                             .selected(i == self.selected)
                             .frame_when_inactive(false)
@@ -313,8 +342,16 @@ impl Panel {
                         }
                     }
                 });
+                ui.add_space(6.0);
+                if ui
+                    .button("Módulos…")
+                    .on_hover_text("Importar cuerpos y experimentos de otras personas")
+                    .clicked()
+                {
+                    self.modules = Some(Dialog::default());
+                }
                 ui.add_space(8.0);
-                let Entry { original, draft } = &mut self.entries[self.selected];
+                let Entry { original, draft, .. } = &mut self.entries[self.selected];
                 ui.label(RichText::new(&original.descripcion).color(theme::MUTED));
                 ui.add_space(8.0);
                 ui.separator();
@@ -327,6 +364,38 @@ impl Panel {
                 }
             });
         });
+    }
+
+    fn modules_window(&mut self, ctx: &egui::Context) {
+        // Un archivo que se suelta sobre la ventana se ofrece para importar.
+        let dropped = ctx.input(|i| i.raw.dropped_files.first().map(|file| file.path().to_owned()));
+        if let Some(path) = dropped {
+            let dialog = self.modules.get_or_insert_default();
+            dialog.fetch(&path.to_string_lossy(), self.catalog.library(), ctx);
+        }
+        let Some(dialog) = &mut self.modules else { return };
+        let (open, change) = dialog.show(ctx, self.catalog.library());
+        if !open {
+            self.modules = None;
+        }
+        match change {
+            Some(Change::Installed(id)) => {
+                self.load_experiments();
+                let of =
+                    |entry: &Entry| entry.module.as_ref().is_some_and(|(module, _)| *module == id);
+                if let Some(first) = self.entries.iter().position(of) {
+                    self.selected = first;
+                    // Ya se puede iniciar: la ventana estorbaría.
+                    self.modules = None;
+                }
+                self.report(format!("Módulo {id} instalado"), false);
+            }
+            Some(Change::Removed(id)) => {
+                self.load_experiments();
+                self.report(format!("Módulo {id} quitado"), false);
+            }
+            None => {}
+        }
     }
 
     fn tab_strip(&mut self, ui: &mut Ui) {
@@ -541,6 +610,7 @@ impl eframe::App for Panel {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.receive_pending();
         self.collect_notices();
+        self.modules_window(ui.ctx());
 
         let side = Frame::new().fill(theme::PANEL).inner_margin(Margin {
             left: 16,
@@ -762,6 +832,9 @@ fn measurements(ui: &mut Ui, status: &Status, info: &RigidInfo) {
             ui.end_row();
         }
     });
+    if let Some(progress) = &status.attempts {
+        attempts(ui, progress, info.dt, status.tick);
+    }
     if let Some(control) = &status.control {
         ui.label(control);
     }
@@ -786,6 +859,35 @@ fn measurements(ui: &mut Ui, status: &Status, info: &RigidInfo) {
     chart(ui, "Rapidez", "m/s", history, 0.5, |s| s.speed);
     let scale = history.iter().map(|s| s.energy.abs()).fold(0.0, f64::max);
     chart(ui, "Energía del mundo", "J", history, (scale * 0.05).max(0.1), |s| s.energy);
+}
+
+fn attempts(ui: &mut Ui, progress: &Progress, dt: f64, tick: u64) {
+    let Progress { tally, current } = progress;
+    let share = |achieved: u64, of: u64| match of {
+        0 => "ninguno todavía".to_owned(),
+        _ => format!("{achieved} de {of} ({} %)", decimal(100.0 * achieved as f64 / of as f64, 0)),
+    };
+    ui.add_space(6.0);
+    ui.strong("Intentos").on_hover_text("La tarea vuelve a empezar sola cada vez que termina");
+    Grid::new("intentos").num_columns(2).spacing([12.0, 5.0]).min_col_width(130.0).show(ui, |ui| {
+        let mut row = |name: &str, value: String, hint: &str| {
+            ui.label(RichText::new(name).color(theme::MUTED)).on_hover_text(hint);
+            ui.label(value).on_hover_text(hint);
+            ui.end_row();
+        };
+        let seconds = decimal((tick.saturating_sub(current.start)) as f64 * dt, 1);
+        let now = format!("n.º {}, {seconds} s", thousands(current.number + 1));
+        row("En curso", now, "En el mundo elegido");
+        row(
+            "Logrados",
+            share(tally.achieved, tally.finished),
+            "De los terminados, en todos los mundos",
+        );
+        if tally.finished > tally.recent as u64 {
+            let recent = share(tally.recent_achieved as u64, tally.recent as u64);
+            row("Últimamente", recent, "Sirve para ver si mejora con la práctica");
+        }
+    });
 }
 
 /// `span` es el rango vertical mínimo, para no agrandar variaciones insignificantes.

@@ -10,4 +10,5 @@ mod nerves;
 mod recording;
 
 pub use brain::{BRAIN, brain};
+pub use link::is_local;
 pub use recording::{RECORDING, is_recorded, replay};

@@ -31,11 +31,13 @@ libc = "0.2"
 numpy = "0.30"
 pyo3 = { version = "0.30", features = ["abi3-py312", "extension-module"] }
 rayon = "1.12"
+roxmltree = "0.21"
 serde = { version = "1", features = ["derive"] }
 # Sin float_roundtrip, algunos decimales cambian en el último dígito al releerlos.
 serde_json = { version = "1", features = ["float_roundtrip"] }
 tempfile = "3"
 toml = "1"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 # Un solo perfil optimizado para ejecutar, probar y medir: la física sin optimizar
 # es inutilizable y duplicar perfiles ocupa varios GB.

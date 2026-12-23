@@ -3,6 +3,7 @@
 mod app;
 mod camera;
 mod form;
+mod modules;
 mod render;
 mod theme;
 mod viewport;

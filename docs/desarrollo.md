@@ -42,8 +42,8 @@ taskset -c 0-7 cargo test --release --workspace -j 8
 | `sim-rigid` | Capa base con MuJoCo, detrás del contrato `RigidBackend` | `lib.rs`, `csrc/bridge.c` |
 | `sim-air` | Capa de viento | `lib.rs` |
 | `sim-brain` | Conexión con un cerebro externo, archivo de nervios y grabaciones | `brain.rs`, `link.rs`, `nerves.rs`, `recording.rs` |
-| `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra estados y el límite de CPU | `experiment.rs`, `session.rs`, `states.rs`, `machine.rs` |
-| `sim-panel` | Ventana, controles y visor 3D. Ejecutable `simulador` | `app.rs`, `form.rs`, `viewport.rs`, `render.rs`, `theme.rs` |
+| `sim-lab` | Lee experimentos, arma simulaciones, las ejecuta en su hilo y administra módulos, estados y el límite de CPU | `experiment.rs`, `modules.rs`, `library.rs`, `session.rs`, `states.rs`, `machine.rs` |
+| `sim-panel` | Ventana, controles y visor 3D. Ejecutable `simulador` | `app.rs`, `form.rs`, `modules.rs`, `viewport.rs`, `render.rs`, `theme.rs` |
 | `sim-cli` | Ejecución sin visor. Ejecutable `simulador-cli` | `main.rs` |
 
 Cada crate depende solo de los anteriores en la tabla. `sim-lab` es el único que sabe qué motor y qué capas existen.
@@ -78,19 +78,19 @@ Las pruebas automáticas las vigilan:
 
 1. **El `dt` es fijo.** Si el equipo no alcanza la velocidad pedida, la simulación se atrasa y lo informa. Nunca agranda el paso.
 2. **El resultado depende solo del experimento.** No de la cantidad de hilos, la velocidad, las pausas, ni de que alguien esté mirando. La excepción es un cerebro externo, y por eso se graba lo que ordena.
-3. **El azar sale de `sim_core::rng`,** a partir de la semilla, el mundo y el tick. Nunca de un generador con estado ni del reloj.
+3. **El azar sale de `sim_core::rng`,** a partir de la semilla, el mundo y el tick, o el número de intento. Nunca de un generador con estado ni del reloj.
 4. **Las capas suman fuerzas, no las reemplazan,** y no se conocen entre sí.
 5. **Mirar no modifica.** Lo que necesitan el visor y los canales se calcula sobre una copia.
 6. **Un estado se carga entero o no se carga.** Si algo no coincide, la simulación queda como estaba. Por eso `restore` no puede cambiar nada cuando falla.
 
 ## Agregar una capa
 
-Esto vale para una capa que se integra en el simulador. Para que otras personas puedan añadir las suyas sin tocar este código está diseñado, y sin construir, el sistema de [módulos](modulos.md).
+Esto vale para una capa que se integra en el simulador. Los [módulos](modulos.md) permiten añadir cuerpos y experimentos sin tocar este código. Para las capas están diseñados, y sin construir.
 
 `sim-air` es el ejemplo completo y más corto. La documentación de `Layer` incluye otro mínimo, que se compila y ejecuta con las pruebas.
 
 1. **Crear el crate** en `crates/sim-<nombre>`, copiando el `Cargo.toml` de `sim-air`, y agregarlo a `[workspace.dependencies]` en el `Cargo.toml` de la raíz.
-2. **Implementar `Layer`.** Alcanza con `step`. Si la capa recuerda algo entre ticks, también `reset`, `save` y `restore`: `save` tiene que incluir todo lo que influya en el futuro.
+2. **Implementar `Layer`.** Alcanza con `step`. Si la capa recuerda algo entre ticks, también `reset`, `restart`, `save` y `restore`: `restart` olvida un solo mundo, y `save` tiene que incluir todo lo que influya en el futuro.
 3. **Describirla** con una función que devuelva un `Kind`, como `sim_air::wind`: identificador, nombre, ayuda y parámetros, cada uno con su unidad, sus límites y su valor por defecto. De ahí salen la lectura del experimento, los mensajes de error y los controles del panel.
 4. **Agregarla a `Catalog::builtin`,** en `sim-lab/src/catalog.rs`, y su crate a las dependencias de `sim-lab`. No hay que tocar nada más: ni el lector de experimentos ni el panel.
 5. **Validarla** en `sim-lab/tests/fisica.rs` contra una solución analítica o datos publicados.
@@ -126,10 +126,11 @@ Lo que habrá que resolver:
 |---|---|
 | `sim-core`, dentro del código | Descripción y validación de los parámetros, distribución del azar, ida y vuelta de los estados, detección de cualquier byte dañado, ejemplo de capa |
 | `sim-rigid/tests/fuerzas.rs` | Cada mundo recibe su fuerza, las velocidades coinciden con el movimiento, errores claros |
-| `sim-rigid/tests/canales.rs` | Lo que se siente coincide con el movimiento, la gravedad y el peso, y leerlo no cambia ni un bit |
+| `sim-rigid/tests/canales.rs` | Lo que se siente coincide con el movimiento, la gravedad y el peso, y leerlo no cambia ni un bit. Reiniciar un mundo no toca los demás |
 | `sim-brain`, dentro del código | Traducción de los nervios y mensajes de error |
 | `sim-lab/tests/cerebro.rs` | Con un cerebro de ensayo: un minuto repetido bit a bit, lentitud, cortes, estados a mitad de un turno, sesiones que no se traban. Que medir no cambia nada y llega al cerebro. Con Python instalado, los dos ejemplos: el brazo deja el cubo en su lugar, y repetir la grabación da lo mismo |
 | `sim-lab/tests/fisica.rs` | Caída libre, plano inclinado, energía del péndulo, velocidad límite en el aire, estabilidad del arrastre, equilibrio del cuadrúpedo |
+| `sim-lab/tests/intentos.rs` | Cada mundo repite la tarea por su cuenta, y el resultado no depende de los hilos, de las pausas ni de los demás mundos |
 | `sim-lab/tests/estados.rs` | Mismo resultado con cualquier cantidad de hilos, velocidad o visor; continuar un estado equivale a no parar |
 | `sim-lab/tests/catalogo.rs` | Mensajes de error de capas, medidores y controles, la misma capa dos veces, capas agregadas desde fuera y con memoria, configuración de los estados antiguos |
 | `sim-lab/tests/equipo.rs` | Límite de CPU |

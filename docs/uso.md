@@ -90,6 +90,16 @@ Las capas se eligen antes de iniciar. Para cambiarlas hay que iniciar otra simul
 
 Los números se cambian arrastrando sobre ellos, o con un clic para escribirlos. **Restaurar valores** vuelve a los del archivo. **Recargar** relee la carpeta después de agregar o editar un experimento.
 
+#### Importar módulos
+
+**Módulos…** trae cuerpos y experimentos de otras personas:
+
+1. Escribir la ruta de una carpeta o de un `.zip`, o pegar una dirección de GitHub. También se puede soltar el archivo sobre la ventana.
+2. **Revisar** muestra quién lo hizo, su licencia y qué trae, sin instalar nada.
+3. **Instalar** lo agrega. Sus experimentos aparecen debajo de los propios, listos para iniciar.
+
+Para probarlo, el proyecto incluye uno de ejemplo: `ejemplos/modulo`. **Quitar…**, en la misma ventana, borra uno instalado. Los estados ya guardados se siguen pudiendo abrir. Cómo crear uno está en [Módulos](modulos.md#crear-uno).
+
 ### Centro: ver y controlar
 
 Cada simulación abierta tiene su **pestaña**. Todas siguen corriendo aunque no se vean, cada una a su ritmo. Cerrar una pestaña descarta la simulación sin guardarla.
@@ -121,7 +131,7 @@ El suelo está cuadriculado para dar la escala: las líneas finas están cada 10
 
 ### Derecha: medir
 
-Muestra el tiempo simulado, los ticks, la velocidad lograda, los pasos por segundo sumando todos los mundos y los contactos activos. Si el experimento define [medidas](experimentos.md#medidasnombre), también aparecen, como si una tarea se logró. Debajo hay tres gráficos con la historia reciente:
+Muestra el tiempo simulado, los ticks, la velocidad lograda, los pasos por segundo sumando todos los mundos y los contactos activos. Si el experimento define [medidas](experimentos.md#medidasnombre), también aparecen, como si una tarea se logró. Si la tarea [se repite](experimentos.md#intentos), se ve qué intento está en curso y cuántos salieron bien. Debajo hay tres gráficos con la historia reciente:
 
 - **Altura del centro de masa** y **rapidez**, del primer cuerpo del mundo elegido.
 - **Energía del mundo**, cinética más potencial. Sirve para detectar problemas: sin motores ni viento, no debería aumentar nunca.
@@ -158,6 +168,7 @@ cargo run --release --bin simulador-cli -- experimentos/06-humanoide.toml --segu
 |---|---|
 | `--segundos N` | Tiempo a simular. Por defecto, 10 |
 | `--ticks N` | Cantidad de ticks, en lugar de segundos |
+| `--intentos N` | Hasta terminar N intentos, si la tarea [se repite](experimentos.md#intentos). Cada 10 muestra cómo va |
 | `--mundos N` | Reemplaza la cantidad de mundos del experimento |
 | `--semilla N` | Reemplaza la semilla |
 | `--guardar NOMBRE` | Guarda el estado final, que después se puede abrir en el panel |
@@ -172,6 +183,16 @@ cargo run --release --bin simulador-cli -- experimentos/03-pendulo.toml --segund
 
 ```bash
 cargo run --release --bin simulador-cli -- estados/péndulo-doble/minuto.simestado --segundos 60
+```
+
+Los [módulos](modulos.md#importar-un-módulo) también se pueden importar desde aquí. Antes de instalar, pregunta:
+
+```bash
+cargo run --release --bin simulador-cli -- modulo instalar ejemplos/modulo
+```
+
+```bash
+cargo run --release --bin simulador-cli -- ejemplo/tentetieso --segundos 10
 ```
 
 Al terminar muestra la velocidad alcanzada, el centro de masa y la energía del mundo 0, y la altura media y mínima entre todos los mundos.
@@ -204,6 +225,9 @@ cargo run --release -j 8 --bin simulador
 | «error while loading shared libraries: libmujoco.so» | Se movió el ejecutable fuera de `target/`, o se borró `vendor/`. Conviene usar siempre `cargo run` |
 | «no hay aceleración gráfica disponible», o la ventana no abre | Falta el controlador de Vulkan. `simulador-cli` funciona igual |
 | «Experimento ignorado» | El archivo tiene un error. El aviso indica la línea y qué se esperaba |
+| «Ignorado, módulo…» | Ese módulo tiene un error, y el aviso dice cuál. Los demás funcionan |
+| «falta el módulo…» | El experimento usa piezas de un módulo que no está instalado |
+| «trae código» | Todavía no se admiten módulos con código |
 | «No se alcanza la velocidad pedida» | Bajar la velocidad o la cantidad de mundos. Con un cerebro lento es lo normal. El resultado es correcto, solo tarda más |
 | «mundos dieron valores inválidos» | La simulación se volvió inestable. Usar un tick más corto o fuerzas menores. Los resultados de esos mundos no sirven |
 | «Volver aquí» aparece desactivado | El estado se guardó con otra configuración. Usar «Abrir aparte» |

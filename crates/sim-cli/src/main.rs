@@ -1,31 +1,56 @@
 //! Ejecuta experimentos sin visor, tan rápido como permita el equipo.
 
 use std::{
+    io::Write,
     path::PathBuf,
     time::{Duration, Instant},
 };
 
 use anyhow::{Context, Result, bail};
-use sim_core::{NamedMeasure, RigidInfo, WorldView};
-use sim_lab::{Catalog, Experiment, StateStore, machine, open_recording, open_state};
+use sim_core::{Attempts, NamedMeasure, RigidInfo, Simulation, Tally, WorldView};
+use sim_lab::{
+    Catalog, Experiment, Library, Module, StateStore, check_module, machine, open_recording,
+    open_state,
+};
 
 const HELP: &str = "\
-Uso: simulador-cli <experimento.toml | estado.simestado> [opciones]
+Uso: simulador-cli <experimento.toml | estado.simestado | autor/modulo:experimento> [opciones]
+     simulador-cli modulo <instalar | comprobar | lista | quitar>
 
   --segundos N    tiempo simulado (por defecto, 10)
   --ticks N       cantidad de ticks, en lugar de --segundos
+  --intentos N    hasta terminar N intentos, si la tarea se repite
   --mundos N      reemplaza la cantidad de mundos del experimento
   --semilla N     reemplaza la semilla del experimento
   --guardar NOMBRE  guarda el estado final en la carpeta estados/
   --canales       muestra lo que se puede sentir y mover, sin simular
   --repetir       repite la sesión de un cerebro desde el principio, sin él.
-                  Sin --segundos ni --ticks, hasta el final";
+                  Sin --segundos ni --ticks, hasta el final
+
+Módulos, con cuerpos y experimentos de otras personas:
+
+  modulo instalar <carpeta | archivo.zip | dirección de GitHub>
+  modulo comprobar <carpeta>   lo prueba entero, sin instalarlo
+  modulo lista
+  modulo quitar <autor/modulo>";
+
+/// Donde están los módulos instalados.
+const MODULES: &str = "modulos";
 
 fn main() -> Result<()> {
     let budget = machine::apply_local_settings(".".as_ref())?;
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args().skip(1).peekable();
+    let mut catalog = Catalog::builtin();
+    let (library, problems) = Library::open(MODULES);
+    for problem in problems {
+        eprintln!("Ignorado, {problem}");
+    }
+    catalog.set_library(library);
+    if args.next_if_eq("modulo").is_some() {
+        return modules(&args.collect::<Vec<_>>(), &catalog);
+    }
     let (mut source, mut seconds, mut ticks) = (None, None, None);
-    let (mut worlds, mut seed, mut save) = (None, None, None);
+    let (mut attempts, mut worlds, mut seed, mut save) = (None, None, None, None);
     let (mut repeat, mut channels) = (false, false);
     while let Some(arg) = args.next() {
         let mut value = || args.next().with_context(|| format!("falta el valor de {arg}"));
@@ -36,6 +61,7 @@ fn main() -> Result<()> {
             }
             "--segundos" => seconds = Some(value()?.parse::<f64>().context("--segundos")?),
             "--ticks" => ticks = Some(value()?.parse::<u64>().context("--ticks")?),
+            "--intentos" => attempts = Some(value()?.parse::<u64>().context("--intentos")?),
             "--mundos" => worlds = Some(value()?.parse::<usize>().context("--mundos")?),
             "--semilla" => seed = Some(value()?.parse::<u64>().context("--semilla")?),
             "--guardar" => save = Some(value()?),
@@ -48,7 +74,11 @@ fn main() -> Result<()> {
     }
     let Some(source) = source else { bail!("{HELP}") };
 
-    let catalog = Catalog::builtin();
+    let source = match source.to_str().and_then(|text| catalog.library().experiment(text)) {
+        Some(found) if !source.exists() => found?,
+        _ => source,
+    };
+
     let (experiment, mut simulation) = if source.extension().is_some_and(|e| e == "simestado") {
         if worlds.is_some() || seed.is_some() {
             bail!("un estado guardado ya fija los mundos y la semilla");
@@ -76,7 +106,7 @@ fn main() -> Result<()> {
     let (dt, count) = (simulation.info().dt, simulation.info().worlds);
     let total = match (ticks, seconds) {
         (Some(ticks), _) => ticks,
-        (None, None) if repeat => u64::MAX,
+        (None, None) if repeat || attempts.is_some() => u64::MAX,
         (None, seconds) => (seconds.unwrap_or(10.0) / dt).round().max(0.0) as u64,
     };
     println!(
@@ -87,10 +117,24 @@ fn main() -> Result<()> {
         budget.allowed,
         budget.total
     );
+    let tally = |simulation: &Simulation| simulation.attempts().map(Attempts::tally);
+    if attempts.is_some() && tally(&simulation).is_none() {
+        bail!("{} no repite intentos: le falta la sección [intentos]", experiment.nombre);
+    }
     let first = simulation.tick();
     let start = Instant::now();
+    let mut told = tally(&simulation).map_or(0, |tally| tally.finished);
     let mut outcome = Ok(());
     while simulation.tick() - first < total && !simulation.finished() {
+        let done = tally(&simulation).unwrap_or_default();
+        if attempts.is_some_and(|attempts| done.finished >= attempts) {
+            break;
+        }
+        // Aprender lleva horas: cada tanto se cuenta cómo va.
+        if done.finished / 10 > told / 10 {
+            told = done.finished;
+            println!("{}", describe(done));
+        }
         let ticks = (total - (simulation.tick() - first)).min(1000) as u32;
         // Un cerebro puede cortarse a mitad de camino. Lo hecho hasta ahí se conserva.
         if let Err(error) = simulation.run(ticks, Duration::MAX) {
@@ -150,6 +194,9 @@ fn main() -> Result<()> {
             );
         }
     }
+    if let Some(tally) = tally(&simulation) {
+        println!("{}", describe(tally));
+    }
     match simulation.unstable_worlds() {
         0 => {}
         n => println!("ATENCIÓN: {n} mundos dieron valores inválidos"),
@@ -162,6 +209,66 @@ fn main() -> Result<()> {
         }
     }
     outcome
+}
+
+fn modules(args: &[String], catalog: &Catalog) -> Result<()> {
+    let library = catalog.library();
+    let args: Vec<_> = args.iter().map(String::as_str).collect();
+    match args[..] {
+        ["lista"] => {
+            for module in library.modules() {
+                println!("{}\n  {}", module.name, module.summary().join("\n  "));
+            }
+            if library.modules().is_empty() {
+                println!("No hay módulos instalados");
+            }
+        }
+        ["instalar", source] => {
+            let candidate = library.fetch(source)?;
+            println!("{}\n  {}", candidate.module.name, candidate.module.summary().join("\n  "));
+            if let Some(old) = candidate.replaces {
+                println!("  Reemplaza a la versión {old} instalada");
+            }
+            print!("¿Instalarlo? [s/N] ");
+            std::io::stdout().flush()?;
+            let mut answer = String::new();
+            std::io::stdin().read_line(&mut answer)?;
+            if !matches!(answer.trim().to_lowercase().as_str(), "s" | "si" | "sí") {
+                println!("No se instaló");
+                return Ok(());
+            }
+            let id = candidate.module.id.clone();
+            candidate.install()?;
+            println!("Instalado en {MODULES}/{id}");
+        }
+        ["comprobar", folder] => {
+            let module = Module::load(folder.as_ref())?;
+            println!("{}\n  {}", module.name, module.summary().join("\n  "));
+            let problems = check_module(&module, catalog);
+            for problem in &problems {
+                println!("ERROR en {problem}");
+            }
+            if !problems.is_empty() {
+                bail!("{} piezas con errores", problems.len());
+            }
+            println!("Todo en orden");
+        }
+        ["quitar", id] => {
+            library.remove(id)?;
+            println!("Se quitó {id}");
+        }
+        _ => bail!("{HELP}"),
+    }
+    Ok(())
+}
+
+fn describe(tally: Tally) -> String {
+    let Tally { finished, achieved, recent, recent_achieved } = tally;
+    let mut text = format!("intentos: {finished} terminados, {achieved} logrados");
+    if finished > recent as u64 {
+        text += &format!(". De los últimos {recent}, {recent_achieved}");
+    }
+    text
 }
 
 fn print_channels(info: &RigidInfo) {

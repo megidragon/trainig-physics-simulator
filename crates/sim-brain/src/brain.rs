@@ -59,6 +59,7 @@ pub fn brain() -> Kind<dyn Controller> {
             turn_ms,
             link: None,
             turn: Turn::Start,
+            starts: false,
             lived: false,
             record: params.switch("grabar"),
             recording,
@@ -102,6 +103,8 @@ struct Brain {
     turn_ms: f64,
     link: Option<(Link, Expects)>,
     turn: Turn,
+    /// La última pregunta es la primera de un intento.
+    starts: bool,
     /// Ya vivió algún turno con este cuerpo, y no puede desandarlo.
     lived: bool,
     record: bool,
@@ -128,7 +131,7 @@ impl Brain {
                 match &self.turn {
                     // Se cortó antes de la respuesta: se repite la pregunta.
                     Turn::Asked(senses) => {
-                        link.send(&step(self.turn_ms, senses))?;
+                        link.send(&step(self.turn_ms, senses, self.starts))?;
                         *expects = Expects::Action;
                     }
                     _ => return Ok(Readiness::Ready),
@@ -187,13 +190,18 @@ impl Drop for Brain {
     }
 }
 
-fn step(turn_ms: f64, senses: &Value) -> Value {
+/// `starts` avisa de que el cuerpo volvió al principio, para quien lo necesite saber.
+fn step(turn_ms: f64, senses: &Value, starts: bool) -> Value {
     // Hay cerebros que solo aceptan un número entero de milisegundos.
     let dt: Value = match turn_ms.fract() {
         0.0 => (turn_ms as u64).into(),
         _ => turn_ms.into(),
     };
-    json!({ "tipo": "paso", "dt_ms": dt, "obs": senses })
+    let mut step = json!({ "tipo": "paso", "dt_ms": dt, "obs": senses });
+    if starts {
+        step["empieza"] = true.into();
+    }
+    step
 }
 
 impl Controller for Brain {
@@ -224,13 +232,15 @@ impl Controller for Brain {
             Turn::Answered(action) => self.nerves.act(action, commands)?,
             Turn::Asked(_) => bail!("falta la respuesta del cerebro"),
         }
+        let starts = self.turn == Turn::Start;
         let senses = self.nerves.sense(ctx.inputs)?;
-        if let Err(error) = link.send(&step(self.turn_ms, &senses)) {
+        if let Err(error) = link.send(&step(self.turn_ms, &senses, starts)) {
             self.link = None;
             return Err(error);
         }
         *expects = Expects::Action;
         self.turn = Turn::Asked(senses);
+        self.starts = starts;
         self.lived = true;
         if self.record {
             self.recording.commands.extend_from_slice(commands);
@@ -249,8 +259,13 @@ impl Controller for Brain {
         self.recording.commands.clear();
     }
 
+    /// Lo que respondió era para el intento anterior.
+    fn restart(&mut self, _: usize) {
+        self.turn = Turn::Start;
+    }
+
     fn save(&self) -> Vec<u8> {
-        self.recording.encode(&self.turn)
+        self.recording.encode(&self.turn, self.starts)
     }
 
     fn restore(&mut self, state: &[u8]) -> Result<()> {
@@ -259,7 +274,7 @@ impl Controller for Brain {
             "un cerebro en marcha no puede volver atrás. Abra el estado aparte, con el cerebro \
              que se guardó con él, o repita la grabación"
         );
-        let (mut recording, turn) = Recording::decode(state)?;
+        let (mut recording, turn, starts) = Recording::decode(state)?;
         ensure!(
             (recording.every, recording.motors) == (self.recording.every, self.recording.motors),
             "el estado es de otro cuerpo, o de turnos de otra duración"
@@ -267,7 +282,7 @@ impl Controller for Brain {
         if !self.record {
             recording.commands.clear();
         }
-        (self.recording, self.turn) = (recording, turn);
+        (self.recording, self.turn, self.starts) = (recording, turn, starts);
         Ok(())
     }
 

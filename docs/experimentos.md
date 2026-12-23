@@ -62,7 +62,7 @@ Los nombres se escriben sin tildes. Una clave desconocida o mal escrita es un er
 | Clave | Tipo | Si falta | Significado |
 |---|---|---|---|
 | `nombre` | texto | **obligatorio** | Aparece en el panel y da nombre a la carpeta de sus estados |
-| `modelo` | ruta | **obligatorio** | Archivo del modelo, relativo a la carpeta del experimento |
+| `modelo` | ruta | **obligatorio** | Archivo del modelo, relativo a la carpeta del experimento, o el cuerpo de un [módulo](modulos.md#usarlo-en-un-experimento): `"autor/modulo:pieza"` |
 | `descripcion` | texto | vacío | Se muestra debajo de la lista |
 | `pose` | texto | la del modelo | Postura inicial, por nombre. Tiene que estar definida en el modelo |
 | `mundos` | entero | 1 | Copias independientes |
@@ -72,14 +72,19 @@ Los nombres se escriben sin tildes. Una clave desconocida o mal escrita es un er
 
 ### `variacion`
 
-Diferencias iniciales entre mundos. Cada articulación recibe un valor al azar entre −*n* y *n*.
+Diferencias al empezar, entre mundos y entre [intentos](#intentos). Cada articulación recibe un valor al azar entre −*n* y *n*.
 
 | Clave | Si falta | Significado |
 |---|---|---|
 | `posicion` | 0 | En radianes para articulaciones que giran, en metros para las que se deslizan |
 | `velocidad` | 0 | Lo mismo, por segundo |
 
-No afecta a los cuerpos sueltos ni a las articulaciones esféricas. En un modelo sin articulaciones, como `pelotas.xml`, no hace nada.
+Esas dos no afectan a los cuerpos sueltos ni a las articulaciones esféricas. Los cuerpos sueltos se corren por su nombre, en metros por eje, sin girarlos:
+
+```toml
+[variacion.objetos]
+cubo = [0.01, 0.01, 0]
+```
 
 ### `[control]`
 
@@ -166,6 +171,36 @@ Dice cuánto falta para dejar un objeto en su lugar, y si ya se logró.
 
 Pasar por encima o sostenerlo ahí no cuenta. Tampoco se recuerda: si después el objeto se cae, vuelve a ser 0.
 
+### `[intentos]`
+
+Con esta sección, la tarea se repite: cada mundo vuelve a empezar por su cuenta al lograrla o al agotarse el tiempo. Se cuentan los aciertos.
+
+```toml
+[intentos]
+logro = "medida/tarea/logrado"
+segundos = 10
+tras_lograrlo = 1
+```
+
+| Clave | Si falta | Significado |
+|---|---|---|
+| `logro` | **obligatoria** | Medida que dice si se logró. Cuenta en cuanto es mayor que cero |
+| `segundos` | **obligatoria** | Lo que dura un intento sin éxito |
+| `tras_lograrlo` | 1 | Segundos que sigue después de lograrlo, para que un cerebro llegue a sentirlo |
+
+- **Qué vuelve a empezar:** la postura, los cuerpos sueltos y lo que las capas recuerden de ese mundo. El tiempo sigue corriendo y un cerebro conserva lo que vivió.
+- **Qué cambia en cada uno:** la [variación](#variacion). Sale de la semilla, el mundo y el número de intento, así que repetir la simulación da los mismos intentos.
+- **Cuándo se revisa:** junto con cada decisión del control, o cada 20 ms si no hay. Un intento puede durar un poco más de lo indicado si el control decide pocas veces.
+
+### `[requiere]`
+
+Los [módulos](modulos.md) que hacen falta y la versión mínima compatible de cada uno. Es opcional: sirve para que el mensaje de error sea claro.
+
+```toml
+[requiere]
+"ejemplo/tentetieso" = "1.0"
+```
+
 ## Modelos
 
 Los cuerpos usan **MJCF**, el formato de MuJoCo, [documentado en su sitio](https://mujoco.readthedocs.io/en/stable/XMLreference.html). También se pueden cargar archivos URDF. Este es un modelo completo, una pelota que cae:
@@ -218,6 +253,6 @@ El tick es parte del experimento: cambiarlo cambia los resultados. La velocidad 
 | `05-cuadrupedo.toml` | Trote con un ritmo fijo, sin red neuronal | 12 |
 | `06-humanoide.toml` | Movimientos al azar: el punto de partida del aprendizaje | 21 |
 | `07-cerebro.toml` | Un humanoide movido por otro programa. Necesita [un cerebro](cerebros.md) en marcha | 21 |
-| `08-llevar.toml` | Un brazo que tiene que tomar un cubo y dejarlo en una bandeja. También [necesita un cerebro](cerebros.md#una-tarea-llevar-un-cubo) | 11 |
+| `08-llevar.toml` | Un brazo que tiene que tomar un cubo y dejarlo en una bandeja, una y otra vez. También [necesita un cerebro](cerebros.md#una-tarea-llevar-un-cubo) | 11 |
 
 ![Tres pelotas de distinta masa llevadas por el viento](imagenes/viento.webp)

@@ -6,7 +6,7 @@ use sim_rigid::{Model, Mujoco};
 fn balls(worlds: usize) -> Mujoco {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modelos/pelotas.xml");
     let mut m = Mujoco::new(Model::from_file(&path).unwrap(), worlds, 2, None).unwrap();
-    m.reset(0, Variation::default()).unwrap();
+    m.reset(0, &Variation::default()).unwrap();
     m
 }
 
@@ -34,7 +34,7 @@ fn each_world_gets_its_own_force() {
 fn body_velocities_match_displacement() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modelos/humanoide.xml");
     let mut m = Mujoco::new(Model::from_file(&path).unwrap(), 2, 1, None).unwrap();
-    m.reset(3, Variation { position: 0.1, velocity: 2.0 }).unwrap();
+    m.reset(3, &Variation { position: 0.1, velocity: 2.0, ..Default::default() }).unwrap();
     m.track_bodies().unwrap();
     m.step(20).unwrap();
     let before = m.bodies().clone();

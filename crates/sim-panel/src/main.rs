@@ -5,7 +5,11 @@ use sim_panel::{Folders, Panel};
 fn main() -> Result<()> {
     // Antes que nada: los hilos que se creen después heredan el límite de CPU.
     let budget = machine::apply_local_settings(".".as_ref())?;
-    let folders = Folders { experiments: "experimentos".into(), states: "estados".into() };
+    let folders = Folders {
+        experiments: "experimentos".into(),
+        states: "estados".into(),
+        modules: "modulos".into(),
+    };
     ensure!(
         folders.experiments.is_dir(),
         "no se encontró la carpeta «experimentos»: ejecute el simulador desde la raíz del proyecto"

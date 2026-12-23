@@ -4,11 +4,18 @@
 
 mod catalog;
 mod experiment;
+mod library;
 pub mod machine;
+mod modules;
 mod session;
 mod states;
 
 pub use catalog::Catalog;
-pub use experiment::{ControlConfig, Experiment, LayerConfig, VariationConfig, list_experiments};
-pub use session::{Command, Notice, Pace, Reading, Sample, Session, Status};
+pub use experiment::{
+    AttemptsConfig, ControlConfig, Experiment, LayerConfig, VariationConfig, check_module,
+    list_experiments, list_module_experiments,
+};
+pub use library::{Candidate, Library};
+pub use modules::{Module, Piece, PieceKind, Version};
+pub use session::{Command, Notice, Pace, Progress, Reading, Sample, Session, Status};
 pub use states::{Saved, SavedState, StateStore, open_recording, open_state};

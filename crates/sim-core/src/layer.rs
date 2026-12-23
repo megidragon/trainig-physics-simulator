@@ -66,6 +66,9 @@ pub trait Layer: Send {
     /// Vuelve al estado inicial.
     fn reset(&mut self) {}
 
+    /// Un mundo empieza otro intento: olvida lo que recuerde de él, sin tocar los demás.
+    fn restart(&mut self, _world: usize) {}
+
     /// Estado interno, vacío si la capa no recuerda nada entre pasos.
     fn save(&self) -> Vec<u8> {
         Vec::new()

@@ -365,10 +365,18 @@ fn the_sample_brain_works() {
 }
 
 /// «Llevar un cubo», con ese cerebro.
-fn carry(address: &str) -> Experiment {
+fn repeating(address: &str) -> Experiment {
     let path = root().join("experimentos/08-llevar.toml");
     let mut e = Experiment::load(&path, &Catalog::builtin()).unwrap();
     e.control.valores.set("direccion", address);
+    e
+}
+
+/// Lo mismo, una sola vez y con el cubo en su lugar.
+fn carry(address: &str) -> Experiment {
+    let mut e = repeating(address);
+    e.intentos = None;
+    e.variacion.objetos.clear();
     e
 }
 
@@ -405,6 +413,58 @@ fn the_arm_can_carry_the_cube() {
     assert!(!outcome(&mut s).1);
     s.advance(4000).unwrap();
     assert_eq!(outcome(&mut s), expected);
+}
+
+/// Con el mismo cerebro, sin que nadie intervenga, y se puede repetir sin él.
+#[test]
+fn the_arm_repeats_the_task() {
+    let Some(sample) = Sample::start("cerebro_brazo.py") else { return };
+    let e = repeating(&sample.address);
+    let mut s = e.build(&Catalog::builtin()).unwrap();
+    s.advance(12_000).unwrap();
+    let tally = s.attempts().unwrap().tally();
+    assert!(tally.finished >= 3 && tally.achieved >= 2, "{tally:?}");
+
+    let folder = tempfile::tempdir().unwrap();
+    let saved = StateStore::new(folder.path()).save("varios", &e, &mut s).unwrap();
+    let (_, mut again) = open_recording(&saved.path, &Catalog::builtin()).unwrap();
+    for ticks in [1, 2998, 7, 8994] {
+        again.advance(ticks).unwrap();
+    }
+    assert!(body(&again) == body(&s));
+    assert_eq!(again.attempts().unwrap().tally(), tally);
+}
+
+/// Al cerebro se le avisa de cada comienzo, también si el estado se guardó justo ahí.
+#[test]
+fn a_new_attempt_is_announced() {
+    let start = || {
+        let announced = Arc::new(AtomicU32::new(0));
+        let count = announced.clone();
+        let mind = Mind::new(0);
+        let address = serve(move |m| {
+            count.fetch_add((m["empieza"] == true) as u32, SeqCst);
+            Some(mind.answer(m))
+        });
+        let mut e = repeating(&address);
+        e.intentos.as_mut().unwrap().segundos = 0.1;
+        (announced, e)
+    };
+    let (announced, e) = start();
+    let mut s = e.build(&Catalog::builtin()).unwrap();
+    // El turno del tick 250 ya se preguntó, y es el primero del sexto intento.
+    s.advance(251).unwrap();
+    assert_eq!(s.attempts().unwrap().current(0).number, 5);
+    let state = s.save(String::new());
+    drop(s);
+    assert_eq!(announced.load(SeqCst), 6);
+
+    let (announced, e) = start();
+    let mut s = e.build(&Catalog::builtin()).unwrap();
+    s.restore(&state).unwrap();
+    s.advance(20).unwrap();
+    drop(s);
+    assert_eq!(announced.load(SeqCst), 1);
 }
 
 /// Medir es mirar: no cambia nada. Y moviéndose al azar no aparece un éxito falso.

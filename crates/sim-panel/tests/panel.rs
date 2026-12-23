@@ -35,7 +35,11 @@ fn experiments() -> PathBuf {
 }
 
 fn open_folder(experiments: &Path, states: &Path, size: [f32; 2], catalog: Catalog) -> Window {
-    let folders = Folders { experiments: experiments.to_owned(), states: states.to_owned() };
+    let folders = Folders {
+        experiments: experiments.to_owned(),
+        states: states.to_owned(),
+        modules: states.join("modulos"),
+    };
     let budget = CpuBudget { allowed: 2, total: 16 };
     Harness::builder()
         .with_size(size)
@@ -348,6 +352,16 @@ fn a_brain_moves_the_body_and_its_session_is_repeated() {
     capture(&mut window, "10-repeticion");
 }
 
+/// Un programa que termina con la prueba, también si falla.
+struct Running(std::process::Child);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 /// La escena del brazo con su cerebro de ejemplo, de principio a fin.
 #[test]
 fn a_task_shows_when_it_is_done() {
@@ -357,8 +371,9 @@ fn a_task_shows_when_it_is_done() {
         .args(["--puerto", "0"])
         .stdout(std::process::Stdio::piped())
         .spawn();
-    let Ok(mut sample) = sample else { return eprintln!("sin Python: no se prueba la tarea") };
-    let mut output = BufReader::new(sample.stdout.take().unwrap());
+    let Ok(sample) = sample else { return eprintln!("sin Python: no se prueba la tarea") };
+    let mut sample = Running(sample);
+    let mut output = BufReader::new(sample.0.stdout.take().unwrap());
     let mut first = String::new();
     output.read_line(&mut first).unwrap();
     let address = first.trim().rsplit(' ').next().unwrap();
@@ -366,6 +381,8 @@ fn a_task_shows_when_it_is_done() {
     let folder = tempfile::tempdir().unwrap();
     let text = std::fs::read_to_string(root.join("experimentos/08-llevar.toml")).unwrap();
     let text = text.replace("..", root.to_str().unwrap()).replace("127.0.0.1:8765", address);
+    // En un equipo cargado, un segundo no alcanza para que el panel llegue a mostrarlo.
+    let text = text.replace("tras_lograrlo = 1", "tras_lograrlo = 4");
     std::fs::write(folder.path().join("llevar.toml"), text).unwrap();
     let states = tempfile::tempdir().unwrap();
     let mut window = open_folder(folder.path(), states.path(), [1440.0, 900.0], Catalog::builtin());
@@ -374,15 +391,17 @@ fn a_task_shows_when_it_is_done() {
     start(&mut window);
     wait_label(&mut window, "Logrado");
     let is = |w: &Window, text: &str| w.query_all_by_label(text).next().is_some();
-    assert!(is(&window, "no") && !is(&window, "sí"));
+    assert!(is(&window, "no") && !is(&window, "sí") && is(&window, "ninguno todavía"));
     run_for(&mut window, 2.2);
     capture(&mut window, "11-llevando");
     wait(&mut window, "que se logre", |w| is(w, "sí"));
     run_for(&mut window, 0.5);
     capture(&mut window, "12-logrado");
-    drop(window);
-    sample.kill().unwrap();
-    sample.wait().unwrap();
+    // Empieza otro intento solo, y queda anotado.
+    wait(&mut window, "el segundo intento", |w| is(w, "1 de 1 (100 %)"));
+    assert!(is(&window, "no"));
+    run_for(&mut window, 1.0);
+    capture(&mut window, "13-otro-intento");
 }
 
 #[test]
@@ -402,4 +421,51 @@ fn fits_in_the_smallest_window() {
             "{label}: {place}"
         );
     }
+}
+
+/// De no tenerlo a verlo en marcha, sin tocar archivos.
+#[test]
+fn a_module_is_imported_and_started() {
+    let states = tempfile::tempdir().unwrap();
+    let mut window = open(states.path());
+    window.run_steps(2);
+    let is = |w: &Window, text: &str| w.query_all_by_label_contains(text).next().is_some();
+    let name = "Se endereza solo";
+    assert!(!is(&window, name));
+    let write = |window: &mut Window, text: &str| {
+        let field = window.get_by_role(Role::TextInput);
+        field.focus();
+        field.type_text(text);
+        window.run_steps(2);
+    };
+    click(&mut window, "Módulos…");
+    wait_label(&mut window, "Ninguno todavía");
+    write(&mut window, "/no/existe");
+    click(&mut window, "Revisar");
+    wait_label(&mut window, "no existe /no/existe");
+    click(&mut window, "Cerrar");
+
+    click(&mut window, "Módulos…");
+    let example = experiments().join("../ejemplos/modulo").canonicalize().unwrap();
+    write(&mut window, example.to_str().unwrap());
+    click(&mut window, "Revisar");
+    wait_label(&mut window, "No contiene código");
+    capture(&mut window, "14-revisar-modulo");
+    assert!(is(&window, "ejemplo/tentetieso 1.0.0, licencia Apache-2.0"));
+    assert!(!states.path().join("modulos/ejemplo").exists());
+    click(&mut window, "Instalar");
+    wait_label(&mut window, "Empieza volcado de lado");
+    assert!(states.path().join("modulos/ejemplo/tentetieso/modulo.toml").is_file());
+
+    start(&mut window);
+    run_for(&mut window, 2.0);
+    capture(&mut window, "15-modulo-en-marcha");
+    assert!(is(&window, "⏸ Pausar"));
+
+    click(&mut window, "Módulos…");
+    click(&mut window, "Quitar…");
+    click(&mut window, "Quitar");
+    wait_label(&mut window, "Ninguno todavía");
+    capture(&mut window, "16-modulo-quitado");
+    assert!(!states.path().join("modulos/ejemplo").exists());
 }

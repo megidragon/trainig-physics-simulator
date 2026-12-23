@@ -188,7 +188,7 @@ Es la fase con **mayor incertidumbre técnica**. Conviene empezar por el modelo 
 
 ## Módulos y conexiones
 
-Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una fase más de la cadena: son cinco etapas independientes de la física que se intercalan cuando convenga. Cada una sirve por sí sola. **M1 está completa y M2, a falta de probarla con el cerebro real.**
+Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una fase más de la cadena: son cinco etapas independientes de la física que se intercalan cuando convenga. Cada una sirve por sí sola. **M1 está completa. A M2 le falta probarla con el cerebro real, y a M3, combinar modelos y dibujar mallas.**
 
 | Etapa | Qué se hace | Conviene hacerla |
 |---|---|---|
@@ -204,8 +204,10 @@ Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una
 - [x] M2. Un cerebro externo mueve un cuerpo durante 60 segundos, y repetir la grabación sin él da el mismo resultado bit a bit. Comprobado con un cerebro de ensayo.
 - [x] M2. Una respuesta lenta del cerebro no cambia el resultado.
 - [x] M2. Un cerebro lleva un objeto a su destino usando solo los nervios, y la escena mide que lo logró. Comprobado con un cerebro de ejemplo que no aprende.
-- [ ] M2. Lo mismo, conectado a human-brain-little.
-- [ ] M3. Un repositorio con un `modulo.toml` se importa desde el panel y su experimento se inicia sin tocar archivos.
+- [x] M2. Ese cerebro repite la tarea 100 veces seguidas sin intervención, el simulador cuenta los aciertos, y repetir la sesión da el mismo resultado bit a bit.
+- [ ] M2. Llevar el objeto, conectado a human-brain-little.
+- [x] M3. Un repositorio con un `modulo.toml` se importa desde el panel y su experimento se inicia sin tocar archivos.
+- [ ] M3. Una criatura de un módulo y el terreno de otro se simulan en la misma escena.
 - [ ] M3. Un cuerpo humano con músculos se simula y se ve.
 - [ ] M4. La capa de viento como módulo no tarda más de un 10 % que la incluida.
 - [ ] M4. Un módulo que se cuelga, agota la memoria o pide acceso a archivos no afecta al simulador.
@@ -230,7 +232,7 @@ Diseño en [Módulos](modulos.md) y [Contratos](modulos-contratos.md). No es una
 Para repartir el trabajo entre varias personas o agentes, la lista de [tareas](tareas.md) está ordenada por dependencias.
 
 1. Conectar [human-brain-little](cerebros.md#con-human-brain-little) de verdad, y ajustar los nervios a lo que se observe.
-2. Intentos repetidos en [«Llevar un cubo»](cerebros.md#una-tarea-llevar-un-cubo): empezar otro solo al lograrlo o al agotarse el tiempo, con el cubo en un lugar algo distinto cada vez, y contar los aciertos.
+2. Enseñarle a llevar el cubo con los [intentos repetidos](cerebros.md#una-tarea-llevar-un-cubo), y ver si los aciertos aumentan.
 3. Liberar espacio en disco: PyTorch ocupa varios GB.
 4. Prueba P4: controlar una simulación desde Python.
 5. `sim-env` y el péndulo aprendiendo a equilibrarse, que valida todo el circuito de entrenamiento.

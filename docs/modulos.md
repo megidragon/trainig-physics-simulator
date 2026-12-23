@@ -1,8 +1,16 @@
 # Módulos
 
-Cómo se podrán añadir al simulador cuerpos, capas, controles y herramientas hechos por otras personas, y cómo conectarle un cerebro que vive en otro programa.
+Cómo se añaden al simulador cuerpos, capas, controles y herramientas hechos por otras personas, y cómo conectarle un cerebro que vive en otro programa.
 
-> **Diseñado, y en construcción.** Ya funciona elegir capas y controles en el panel a partir de su descripción, usar la misma capa varias veces y [conectar un cerebro](cerebros.md). Importar módulos todavía no. El orden de trabajo está en el [plan](plan.md#módulos-y-conexiones).
+> **Construido en parte.**
+>
+> | Ya funciona | Todavía no |
+> |---|---|
+> | Importar módulos con **cuerpos, experimentos y nervios**, desde el panel o la consola | Módulos con **código**: capas, controles, medidores y herramientas |
+> | Usar sus piezas en experimentos propios | [Combinar modelos](#combinar-modelos) en una escena |
+> | [Conectar un cerebro](cerebros.md) | `modulo nuevo` y `modulo empaquetar` |
+>
+> Un módulo con código se rechaza con un mensaje que lo explica. El orden de trabajo está en el [plan](plan.md#módulos-y-conexiones).
 
 - [Qué se puede añadir](#qué-se-puede-añadir)
 - [Un módulo por dentro](#un-módulo-por-dentro)
@@ -111,6 +119,8 @@ De esa descripción sale todo lo que el usuario ve: los controles del panel, los
 
 Las piezas se nombran como `autor/modulo:pieza`. Si el módulo tiene una sola de ese tipo, alcanza con `autor/modulo`.
 
+**Ya funciona**, salvo las capas de módulos:
+
 ```toml
 nombre = "Planear en una térmica"
 modelo = "megidragon/termicas:planeador"
@@ -129,12 +139,13 @@ velocidad = 6.0
 
 - Los experimentos actuales siguen valiendo sin cambios. `[capas.viento]` no lleva `usa` porque está incluida.
 - El nombre después de `capas.` lo elige quien escribe el experimento. Se puede usar la misma capa varias veces, por ejemplo dos columnas en lugares distintos.
-- `[requiere]` indica la versión mínima compatible. Si falta el módulo, el panel dice cuál es, en lugar de fallar sin explicación.
+- `[requiere]` es opcional, e indica la versión mínima compatible. Con `"1.2"` sirve la 1.3, pero no la 1.1 ni la 2.0. Antes de la 1.0, tampoco sirve otra versión menor. Si falta el módulo, el panel dice cuál es.
+- Dentro de un módulo, un experimento también puede nombrar sus propios archivos con una ruta, como `../modelos/planeador.xml`.
 - El orden de las capas en el archivo no influye en el resultado: se calculan por orden alfabético.
 
 ### Combinar modelos
 
-Una criatura de un módulo, el terreno de otro y objetos propios se unen en la misma escena:
+**Todavía no funciona.** Una criatura de un módulo, el terreno de otro y objetos propios se unen en la misma escena:
 
 ```toml
 modelo = "ana/animales:gato"
@@ -156,21 +167,47 @@ MuJoCo ya sabe unir modelos. Se comprobó con el cuadrúpedo, el humanoide y una
 
 | Desde | En el panel | Sin visor |
 |---|---|---|
-| Un `.zip` o una carpeta | **Módulos → Importar…** | `simulador-cli modulo instalar termicas.zip` |
-| Una dirección de GitHub | **Módulos → Importar…** y pegar la dirección | `simulador-cli modulo instalar https://github.com/…` |
+| Un `.zip` o una carpeta | **Módulos…**, escribir la ruta y **Revisar**. También se puede soltar el archivo sobre la ventana | `simulador-cli modulo instalar termicas.zip` |
+| Una dirección de GitHub | **Módulos…**, pegar la dirección y **Revisar** | `simulador-cli modulo instalar https://github.com/…` |
 | A mano | Copiar la carpeta en `modulos/autor/modulo` y pulsar **Recargar** | Lo mismo |
 
 El `.zip` puede tener `modulo.toml` en la raíz o dentro de una única carpeta. Es la forma de los que genera GitHub, así que **cualquier repositorio con un `modulo.toml` se puede importar tal cual**.
 
+La dirección puede llevar a una carpeta del repositorio o a una versión concreta, copiada del navegador: `https://github.com/autor/repositorio/tree/v1.0/carpeta`. Los repositorios privados no se pueden descargar así: hay que bajar el `.zip` a mano.
+
+<img src="imagenes/modulos.webp" alt="Un módulo revisado antes de instalarlo" width="534">
+
 Antes de instalar se muestra el nombre, la autoría, la licencia, qué piezas trae y si contiene código. Nada se descarga ni se actualiza sin que alguien lo pida.
 
-Para quien los crea:
+Una vez instalado, sus experimentos aparecen en la lista del panel, debajo de los propios. En la consola se nombran igual que en los archivos:
+
+```bash
+cargo run --release --bin simulador-cli -- ejemplo/tentetieso:enderezarse
+```
 
 | Comando | Qué hace |
 |---|---|
-| `simulador-cli modulo nuevo mi-capa` | Crea la carpeta con un ejemplo que ya funciona |
-| `simulador-cli modulo comprobar` | Revisa la descripción, carga cada pieza y busca resultados no repetibles |
-| `simulador-cli modulo empaquetar` | Genera el `.zip` |
+| `simulador-cli modulo lista` | Muestra los instalados |
+| `simulador-cli modulo quitar autor/modulo` | Borra uno. En el panel, **Módulos… → Quitar…** |
+
+Los módulos quedan en la carpeta `modulos/`, que Git no guarda. Instalar otra versión reemplaza a la anterior. Uno con errores se ignora, con un aviso, y los demás siguen funcionando.
+
+### Crear uno
+
+El punto de partida es [`ejemplos/modulo`](../ejemplos/modulo): un cuerpo y un experimento, en tres archivos. Se copia, se cambia y se prueba sin instalarlo:
+
+```bash
+cargo run --release --bin simulador-cli -- modulo comprobar ejemplos/modulo
+```
+
+Eso revisa la descripción, compila cada cuerpo y prepara cada experimento. Para compartirlo alcanza con subir la carpeta a GitHub.
+
+Más adelante, junto con los módulos con código:
+
+| Comando | Qué hará |
+|---|---|
+| `simulador-cli modulo nuevo mi-capa` | Crear la carpeta con un ejemplo que ya funciona |
+| `simulador-cli modulo empaquetar` | Generar el `.zip` |
 
 No hay un catálogo central. Para empezar alcanza con compartir direcciones. Si hiciera falta, una lista en un repositorio público no cambiaría nada de lo anterior.
 
@@ -208,9 +245,9 @@ cada_ms = 20
 grabar = true
 ```
 
-**Ya funciona**, con los nervios como un archivo suelto en lugar de una pieza de un módulo. Cómo usarlo, el archivo de nervios, el ritmo, las grabaciones y el protocolo están en [Conectar un cerebro](cerebros.md).
+**Ya funciona**, con los nervios como un archivo suelto o como una pieza de un módulo. Cómo usarlo, el archivo de nervios, el ritmo, las grabaciones y el protocolo están en [Conectar un cerebro](cerebros.md).
 
-Lo que añadirán los módulos es poder compartir un cuerpo junto con sus nervios, como en el ejemplo. Un modelo anatómico tiene varios cientos de músculos y la red, 40 en el cuerpo: escribir esa correspondencia una sola vez es lo que vale la pena repartir.
+Lo que añaden los módulos es poder compartir un cuerpo junto con sus nervios, como en el ejemplo. Un modelo anatómico tiene varios cientos de músculos y la red, 40 en el cuerpo: escribir esa correspondencia una sola vez es lo que vale la pena repartir.
 
 Como cuerpo de partida existe [MyoFullBody](https://github.com/MyoHub/myo_sim), un modelo anatómico para MuJoCo con 123 articulaciones y 416 músculos, con licencia Apache 2.0.
 
@@ -233,7 +270,19 @@ Un módulo no puede dibujar ventanas propias. Si una herramienta necesita una in
 
 ## Seguridad
 
-Un módulo lo puede escribir cualquiera, así que **no se confía en su código**. Se ejecuta aislado, en WebAssembly:
+Un módulo lo puede escribir cualquiera. Los que se admiten hoy son solo archivos, y no pueden salir de su carpeta:
+
+| Riesgo | Qué lo impide |
+|---|---|
+| Escribir fuera de su carpeta al instalar | Se rechazan las rutas absolutas, las que suben de carpeta y los enlaces |
+| Leer archivos del equipo | Se revisa cada ruta de `modulo.toml`, de los experimentos y de los modelos, también en los archivos que un modelo incluye |
+| Llenar el disco | Tope de 512 MB y 10 000 archivos, contados al descomprimir |
+| Conectarse a otro equipo | Un experimento de un módulo solo puede usar un cerebro del propio equipo. Para otro, la dirección se escribe en el panel |
+| Descargar de un sitio cualquiera | Solo desde GitHub, por conexión cifrada |
+
+Queda un riesgo conocido: los modelos los lee MuJoCo, que está escrito en C y no se diseñó para archivos malintencionados. Conviene importar modelos de fuentes conocidas.
+
+Cuando se admita código, **tampoco se confiará en él**. Se ejecutará aislado, en WebAssembly:
 
 | Riesgo | Qué lo impide |
 |---|---|
@@ -241,23 +290,21 @@ Un módulo lo puede escribir cualquiera, así que **no se confía en su código*
 | Colgar el simulador | Si un tick no termina en 5 segundos, la simulación se detiene y nombra al módulo |
 | Agotar la memoria | Tope de 256 MB por cada grupo de mundos |
 | Romper la simulación con valores inválidos | Se revisan sus fuerzas. Si no son números finitos, se detiene y lo informa |
-| Escribir fuera de su carpeta al instalar | Se rechazan las rutas absolutas, las que suben de carpeta y los enlaces |
-| Conectarse a un cerebro ajeno | La dirección la pone el experimento, nunca el módulo. Falta pedir confirmación cuando está fuera del propio equipo |
 
-**Abrir un estado ajeno también es seguro.** Un estado incluye los módulos que usaba, y su código se ejecuta con el mismo aislamiento.
-
-Queda un riesgo conocido: los modelos los lee MuJoCo, que está escrito en C y no se diseñó para archivos malintencionados. Conviene importar modelos de fuentes conocidas.
+**Abrir un estado ajeno también será seguro.** Un estado incluirá los módulos que usaba, y su código se ejecutará con el mismo aislamiento.
 
 ## Resultados repetibles y estados guardados
 
-Las [reglas del motor](desarrollo.md#reglas-que-no-se-pueden-romper) valen también con módulos, y se cumplen sin que el autor haga nada:
+Un estado guardado incluye el cuerpo ya preparado, así que se puede abrir aunque el módulo se actualice o se borre. La excepción son los **nervios**: para seguir con un cerebro hace falta su archivo, igual que cuando no viene de un módulo.
+
+Con módulos con código, las [reglas del motor](desarrollo.md#reglas-que-no-se-pueden-romper) se cumplirán sin que el autor haga nada:
 
 - **Sin acceso a relojes ni a azar propio.** El azar sale de la semilla, como en las capas incluidas.
 - **El reparto de mundos es fijo.** No depende de los hilos del equipo.
 - **Guardar no requiere código.** La memoria del módulo es su estado completo: el simulador la copia y la restaura entera. Olvidarse de guardar algo es imposible.
 - **Mirar no modifica.** Los dibujos se calculan sobre una copia.
 
-Un estado guardado incluye la descripción y el código de los módulos que usa. Se puede abrir aunque después se actualicen o se borren.
+Un estado guardado incluirá también la descripción y el código de los módulos que usa.
 
 Un cerebro externo queda fuera de estas garantías, porque es otro programa. Para eso está la grabación.
 

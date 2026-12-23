@@ -81,17 +81,14 @@ python3 ejemplos/cerebro_brazo.py
 ```
 
 ```bash
-cargo run --release --bin simulador-cli -- experimentos/08-llevar.toml --segundos 8
+cargo run --release --bin simulador-cli -- experimentos/08-llevar.toml --intentos 20
 ```
 
 ```text
-Mano al objeto: 0.181 m
-Objeto al destino: 0.010 m
-Altura sobre el destino: -0.000 m
-Logrado: en 1 de 1
+intentos: 20 terminados, 19 logrados
 ```
 
-No aprende: sigue una lista de posturas escritas a mano, y sabe de antemano dónde está el cubo. Sirve para comprobar la escena y como muestra de un intento que sale bien.
+No aprende: sigue una lista de posturas escritas a mano, y sabe de antemano dónde suele estar el cubo. Sirve para comprobar la escena y como muestra de un intento que sale bien.
 
 **El cuerpo** está simplificado. El torso no se mueve, y el hombro, el codo, la muñeca y los dedos giran en un mismo plano, así que alcanza con cuatro movimientos: hombro, codo, muñeca y dedos. [`nervios/brazo.toml`](../nervios/brazo.toml) usa los nombres de human-brain-little:
 
@@ -114,7 +111,18 @@ O para enseñar primero algo más fácil, acercar la mano al cubo:
 "gusto.dulce" = { de = "medida/tarea/mano", rango = [0.0, 0.12], a = [1, 0] }
 ```
 
-**Para repetir intentos**, se deja el cerebro en marcha y se ejecuta otra vez el simulador, o se pulsa **Reiniciar** en el panel. El cuerpo empieza de nuevo y el cerebro conserva lo que vivió.
+**Los intentos se repiten solos.** Al lograrlo, o a los 10 segundos, el brazo y el cubo vuelven al principio, y el cubo aparece hasta 1 cm corrido. El cerebro no se reinicia: conserva lo que vivió y sigue aprendiendo. El panel y la consola cuentan los aciertos en total y en los últimos 100, para ver si mejora.
+
+Después de lograrlo, el intento sigue un segundo más, para que llegue a sentir el sabor. Los tiempos y cuánto se corre el cubo se cambian en el panel o en [el experimento](experimentos.md#intentos).
+
+Correr más el cubo lo hace más difícil. El cerebro de ejemplo no lo ve, así que falla cuando cae lejos de donde lo espera. En 100 intentos seguidos:
+
+| El cubo se corre hasta | Logrados |
+|---|---:|
+| No se corre | 100 |
+| 1 cm | 96 |
+| 2 cm | 70 |
+| 3 cm | 40 |
 
 > **Qué no se sabe.** Nadie probó todavía si human-brain-little aprende esta tarea. Agarrar es difícil de aprender para cualquier red, y ese cerebro tampoco ve: conoce el cubo solo por el tacto.
 
@@ -135,7 +143,7 @@ grabar = true
 
 | Clave | Si falta | Significado |
 |---|---|---|
-| `nervios` | **obligatoria** | Archivo que une los nombres del cuerpo con los del cerebro, relativo a la carpeta del experimento |
+| `nervios` | **obligatoria** | Archivo que une los nombres del cuerpo con los del cerebro, relativo a la carpeta del experimento, o los de un [módulo](modulos.md): `"autor/modulo:pieza"` |
 | `direccion` | `127.0.0.1:8765` | Equipo y puerto donde escucha el cerebro |
 | `cada_ms` | 20 | Duración de un turno. Tiene que ser múltiplo del tick |
 | `grabar` | `true` | Guarda las órdenes dentro del estado, para poder repetir la sesión |
@@ -207,7 +215,7 @@ Los dos programas avanzan **por turnos de la misma duración**, `cada_ms`:
 2. El cerebro vive 20 ms y, **a la vez**, el cuerpo se mueve 20 ms con la orden anterior.
 3. La respuesta se aplica en el turno siguiente.
 
-Ese turno de retraso equivale a la conducción del nervio, y permite que los dos calculen al mismo tiempo. En el primero todavía no hay respuesta, así que los motores quedan en cero.
+Ese turno de retraso equivale a la conducción del nervio, y permite que los dos calculen al mismo tiempo. En el primero de cada intento todavía no hay respuesta, así que los motores quedan en cero.
 
 **Si el cerebro es lento, el cuerpo lo espera.** Nunca sigue con órdenes viejas, y el resultado es el mismo que con un equipo más rápido. El panel indica cuánto se lo espera en cada turno, y se puede pausar o cerrar aunque no conteste.
 
@@ -249,6 +257,7 @@ Es una conexión TCP con un objeto JSON por línea, en UTF-8, y una respuesta po
 
 - **`obs` y la acción** tienen los campos que defina cada cerebro. El simulador no los interpreta: los llena y los lee según el archivo de nervios. Los que sobran en la respuesta se ignoran.
 - **`paso`** significa «vive `dt_ms` con estos sentidos y dime qué mueves».
+- **`"empieza": true`** acompaña al `paso` cuando el cuerpo acaba de volver a la postura inicial: al conectarse, al reiniciar y en cada intento. Va fuera de `obs` porque no es algo que se sienta. Se puede ignorar.
 - **`guardar`** solo usa letras sin tildes, números, guiones y guiones bajos, hasta 64.
 - **Después de un corte** se saluda de nuevo y se repite el último `paso` sin respuesta. El cerebro no debería olvidar nada por una desconexión.
 - **Un error** detiene la simulación y muestra su mensaje.

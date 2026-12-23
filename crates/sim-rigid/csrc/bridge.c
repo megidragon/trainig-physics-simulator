@@ -24,7 +24,7 @@ typedef struct {
 } SbGeom;
 
 typedef struct {
-  int type, qpos, dof, limited;
+  int type, body, qpos, dof, limited;
   double range[2];
 } SbJoint;
 
@@ -100,6 +100,7 @@ void sb_geom(const mjModel* m, int i, SbGeom* out) {
 
 void sb_joint(const mjModel* m, int i, SbJoint* out) {
   out->type = m->jnt_type[i];
+  out->body = m->jnt_bodyid[i];
   out->qpos = m->jnt_qposadr[i];
   out->dof = m->jnt_dofadr[i];
   out->limited = m->jnt_limited[i];
