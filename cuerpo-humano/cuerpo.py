@@ -60,7 +60,9 @@ POR_LADO = {
 # mandan sobre los dos giros.
 TRONCO = Articulacion(ATRAS, (-25, 0, 80), (75, 130), 8, 25, 0, 8, 0.05, (900, 90))
 CUELLO = Articulacion(ATRAS, (-40, 0, 50), (12, 18), 12, 3, 0, 0.8, 0.01, (60, 4))
-FLANCO = 0.35  # cuánto inclina hacia su lado, por cada grado que dobla adelante
+# Cuánto inclina hacia su lado, por cada grado que dobla adelante. Con esto, los dos músculos que tiran
+# hacia un lado hacen 148 N·m: un hombre sano hace 147, casi lo mismo que hacia adelante (McNeill, 1980).
+FLANCO = 0.72
 # Lo que en la mano tira a la vez de los dedos y del pulgar: cuánto de cada nudillo.
 DEDOS = ("indice", "medio", "anular")
 TENDON = {"nudillo": 0.3, "falange": 0.12, "pulgar_1": 1.5, "pulgar_2": 0.7}

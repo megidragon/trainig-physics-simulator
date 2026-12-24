@@ -247,7 +247,7 @@
   <tendon>
     <fixed name="tronco_I">
       <joint joint="tronco" coef="1"/>
-      <joint joint="tronco_lado" coef="0.35"/>
+      <joint joint="tronco_lado" coef="0.72"/>
     </fixed>
     <fixed name="mano_I">
       <joint joint="indice_1_I" coef="0.3"/>
@@ -261,7 +261,7 @@
     </fixed>
     <fixed name="tronco_D">
       <joint joint="tronco" coef="1"/>
-      <joint joint="tronco_lado" coef="-0.35"/>
+      <joint joint="tronco_lado" coef="-0.72"/>
     </fixed>
     <fixed name="mano_D">
       <joint joint="indice_1_D" coef="0.3"/>
