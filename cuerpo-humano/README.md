@@ -121,7 +121,7 @@ cd cuerpo-humano && python3 generar.py
 
 - **Cada brazo se mueve en un solo plano,** con el codo metido hacia dentro para que la mano llegue a la boca. Son los tres giros que tiene el cerebro: no alcanza lo que está a los costados.
 - **La cadera solo dobla hacia delante y hacia atrás.** Para cambiar de rumbo hace falta el andador, que gira hacia donde se vuelve la cabeza.
-- **Los pesos y las fuerzas son aproximados,** los de una persona media, y no salen de un estudio concreto. Alcanzan para que se mueva como una persona, y no para sacar conclusiones de anatomía.
+- **Los pesos y las fuerzas son aproximados,** los de una persona media, y no salen de un estudio concreto, salvo la de inclinar el tronco de lado (McNeill y otros, 1980). Alcanzan para que se mueva como una persona, y no para sacar conclusiones de anatomía.
 - **El tacto es la fuerza total sobre cada zona,** no el punto exacto.
 - **La piel no nota la temperatura,** y los ojos no ven colores.
 
